@@ -1,0 +1,454 @@
+"""Logic đọc và cắt file PDF quy chế thành các chunk dữ liệu.
+
+Hỗ trợ 2 chiến lược chunking:
+1. Semantic Chunking: Cắt theo cấu trúc Chương/Điều/Khoản (ưu tiên)
+2. Fixed-size Chunking: Cắt theo số ký tự với overlap (fallback)
+
+Hàm `smart_chunk()` tự động chọn chiến lược phù hợp.
+"""
+
+import json
+import logging
+import re
+from pathlib import Path
+
+from pypdf import PdfReader
+
+from src.common.io_utils import load_config
+from src.common.text_utils import clean_pdf_text, normalize_space, stable_text_hash
+
+logger = logging.getLogger(__name__)
+
+
+# ============================================================
+# 1. Trích xuất text từ PDF
+# ============================================================
+
+def parse_pdf(file_path: str) -> str:
+    """Đọc file PDF và trích xuất toàn bộ văn bản.
+
+    Dùng pypdf để extract text từ từng trang, sau đó nối lại và làm sạch.
+
+    Args:
+        file_path: Đường dẫn tới file PDF.
+
+    Returns:
+        Chuỗi text đã được clean, nối từ tất cả các trang.
+
+    Raises:
+        FileNotFoundError: Nếu file PDF không tồn tại.
+        ValueError: Nếu PDF không chứa text (có thể là scan).
+    """
+    path = Path(file_path)
+    if not path.exists():
+        raise FileNotFoundError(f"Không tìm thấy file PDF: {file_path}")
+
+    reader = PdfReader(file_path)
+    pages_text: list[str] = []
+
+    for i, page in enumerate(reader.pages):
+        text = page.extract_text()
+        if text:
+            pages_text.append(text)
+        else:
+            logger.warning(f"Trang {i + 1} không trích xuất được text (có thể là scan/hình ảnh)")
+
+    if not pages_text:
+        raise ValueError(
+            f"PDF '{file_path}' không chứa text trích xuất được. "
+            "File có thể là dạng scan — cần OCR (PaddleOCR/pytesseract)."
+        )
+
+    # Nối text các trang và làm sạch
+    full_text = "\n".join(pages_text)
+    full_text = clean_pdf_text(full_text)
+
+    logger.info(f"Đã trích xuất {len(reader.pages)} trang từ '{path.name}' ({len(full_text)} ký tự)")
+    return full_text
+
+
+def parse_pdf_by_page(file_path: str) -> list[dict]:
+    """Đọc file PDF và trả về text theo từng trang (kèm metadata page number).
+
+    Hữu ích khi cần giữ thông tin trang cho metadata chunk.
+
+    Args:
+        file_path: Đường dẫn tới file PDF.
+
+    Returns:
+        List[dict] với keys: page (1-indexed), text.
+    """
+    path = Path(file_path)
+    if not path.exists():
+        raise FileNotFoundError(f"Không tìm thấy file PDF: {file_path}")
+
+    reader = PdfReader(file_path)
+    pages: list[dict] = []
+
+    for i, page in enumerate(reader.pages):
+        text = page.extract_text()
+        if text:
+            text = clean_pdf_text(text)
+            if len(text.strip()) > 10:  # Bỏ trang gần như trống
+                pages.append({"page": i + 1, "text": text})
+
+    logger.info(f"Đã trích xuất {len(pages)}/{len(reader.pages)} trang từ '{path.name}'")
+    return pages
+
+
+# ============================================================
+# 2. Chunking Strategies
+# ============================================================
+
+# Regex patterns cho cấu trúc văn bản pháp lý Việt Nam
+CHAPTER_PATTERN = re.compile(
+    r"(?:^|\n)\s*(Chương\s+[IVXLCDM]+[.:]*\s*.+?)(?=\n)",
+    re.IGNORECASE | re.MULTILINE,
+)
+ARTICLE_PATTERN = re.compile(
+    r"(?:^|\n)\s*(Điều\s+\d+[.:]*\s*.+?)(?=\n)",
+    re.IGNORECASE | re.MULTILINE,
+)
+CLAUSE_PATTERN = re.compile(
+    r"(?:^|\n)\s*(\d+\.\s+.+?)(?=\n\s*\d+\.\s+|\Z)",
+    re.DOTALL,
+)
+
+
+def chunk_by_article(
+    text: str,
+    source_file: str = "unknown",
+    max_chunk_size: int = 2000,
+) -> list[dict]:
+    """Semantic Chunking — Cắt văn bản theo cấu trúc Điều/Khoản.
+
+    Ưu tiên giữ nguyên ranh giới Điều. Nếu một Điều quá dài (> max_chunk_size),
+    sẽ cố gắng cắt theo Khoản bên trong Điều đó.
+
+    Args:
+        text: Toàn bộ text của tài liệu (đã clean).
+        source_file: Tên file nguồn (cho metadata).
+        max_chunk_size: Giới hạn ký tự tối đa cho 1 chunk.
+
+    Returns:
+        List[dict] các chunks với metadata.
+    """
+    chunks: list[dict] = []
+    current_chapter = ""
+
+    # Tìm vị trí tất cả các Điều
+    article_matches = list(ARTICLE_PATTERN.finditer(text))
+
+    if not article_matches:
+        logger.warning(f"Không tìm thấy pattern 'Điều X' trong '{source_file}'. "
+                       "Sẽ fallback sang fixed-size chunking.")
+        return []
+
+    # Tìm chapter cho mỗi article
+    chapter_matches = list(CHAPTER_PATTERN.finditer(text))
+
+    for i, match in enumerate(article_matches):
+        # Xác định nội dung Điều: từ match hiện tại đến match tiếp theo
+        start = match.start()
+        end = article_matches[i + 1].start() if i + 1 < len(article_matches) else len(text)
+        article_text = text[start:end].strip()
+
+        # Tìm tiêu đề Điều
+        article_title = match.group(1).strip()
+
+        # Tìm Chương chứa Điều này
+        for ch_match in reversed(chapter_matches):
+            if ch_match.start() <= start:
+                current_chapter = ch_match.group(1).strip()
+                break
+
+        # Nếu Điều quá dài, thử cắt theo Khoản
+        if len(article_text) > max_chunk_size:
+            sub_chunks = _split_article_by_clause(
+                article_text, article_title, current_chapter, source_file
+            )
+            if sub_chunks:
+                chunks.extend(sub_chunks)
+                continue
+
+        # Tạo chunk_id từ tiêu đề Điều
+        article_num = re.search(r"\d+", article_title)
+        article_num_str = article_num.group() if article_num else str(i + 1)
+        chunk_id = _make_chunk_id(source_file, f"dieu{article_num_str}")
+
+        chunks.append({
+            "chunk_id": chunk_id,
+            "text": article_text,
+            "source": source_file,
+            "page": 0,  # Sẽ được cập nhật nếu dùng parse_pdf_by_page
+            "metadata": {
+                "chapter": current_chapter,
+                "article": article_title,
+                "clause": "",
+                "chunk_type": "semantic",
+            },
+        })
+
+    logger.info(f"Semantic chunking: tạo {len(chunks)} chunks từ '{source_file}'")
+    return chunks
+
+
+def _split_article_by_clause(
+    article_text: str,
+    article_title: str,
+    chapter: str,
+    source_file: str,
+) -> list[dict]:
+    """Cắt một Điều dài thành các chunk theo Khoản.
+
+    Args:
+        article_text: Nội dung Điều cần cắt.
+        article_title: Tiêu đề Điều (vd: "Điều 5. Quyền của sinh viên").
+        chapter: Tên Chương chứa Điều.
+        source_file: Tên file nguồn.
+
+    Returns:
+        List[dict] sub-chunks, hoặc list rỗng nếu không tìm thấy Khoản.
+    """
+    # Tìm các Khoản (pattern: "1. ...", "2. ...")
+    clause_splits = re.split(r"(?=\n\s*\d+\.\s+)", article_text)
+
+    if len(clause_splits) <= 1:
+        return []
+
+    sub_chunks: list[dict] = []
+    article_num = re.search(r"\d+", article_title)
+    article_num_str = article_num.group() if article_num else "0"
+
+    for j, clause_text in enumerate(clause_splits):
+        clause_text = clause_text.strip()
+        if len(clause_text) < 30:
+            continue
+
+        # Tìm số Khoản
+        clause_num_match = re.match(r"(\d+)\.\s+", clause_text)
+        clause_label = f"Khoản {clause_num_match.group(1)}" if clause_num_match else ""
+        clause_num = clause_num_match.group(1) if clause_num_match else str(j + 1)
+
+        chunk_id = _make_chunk_id(source_file, f"dieu{article_num_str}_khoan{clause_num}")
+
+        # Prepend tiêu đề Điều vào mỗi chunk Khoản để giữ context
+        full_text = f"{article_title}\n{clause_text}" if j > 0 else clause_text
+
+        sub_chunks.append({
+            "chunk_id": chunk_id,
+            "text": full_text,
+            "source": source_file,
+            "page": 0,
+            "metadata": {
+                "chapter": chapter,
+                "article": article_title,
+                "clause": clause_label,
+                "chunk_type": "semantic",
+            },
+        })
+
+    return sub_chunks
+
+
+def chunk_by_size(
+    text: str,
+    source_file: str = "unknown",
+    chunk_size: int = 512,
+    chunk_overlap: int = 50,
+) -> list[dict]:
+    """Fixed-size Chunking — Cắt văn bản theo số ký tự cố định.
+
+    Dùng LangChain RecursiveCharacterTextSplitter để cắt thông minh
+    theo ranh giới câu/đoạn thay vì cắt giữa từ.
+
+    Args:
+        text: Toàn bộ text cần cắt.
+        source_file: Tên file nguồn (cho metadata).
+        chunk_size: Số ký tự tối đa mỗi chunk.
+        chunk_overlap: Số ký tự chồng lấp giữa 2 chunks liên tiếp.
+
+    Returns:
+        List[dict] các chunks với metadata.
+    """
+    from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
+        separators=["\n\n", "\n", ". ", ", ", " ", ""],  # Ưu tiên cắt theo đoạn → câu → từ
+        length_function=len,
+    )
+
+    texts = splitter.split_text(text)
+
+    chunks: list[dict] = []
+    for i, chunk_text in enumerate(texts):
+        chunk_text = normalize_space(chunk_text)
+        if len(chunk_text) < 30:  # Bỏ chunk quá ngắn
+            continue
+
+        chunk_id = _make_chunk_id(source_file, f"fixed_{i:04d}")
+
+        chunks.append({
+            "chunk_id": chunk_id,
+            "text": chunk_text,
+            "source": source_file,
+            "page": 0,
+            "metadata": {
+                "chapter": "",
+                "article": "",
+                "clause": "",
+                "chunk_type": "fixed_size",
+            },
+        })
+
+    logger.info(f"Fixed-size chunking: tạo {len(chunks)} chunks từ '{source_file}' "
+                f"(chunk_size={chunk_size}, overlap={chunk_overlap})")
+    return chunks
+
+
+def smart_chunk(
+    text: str,
+    source_file: str = "unknown",
+    chunk_size: int = 512,
+    chunk_overlap: int = 50,
+    max_article_size: int = 2000,
+) -> list[dict]:
+    """Hybrid Chunking — Ưu tiên semantic, fallback sang fixed-size.
+
+    Quy trình:
+    1. Thử cắt theo cấu trúc Điều/Khoản (semantic chunking).
+    2. Nếu không tìm thấy cấu trúc → fallback sang fixed-size chunking.
+    3. Loại bỏ chunks trùng lặp (dedup bằng hash).
+
+    Args:
+        text: Toàn bộ text cần cắt.
+        source_file: Tên file nguồn.
+        chunk_size: Kích thước chunk cho fixed-size fallback.
+        chunk_overlap: Overlap cho fixed-size fallback.
+        max_article_size: Giới hạn ký tự để cắt Điều thành Khoản.
+
+    Returns:
+        List[dict] chunks đã dedup.
+    """
+    # Bước 1: Thử semantic chunking
+    chunks = chunk_by_article(text, source_file, max_chunk_size=max_article_size)
+
+    if chunks:
+        logger.info(f"'{source_file}': Sử dụng Semantic Chunking ({len(chunks)} chunks)")
+    else:
+        # Bước 2: Fallback sang fixed-size
+        logger.info(f"'{source_file}': Không phát hiện cấu trúc Điều/Khoản → Dùng Fixed-size Chunking")
+        chunks = chunk_by_size(text, source_file, chunk_size, chunk_overlap)
+
+    # Bước 3: Dedup
+    seen: set[str] = set()
+    unique_chunks: list[dict] = []
+    for chunk in chunks:
+        key = stable_text_hash(chunk["text"])
+        if key not in seen:
+            seen.add(key)
+            unique_chunks.append(chunk)
+
+    removed = len(chunks) - len(unique_chunks)
+    if removed > 0:
+        logger.info(f"Đã loại bỏ {removed} chunks trùng lặp")
+
+    return unique_chunks
+
+
+# ============================================================
+# 3. Pipeline: Xử lý toàn bộ thư mục PDF
+# ============================================================
+
+def process_all_pdfs(
+    raw_dir: str = "data/raw",
+    output_path: str = "data/processed/chunks.json",
+    config_path: str = "configs/config.yaml",
+) -> list[dict]:
+    """Xử lý toàn bộ file PDF trong thư mục raw → export chunks.json.
+
+    Args:
+        raw_dir: Thư mục chứa file PDF gốc.
+        output_path: Đường dẫn output file chunks.json.
+        config_path: Đường dẫn file config.yaml.
+
+    Returns:
+        List tất cả chunks từ mọi file PDF.
+    """
+    config = load_config(config_path)
+    chunk_size = config.get("rag", {}).get("chunk_size", 512)
+    chunk_overlap = config.get("rag", {}).get("chunk_overlap", 50)
+
+    raw_path = Path(raw_dir)
+    pdf_files = sorted(raw_path.glob("*.pdf"))
+
+    if not pdf_files:
+        logger.warning(f"Không tìm thấy file PDF nào trong '{raw_dir}'")
+        return []
+
+    logger.info(f"Tìm thấy {len(pdf_files)} file PDF trong '{raw_dir}'")
+
+    all_chunks: list[dict] = []
+
+    for pdf_file in pdf_files:
+        logger.info(f"\n{'='*60}")
+        logger.info(f"Đang xử lý: {pdf_file.name}")
+        logger.info(f"{'='*60}")
+
+        try:
+            text = parse_pdf(str(pdf_file))
+            chunks = smart_chunk(
+                text=text,
+                source_file=pdf_file.name,
+                chunk_size=chunk_size,
+                chunk_overlap=chunk_overlap,
+            )
+            all_chunks.extend(chunks)
+            logger.info(f"✅ {pdf_file.name}: {len(chunks)} chunks")
+        except Exception as e:
+            logger.error(f"❌ Lỗi khi xử lý {pdf_file.name}: {e}")
+            continue
+
+    # Gán lại chunk_id unique nếu có trùng
+    all_chunks = _ensure_unique_ids(all_chunks)
+
+    # Export
+    output = Path(output_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with open(output, "w", encoding="utf-8") as f:
+        json.dump(all_chunks, f, ensure_ascii=False, indent=2)
+
+    logger.info(f"\n🎉 Hoàn tất! Tổng cộng {len(all_chunks)} chunks → '{output_path}'")
+    return all_chunks
+
+
+# ============================================================
+# Helper functions
+# ============================================================
+
+def _make_chunk_id(source_file: str, suffix: str) -> str:
+    """Tạo chunk_id từ tên file nguồn và suffix.
+
+    Ví dụ: "quyche_ctsv_2024.pdf" + "dieu5_khoan2"
+           → "quyche_ctsv_2024_dieu5_khoan2"
+    """
+    # Bỏ extension, thay dấu cách/đặc biệt bằng underscore
+    base = Path(source_file).stem
+    base = re.sub(r"[^a-zA-Z0-9_]", "_", base)
+    base = re.sub(r"_+", "_", base).strip("_")
+    return f"{base}_{suffix}"
+
+
+def _ensure_unique_ids(chunks: list[dict]) -> list[dict]:
+    """Đảm bảo mọi chunk_id là unique. Nếu trùng, thêm suffix số."""
+    seen: dict[str, int] = {}
+    for chunk in chunks:
+        cid = chunk["chunk_id"]
+        if cid in seen:
+            seen[cid] += 1
+            chunk["chunk_id"] = f"{cid}_{seen[cid]}"
+        else:
+            seen[cid] = 0
+    return chunks

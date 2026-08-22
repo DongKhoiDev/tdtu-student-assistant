@@ -1,0 +1,22 @@
+# Cấu hình hệ thống TDTU Student Assistant
+
+data:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  vector_store_dir: "data/vector_store"
+  collection_name: "tdtu_regulations"
+
+model:
+  llm_name: "Qwen/Qwen2.5-1.5B-Instruct"
+  embedding_name: "bkai-foundation-models/vietnamese-bi-encoder"
+  embedding_batch_size: 32
+  finetuned_path: "models/llm_finetuned"
+  embeddings_path: "models/embeddings"
+
+rag:
+  chunk_size: 512
+  chunk_overlap: 50
+  k_retrieval: 4
+  max_article_size: 2000     # Giới hạn ký tự để cắt Điều thành Khoản
+  min_chunk_length: 30       # Bỏ qua chunk ngắn hơn (ký tự)
+  similarity_threshold: 0.3  # Score tối thiểu cho retrieval

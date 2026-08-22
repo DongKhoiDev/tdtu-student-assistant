@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+streamlit
+chromadb
+langchain
+langchain-community
+sentence-transformers
+pydantic
+pyyaml
+python-dotenv
+pypdf
+unsloth
+torch
