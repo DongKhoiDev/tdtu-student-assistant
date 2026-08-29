@@ -105,6 +105,10 @@ CHAPTER_PATTERN = re.compile(
     r"(?:^|\n)\s*(Chương\s+[IVXLCDM]+[.:]*\s*.+?)(?=\n)",
     re.IGNORECASE | re.MULTILINE,
 )
+SECTION_PATTERN = re.compile(
+    r"(?:^|\n)\s*(Mục\s+[IVXLCDM\d]+[.:]*\s*.+?)(?=\n)",
+    re.IGNORECASE | re.MULTILINE,
+)
 ARTICLE_PATTERN = re.compile(
     r"(?:^|\n)\s*(Điều\s+\d+[.:]*\s*.+?)(?=\n)",
     re.IGNORECASE | re.MULTILINE,
@@ -118,23 +122,30 @@ CLAUSE_PATTERN = re.compile(
 def chunk_by_article(
     text: str,
     source_file: str = "unknown",
-    max_chunk_size: int = 2000,
+    max_chunk_size: int = 1200,
+    chunk_overlap: int = 150,
 ) -> list[dict]:
-    """Semantic Chunking — Cắt văn bản theo cấu trúc Điều/Khoản.
+    """Semantic Chunking — Cắt văn bản theo cấu trúc tự nhiên Chương/Mục/Điều/Khoản.
 
-    Ưu tiên giữ nguyên ranh giới Điều. Nếu một Điều quá dài (> max_chunk_size),
-    sẽ cố gắng cắt theo Khoản bên trong Điều đó.
+    Chiến lược:
+    1. Structural: Tách theo ranh giới Điều luật hoàn chỉnh (Legal Semantic Integrity).
+    2. Overlap & Sentence-boundary: Nếu Điều/Mục vượt quá 1.200 ký tự:
+       - Thử tách theo từng Khoản.
+       - Với các đoạn/Khoản vượt quá 1.200 ký tự, tách theo ranh giới câu hoàn chỉnh (. ! ?)
+         với độ overlap 150 ký tự giữa 2 chunk liền kề, giữ tiêu đề Điều làm ngữ cảnh.
 
     Args:
         text: Toàn bộ text của tài liệu (đã clean).
         source_file: Tên file nguồn (cho metadata).
-        max_chunk_size: Giới hạn ký tự tối đa cho 1 chunk.
+        max_chunk_size: Ngưỡng kích thước tối đa (1.200 ký tự ~ 250-300 từ tiếng Việt).
+        chunk_overlap: Độ overlap (150 ký tự ~ 30-40 từ tiếng Việt).
 
     Returns:
         List[dict] các chunks với metadata.
     """
     chunks: list[dict] = []
     current_chapter = ""
+    current_section = ""
 
     # Tìm vị trí tất cả các Điều
     article_matches = list(ARTICLE_PATTERN.finditer(text))
@@ -144,8 +155,9 @@ def chunk_by_article(
                        "Sẽ fallback sang fixed-size chunking.")
         return []
 
-    # Tìm chapter cho mỗi article
+    # Tìm Chương và Mục cho mỗi article
     chapter_matches = list(CHAPTER_PATTERN.finditer(text))
+    section_matches = list(SECTION_PATTERN.finditer(text))
 
     for i, match in enumerate(article_matches):
         # Xác định nội dung Điều: từ match hiện tại đến match tiếp theo
@@ -162,10 +174,22 @@ def chunk_by_article(
                 current_chapter = ch_match.group(1).strip()
                 break
 
-        # Nếu Điều quá dài, thử cắt theo Khoản
+        # Tìm Mục chứa Điều này (nếu có)
+        for sec_match in reversed(section_matches):
+            if sec_match.start() <= start:
+                current_section = sec_match.group(1).strip()
+                break
+
+        # Nếu Điều vượt quá max_chunk_size (1.200 ký tự), thực hiện phân tách kèm Overlap
         if len(article_text) > max_chunk_size:
-            sub_chunks = _split_article_by_clause(
-                article_text, article_title, current_chapter, source_file
+            sub_chunks = _split_long_article(
+                article_text=article_text,
+                article_title=article_title,
+                chapter=current_chapter,
+                section=current_section,
+                source_file=source_file,
+                max_chunk_size=max_chunk_size,
+                chunk_overlap=chunk_overlap,
             )
             if sub_chunks:
                 chunks.extend(sub_chunks)
@@ -180,9 +204,10 @@ def chunk_by_article(
             "chunk_id": chunk_id,
             "text": article_text,
             "source": source_file,
-            "page": 0,  # Sẽ được cập nhật nếu dùng parse_pdf_by_page
+            "page": 0,
             "metadata": {
                 "chapter": current_chapter,
+                "section": current_section,
                 "article": article_title,
                 "clause": "",
                 "chunk_type": "semantic",
@@ -193,60 +218,106 @@ def chunk_by_article(
     return chunks
 
 
-def _split_article_by_clause(
+def _split_long_article(
     article_text: str,
     article_title: str,
     chapter: str,
+    section: str,
     source_file: str,
+    max_chunk_size: int = 1200,
+    chunk_overlap: int = 150,
 ) -> list[dict]:
-    """Cắt một Điều dài thành các chunk theo Khoản.
+    """Phân tách một Điều dài (>1.200 ký tự) theo Khoản và ranh giới câu kèm overlap 150 ký tự.
 
-    Args:
-        article_text: Nội dung Điều cần cắt.
-        article_title: Tiêu đề Điều (vd: "Điều 5. Quyền của sinh viên").
-        chapter: Tên Chương chứa Điều.
-        source_file: Tên file nguồn.
-
-    Returns:
-        List[dict] sub-chunks, hoặc list rỗng nếu không tìm thấy Khoản.
+    Đảm bảo:
+    - Ranh giới câu hoàn chỉnh (. ! ?), không cắt ngang giữa từ.
+    - Overlap 150 ký tự (~30-40 từ) tránh mất ngữ cảnh nối giữa 2 đoạn liền kề.
+    - Prepend tiêu đề Điều vào đầu mỗi sub-chunk để duy trì Context Integrity.
     """
-    # Tìm các Khoản (pattern: "1. ...", "2. ...")
-    clause_splits = re.split(r"(?=\n\s*\d+\.\s+)", article_text)
+    from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-    if len(clause_splits) <= 1:
-        return []
+    # Cấu hình splitter theo ranh giới câu hoàn chỉnh
+    sentence_splitter = RecursiveCharacterTextSplitter(
+        chunk_size=max_chunk_size,
+        chunk_overlap=chunk_overlap,
+        separators=["\n\n", "\n", ". ", "! ", "? ", "; ", ", ", " ", ""],
+        length_function=len,
+    )
+
+    # Thử tách theo các Khoản (pattern: "1. ...", "2. ...")
+    clause_splits = re.split(r"(?=\n\s*\d+\.\s+)", article_text)
 
     sub_chunks: list[dict] = []
     article_num = re.search(r"\d+", article_title)
     article_num_str = article_num.group() if article_num else "0"
 
-    for j, clause_text in enumerate(clause_splits):
-        clause_text = clause_text.strip()
-        if len(clause_text) < 30:
-            continue
+    if len(clause_splits) > 1:
+        # Tách theo từng Khoản
+        for j, clause_text in enumerate(clause_splits):
+            clause_text = clause_text.strip()
+            if len(clause_text) < 30:
+                continue
 
-        # Tìm số Khoản
-        clause_num_match = re.match(r"(\d+)\.\s+", clause_text)
-        clause_label = f"Khoản {clause_num_match.group(1)}" if clause_num_match else ""
-        clause_num = clause_num_match.group(1) if clause_num_match else str(j + 1)
+            clause_num_match = re.match(r"(\d+)\.\s+", clause_text)
+            clause_label = f"Khoản {clause_num_match.group(1)}" if clause_num_match else ""
+            clause_num = clause_num_match.group(1) if clause_num_match else str(j + 1)
 
-        chunk_id = _make_chunk_id(source_file, f"dieu{article_num_str}_khoan{clause_num}")
+            # Prepend tiêu đề Điều nếu chưa có
+            full_clause_text = f"{article_title}\n{clause_text}" if not clause_text.startswith(article_title) else clause_text
 
-        # Prepend tiêu đề Điều vào mỗi chunk Khoản để giữ context
-        full_text = f"{article_title}\n{clause_text}" if j > 0 else clause_text
-
-        sub_chunks.append({
-            "chunk_id": chunk_id,
-            "text": full_text,
-            "source": source_file,
-            "page": 0,
-            "metadata": {
-                "chapter": chapter,
-                "article": article_title,
-                "clause": clause_label,
-                "chunk_type": "semantic",
-            },
-        })
+            if len(full_clause_text) <= max_chunk_size:
+                chunk_id = _make_chunk_id(source_file, f"dieu{article_num_str}_khoan{clause_num}")
+                sub_chunks.append({
+                    "chunk_id": chunk_id,
+                    "text": full_clause_text,
+                    "source": source_file,
+                    "page": 0,
+                    "metadata": {
+                        "chapter": chapter,
+                        "section": section,
+                        "article": article_title,
+                        "clause": clause_label,
+                        "chunk_type": "semantic",
+                    },
+                })
+            else:
+                # Khoản quá dài > 1200 ký tự -> Cắt tiếp theo ranh giới câu với overlap 150
+                pieces = sentence_splitter.split_text(full_clause_text)
+                for p_idx, piece in enumerate(pieces):
+                    chunk_id = _make_chunk_id(source_file, f"dieu{article_num_str}_khoan{clause_num}_p{p_idx+1}")
+                    sub_chunks.append({
+                        "chunk_id": chunk_id,
+                        "text": piece,
+                        "source": source_file,
+                        "page": 0,
+                        "metadata": {
+                            "chapter": chapter,
+                            "section": section,
+                            "article": article_title,
+                            "clause": clause_label,
+                            "chunk_type": "semantic_overlap",
+                        },
+                    })
+    else:
+        # Điều không có Khoản đánh số nhưng dài > 1200 ký tự -> Cắt theo câu với overlap 150
+        pieces = sentence_splitter.split_text(article_text)
+        for p_idx, piece in enumerate(pieces):
+            chunk_id = _make_chunk_id(source_file, f"dieu{article_num_str}_p{p_idx+1}")
+            # Đảm bảo có tiêu đề Điều ở đầu chunk
+            piece_text = piece if piece.startswith(article_title) else f"{article_title}\n{piece}"
+            sub_chunks.append({
+                "chunk_id": chunk_id,
+                "text": piece_text,
+                "source": source_file,
+                "page": 0,
+                "metadata": {
+                    "chapter": chapter,
+                    "section": section,
+                    "article": article_title,
+                    "clause": "",
+                    "chunk_type": "semantic_overlap",
+                },
+            })
 
     return sub_chunks
 
@@ -254,19 +325,19 @@ def _split_article_by_clause(
 def chunk_by_size(
     text: str,
     source_file: str = "unknown",
-    chunk_size: int = 512,
-    chunk_overlap: int = 50,
+    chunk_size: int = 1200,
+    chunk_overlap: int = 150,
 ) -> list[dict]:
-    """Fixed-size Chunking — Cắt văn bản theo số ký tự cố định.
+    """Fixed-size Chunking — Cắt văn bản theo số ký tự cố định và ranh giới câu hoàn chỉnh.
 
-    Dùng LangChain RecursiveCharacterTextSplitter để cắt thông minh
-    theo ranh giới câu/đoạn thay vì cắt giữa từ.
+    Dùng RecursiveCharacterTextSplitter để cắt thông minh theo ranh giới câu (. ! ?)
+    thay vì cắt giữa từ, giữ overlap 150 ký tự.
 
     Args:
         text: Toàn bộ text cần cắt.
         source_file: Tên file nguồn (cho metadata).
-        chunk_size: Số ký tự tối đa mỗi chunk.
-        chunk_overlap: Số ký tự chồng lấp giữa 2 chunks liên tiếp.
+        chunk_size: Số ký tự tối đa mỗi chunk (1.200 ký tự).
+        chunk_overlap: Số ký tự chồng lấp giữa 2 chunks liên tiếp (150 ký tự).
 
     Returns:
         List[dict] các chunks với metadata.
@@ -276,7 +347,7 @@ def chunk_by_size(
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
-        separators=["\n\n", "\n", ". ", ", ", " ", ""],  # Ưu tiên cắt theo đoạn → câu → từ
+        separators=["\n\n", "\n", ". ", "! ", "? ", "; ", ", ", " ", ""],
         length_function=len,
     )
 
@@ -297,6 +368,7 @@ def chunk_by_size(
             "page": 0,
             "metadata": {
                 "chapter": "",
+                "section": "",
                 "article": "",
                 "clause": "",
                 "chunk_type": "fixed_size",
@@ -311,36 +383,37 @@ def chunk_by_size(
 def smart_chunk(
     text: str,
     source_file: str = "unknown",
-    chunk_size: int = 512,
-    chunk_overlap: int = 50,
-    max_article_size: int = 2000,
+    chunk_size: int = 1200,
+    chunk_overlap: int = 150,
+    max_article_size: int = 1200,
 ) -> list[dict]:
-    """Hybrid Chunking — Ưu tiên semantic, fallback sang fixed-size.
+    """Hybrid Chunking — Ưu tiên Structural (Chương/Mục/Điều/Khoản), fallback sang Fixed-size.
 
     Quy trình:
-    1. Thử cắt theo cấu trúc Điều/Khoản (semantic chunking).
-    2. Nếu không tìm thấy cấu trúc → fallback sang fixed-size chunking.
-    3. Loại bỏ chunks trùng lặp (dedup bằng hash).
-
-    Args:
-        text: Toàn bộ text cần cắt.
-        source_file: Tên file nguồn.
-        chunk_size: Kích thước chunk cho fixed-size fallback.
-        chunk_overlap: Overlap cho fixed-size fallback.
-        max_article_size: Giới hạn ký tự để cắt Điều thành Khoản.
-
-    Returns:
-        List[dict] chunks đã dedup.
+    1. Thử cắt theo cấu trúc Chương/Mục/Điều/Khoản (semantic chunking).
+       Nếu Điều > 1.200 ký tự, tự động phân tách theo câu hoàn chỉnh với overlap 150 ký tự.
+    2. Nếu không tìm thấy cấu trúc -> fallback sang Fixed-size Chunking (1.200 chars, 150 overlap).
+    3. Loại bỏ chunks trùng lặp (dedup bằng SHA-1 hash).
     """
     # Bước 1: Thử semantic chunking
-    chunks = chunk_by_article(text, source_file, max_chunk_size=max_article_size)
+    chunks = chunk_by_article(
+        text=text,
+        source_file=source_file,
+        max_chunk_size=max_article_size,
+        chunk_overlap=chunk_overlap,
+    )
 
     if chunks:
         logger.info(f"'{source_file}': Sử dụng Semantic Chunking ({len(chunks)} chunks)")
     else:
         # Bước 2: Fallback sang fixed-size
         logger.info(f"'{source_file}': Không phát hiện cấu trúc Điều/Khoản → Dùng Fixed-size Chunking")
-        chunks = chunk_by_size(text, source_file, chunk_size, chunk_overlap)
+        chunks = chunk_by_size(
+            text=text,
+            source_file=source_file,
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
+        )
 
     # Bước 3: Dedup
     seen: set[str] = set()
