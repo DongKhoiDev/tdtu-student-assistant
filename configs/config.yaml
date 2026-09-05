@@ -7,7 +7,14 @@ data:
   collection_name: "tdtu_regulations"
 
 model:
-  llm_name: "Qwen/Qwen2.5-1.5B-Instruct"
+  # LLM Provider: "ollama" (khuyến nghị khi chạy local) hoặc "transformers"
+  llm_provider: "ollama"
+  ollama_model: "qwen2.5:7b"
+  ollama_base_url: "http://localhost:11434"
+  ollama_timeout: 90
+
+  # HuggingFace fallback / training
+  llm_name: "Qwen/Qwen2.5-7B-Instruct"
   embedding_name: "bkai-foundation-models/vietnamese-bi-encoder"
   embedding_batch_size: 32
   finetuned_path: "models/llm_finetuned"
