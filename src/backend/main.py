@@ -1,28 +1,219 @@
-"""File khởi chạy FastAPI Server."""
+"""FastAPI Server cho TDTU Student Assistant.
+
+Endpoints:
+    POST /api/ask       — Hỏi đáp chính (RAG pipeline)
+    GET  /api/health    — Kiểm tra trạng thái hệ thống
+    GET  /api/documents — Danh sách tài liệu đã index
+    POST /api/feedback  — Ghi nhận đánh giá từ sinh viên
+
+Khởi chạy:
+    uvicorn src.backend.main:app --reload
+"""
+
+import json
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from src.backend.schemas import QueryRequest, QueryResponse
-from src.backend.rag_core import retrieve_context, generate_answer
+from fastapi.middleware.cors import CORSMiddleware
+
+from src.backend.rag_core import (
+    rag_pipeline,
+    _ensure_retrieval,
+    _COLLECTION,
+    _EMBED_MODEL,
+    _LLM_MODEL,
+)
+from src.backend.schemas import (
+    DocumentInfo,
+    FeedbackRequest,
+    FeedbackResponse,
+    HealthResponse,
+    QueryRequest,
+    QueryResponse,
+    SourceInfo,
+)
+
+logger = logging.getLogger(__name__)
+
+
+# ============================================================
+# Startup / Shutdown
+# ============================================================
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Load embedding model + vector store khi server khởi động."""
+    logger.info("🚀 Starting TDTU Student Assistant API...")
+    _ensure_retrieval()
+    logger.info("✅ Retrieval components loaded")
+    yield
+    logger.info("👋 Shutting down TDTU Student Assistant API")
+
+
+# ============================================================
+# App
+# ============================================================
 
 app = FastAPI(
     title="TDTU Student Assistant API",
-    description="API Server xử lý hỏi đáp quy chế sinh viên TDTU",
-    version="1.0.0",
+    description="API Server xử lý hỏi đáp quy chế sinh viên TDTU dựa trên RAG + LLM",
+    version="2.0.0",
+    lifespan=lifespan,
+)
+
+# CORS middleware — cho phép Streamlit frontend kết nối
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
+# ============================================================
+# Endpoints
+# ============================================================
+
 @app.get("/")
 def root():
-    return {"message": "TDTU Student Assistant API is running"}
+    """Root endpoint — kiểm tra server đang chạy."""
+    return {"message": "TDTU Student Assistant API is running", "version": "2.0.0"}
 
 
-@app.post("/query", response_model=QueryResponse)
-def query_endpoint(req: QueryRequest):
+@app.post("/api/ask", response_model=QueryResponse)
+def ask_endpoint(req: QueryRequest):
+    """Endpoint hỏi đáp chính.
+
+    Nhận câu hỏi, chạy RAG pipeline, trả về câu trả lời + nguồn trích dẫn.
+    Hỗ trợ toggle RAG on/off và fine-tuned model on/off cho thí nghiệm A/B/C/D.
+    """
+    if not req.question.strip():
+        raise HTTPException(status_code=400, detail="Câu hỏi không được để trống")
+
     try:
-        contexts = retrieve_context(req.question)
-        if not contexts:
-            return QueryResponse(answer="Không tìm thấy ngữ cảnh phù hợp.", sources=[])
-        out = generate_answer(req.question, contexts)
-        return QueryResponse(answer=out.get("answer", ""), sources=out.get("sources", []))
+        result = rag_pipeline(
+            question=req.question,
+            use_rag=req.use_rag,
+            use_finetuned=req.use_finetuned,
+            top_k=req.top_k,
+            temperature=req.temperature,
+        )
+
+        # Convert sources to SourceInfo
+        sources = [
+            SourceInfo(
+                document=s.get("document", ""),
+                article=s.get("article", ""),
+                clause=s.get("clause", ""),
+                chunk_id=s.get("chunk_id", ""),
+                relevance_score=s.get("relevance_score", 0.0),
+            )
+            for s in result.get("sources", [])
+        ]
+
+        return QueryResponse(
+            answer=result["answer"],
+            sources=sources,
+            config=result.get("config", "?"),
+            processing_time_ms=result.get("processing_time_ms", 0),
+        )
+
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error("Error in /api/ask: %s", e, exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Lỗi xử lý: {str(e)}")
+
+
+# Legacy endpoint — backward compatible
+@app.post("/query", response_model=QueryResponse)
+def query_endpoint_legacy(req: QueryRequest):
+    """Legacy endpoint (backward compatible với code cũ)."""
+    return ask_endpoint(req)
+
+
+@app.get("/api/health", response_model=HealthResponse)
+def health_endpoint():
+    """Kiểm tra trạng thái hệ thống."""
+    from src.backend.rag_core import _COLLECTION, _EMBED_MODEL, is_llm_ready
+
+    total_chunks = 0
+    vector_loaded = _COLLECTION is not None
+    if vector_loaded:
+        try:
+            total_chunks = _COLLECTION.count()
+        except Exception:
+            pass
+
+    return HealthResponse(
+        status="ok",
+        vector_store_loaded=vector_loaded,
+        total_chunks=total_chunks,
+        llm_loaded=is_llm_ready(),
+        embedding_loaded=_EMBED_MODEL is not None,
+    )
+
+
+@app.get("/api/documents", response_model=list[DocumentInfo])
+def documents_endpoint():
+    """Liệt kê các tài liệu đã được index trong vector store."""
+    from src.backend.rag_core import _COLLECTION
+
+    if _COLLECTION is None:
+        return []
+
+    try:
+        # Lấy tất cả metadatas để đếm chunks theo source
+        all_data = _COLLECTION.get(include=["metadatas"])
+        metadatas = all_data.get("metadatas", [])
+
+        # Đếm chunks theo source file
+        source_counts: dict[str, int] = {}
+        for meta in metadatas:
+            source = meta.get("source", "unknown") if meta else "unknown"
+            source_counts[source] = source_counts.get(source, 0) + 1
+
+        return [
+            DocumentInfo(name=name, chunks=count)
+            for name, count in sorted(source_counts.items())
+        ]
+
+    except Exception as e:
+        logger.error("Error listing documents: %s", e)
+        return []
+
+
+@app.post("/api/feedback", response_model=FeedbackResponse)
+def feedback_endpoint(req: FeedbackRequest):
+    """Ghi nhận đánh giá từ sinh viên.
+
+    Lưu feedback vào file JSONL để phân tích sau.
+    """
+    try:
+        # Lưu feedback vào file
+        project_root = Path(__file__).resolve().parents[2]
+        feedback_dir = project_root / "data" / "feedback"
+        feedback_dir.mkdir(parents=True, exist_ok=True)
+        feedback_file = feedback_dir / "feedback.jsonl"
+
+        feedback_data = {
+            "question": req.question,
+            "answer": req.answer,
+            "rating": req.rating,
+            "comment": req.comment,
+        }
+
+        with open(feedback_file, "a", encoding="utf-8") as f:
+            f.write(json.dumps(feedback_data, ensure_ascii=False) + "\n")
+
+        logger.info("Feedback received: rating=%d", req.rating)
+
+        return FeedbackResponse(
+            status="received",
+            message="Cảm ơn bạn đã đánh giá!",
+        )
+
+    except Exception as e:
+        logger.error("Error saving feedback: %s", e)
+        raise HTTPException(status_code=500, detail=f"Lỗi lưu feedback: {str(e)}")

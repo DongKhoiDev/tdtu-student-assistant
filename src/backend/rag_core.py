@@ -1,143 +1,321 @@
-"""RAG core: retrieval from ChromaDB + simple generation wrapper.
+"""RAG Core: Retrieval + Generation pipeline cho TDTU Student Assistant.
 
-This module provides two main functions used by the API and notebooks:
-- `retrieve_context(query, top_k)` -> list[dict]: returns passages + metadata + score
-- `generate_answer(question, contexts)` -> dict: returns {'answer', 'sources'}
+Module này cung cấp:
+- `retrieve_context(query, top_k)` → list[dict]: Truy xuất passages từ ChromaDB
+- `generate_answer(question, contexts)` → str: Sinh câu trả lời bằng LLM
+- `rag_pipeline(question, use_rag, use_finetuned)` → dict: Pipeline tổng hợp A/B/C/D
 
-Note: `generate_answer` contains a lightweight, deterministic fallback generator
-that extracts short text snippets from top contexts. Replace the `call_llm`
-section with a real model call (transformers/unsloth/Qwen client) when available.
+Hỗ trợ 4 configs thí nghiệm:
+    A: Base model, No RAG    | B: Base model, RAG
+    C: Fine-tuned, No RAG    | D: Fine-tuned, RAG
 """
 
-from typing import List, Dict, Optional
 import logging
+import os
+import time
+from pathlib import Path
+from typing import Dict, List, Optional
 
 from src.common.io_utils import load_config
-from pathlib import Path
-import os
-import difflib
-import os
+from src.backend.prompts import build_chat_messages
 
 logger = logging.getLogger(__name__)
 
-# Global cached instances to avoid reloading on each request
+# ============================================================
+# Global cached instances — lazy loaded, avoid reloading
+# ============================================================
 _EMBED_MODEL = None
 _COLLECTION = None
+_LLM_MODEL = None
+_LLM_TOKENIZER = None
+_LLM_IS_FINETUNED = None  # Track whether current loaded model is fine-tuned
+_OLLAMA_AVAILABLE = None  # Track whether Ollama is responsive
 
 
-def _ensure_models(config_path: str = "configs/config.yaml"):
-    global _EMBED_MODEL, _COLLECTION
-    # Resolve config_path: allow relative paths by resolving against project root
+def _resolve_config_path(config_path: str) -> Path:
+    """Resolve config path, trying project root if relative path doesn't exist."""
     cfg_path = Path(config_path)
     if not cfg_path.exists():
         project_root = Path(__file__).resolve().parents[2]
         alt = (project_root / config_path).resolve()
         if alt.exists():
-            cfg_path = alt
+            return alt
+    return cfg_path
+
+
+# ============================================================
+# 1. Embedding Model & Vector Store Loading
+# ============================================================
+
+def _ensure_retrieval(config_path: str = "configs/config.yaml"):
+    """Lazy-load embedding model và ChromaDB collection."""
+    global _EMBED_MODEL, _COLLECTION
+
+    cfg_path = _resolve_config_path(config_path)
     cfg = load_config(str(cfg_path))
+
     emb_name = cfg.get("model", {}).get("embedding_name")
     vector_store_dir = cfg.get("data", {}).get("vector_store_dir", "data/vector_store")
-    # Resolve vector_store_dir against project root to avoid CWD issues in notebooks
     project_root = Path(__file__).resolve().parents[2]
     abs_vector_store_dir = str((project_root / vector_store_dir).resolve())
     collection_name = cfg.get("data", {}).get("collection_name", "tdtu_regulations")
-    # Allow forcing embedding-disabled mode via environment variable for fast notebook/dev runs
+
     disable_embed = os.environ.get("TD_DISABLE_EMBEDDING", "0") == "1"
-    # Lazy-import heavy embedder functions to avoid import-time failures in notebooks
+
+    # Import embedder utilities
     try:
         from src.data_pipeline.embedder import load_embedding_model, load_vector_store
     except Exception as e:
-        # If import fails, log and proceed; specific errors will surface when functions are used
         logger.warning("Could not import embedder utilities: %s", e)
         load_embedding_model = None
         load_vector_store = None
 
+    # Load embedding model
     if _EMBED_MODEL is None and not disable_embed and load_embedding_model is not None:
         try:
             _EMBED_MODEL = load_embedding_model(emb_name)
         except Exception as e:
-            logger.warning(
-                "Embedding model failed to load (%s). Falling back to collection text-query. %s",
-                emb_name,
-                e,
-            )
+            logger.warning("Embedding model failed to load (%s): %s", emb_name, e)
             _EMBED_MODEL = None
     elif disable_embed:
-        logger.info("TD_DISABLE_EMBEDDING=1 detected — skipping embedding model load and using text-query fallback")
+        logger.info("TD_DISABLE_EMBEDDING=1 — skipping embedding model")
         _EMBED_MODEL = None
+
+    # Load ChromaDB collection
     if _COLLECTION is None and load_vector_store is not None:
         try:
-            _COLLECTION = load_vector_store(vector_store_dir=abs_vector_store_dir, collection_name=collection_name)
+            _COLLECTION = load_vector_store(
+                vector_store_dir=abs_vector_store_dir,
+                collection_name=collection_name,
+            )
         except Exception as e:
-            logger.warning("load_vector_store raised %s; will try chromadb fallback. %s", type(e).__name__, e)
+            logger.warning("load_vector_store failed: %s", e)
             _COLLECTION = None
-    # Fallback: if embedder utilities couldn't be imported, try creating a Chroma client directly
+
+    # Fallback: direct chromadb client
     if _COLLECTION is None:
         try:
             import chromadb
-
             client = chromadb.PersistentClient(path=abs_vector_store_dir)
             existing = [c.name for c in client.list_collections()]
             if collection_name in existing:
                 _COLLECTION = client.get_collection(name=collection_name)
-                logger.info("Loaded collection '%s' via chromadb fallback (%d docs).", collection_name, _COLLECTION.count())
+                logger.info(
+                    "Loaded collection '%s' via chromadb fallback (%d docs).",
+                    collection_name, _COLLECTION.count(),
+                )
             else:
-                logger.warning("Collection '%s' not found in '%s' (chromadb fallback). Available: %s", collection_name, abs_vector_store_dir, existing)
+                logger.warning(
+                    "Collection '%s' not found. Available: %s",
+                    collection_name, existing,
+                )
         except Exception as e:
-            logger.warning("Could not initialize chromadb client fallback: %s", e)
+            logger.warning("ChromaDB fallback failed: %s", e)
 
     return _EMBED_MODEL, _COLLECTION
 
 
-def retrieve_context(query: str, top_k: Optional[int] = None, config_path: str = "configs/config.yaml") -> List[Dict]:
-    """Return list of contexts with metadata and similarity score.
+# ============================================================
+# 2. LLM Loading
+# ============================================================
 
-    Each context dict contains: { 'text', 'metadata', 'score' }
+def _ensure_llm(
+    use_finetuned: bool = False,
+    config_path: str = "configs/config.yaml",
+):
+    """Lazy-load LLM model và tokenizer.
+
+    Hỗ trợ:
+    - Base model: Qwen2.5-7B-Instruct (hoặc model khác trong config)
+    - Fine-tuned model: Base + LoRA adapter từ models/llm_finetuned/
+
+    Chiến lược loading cho GPU VRAM thấp (GTX 1650 4GB):
+    1. Thử 4-bit quantization (bitsandbytes) — ~5GB RAM tổng
+    2. Nếu không có bitsandbytes → device_map="auto" (CPU offloading)
+    3. Fallback thuần CPU nếu không có CUDA
+
+    Args:
+        use_finetuned: True để load LoRA adapter trên base model.
+        config_path: Đường dẫn config.yaml.
     """
-    # Resolve config_path relative to project root if needed (notebook CWD may differ)
-    cfg_path = Path(config_path)
-    if not cfg_path.exists():
-        project_root = Path(__file__).resolve().parents[2]
-        alt = (project_root / config_path).resolve()
-        if alt.exists():
-            cfg_path = alt
+    global _LLM_MODEL, _LLM_TOKENIZER, _LLM_IS_FINETUNED
+
+    # Nếu model đã load đúng loại, skip
+    if _LLM_MODEL is not None and _LLM_IS_FINETUNED == use_finetuned:
+        return _LLM_MODEL, _LLM_TOKENIZER
+
+    cfg_path = _resolve_config_path(config_path)
+    cfg = load_config(str(cfg_path))
+
+    model_name = cfg.get("model", {}).get("llm_name", "Qwen/Qwen2.5-7B-Instruct")
+    finetuned_path = cfg.get("model", {}).get("finetuned_path", "models/llm_finetuned")
+
+    project_root = Path(__file__).resolve().parents[2]
+    abs_finetuned_path = str((project_root / finetuned_path).resolve())
+
+    logger.info("Loading LLM: %s (fine-tuned=%s)", model_name, use_finetuned)
+
+    try:
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        # Load tokenizer
+        _LLM_TOKENIZER = AutoTokenizer.from_pretrained(
+            model_name,
+            trust_remote_code=True,
+        )
+
+        # Xác định chiến lược loading
+        load_kwargs = {
+            "trust_remote_code": True,
+        }
+
+        if torch.cuda.is_available():
+            vram_gb = torch.cuda.get_device_properties(0).total_mem / (1024**3)
+            logger.info("CUDA available — GPU: %s, VRAM: %.1f GB",
+                        torch.cuda.get_device_name(0), vram_gb)
+
+            # Chiến lược 1: 4-bit quantization (tốt nhất cho VRAM thấp)
+            try:
+                from transformers import BitsAndBytesConfig
+                quantization_config = BitsAndBytesConfig(
+                    load_in_4bit=True,
+                    bnb_4bit_compute_dtype=torch.float16,
+                    bnb_4bit_quant_type="nf4",
+                    bnb_4bit_use_double_quant=True,
+                )
+                load_kwargs["quantization_config"] = quantization_config
+                load_kwargs["device_map"] = "auto"
+                logger.info("Using 4-bit quantization (NF4) for memory efficiency")
+            except (ImportError, Exception) as e:
+                logger.info("4-bit quantization not available (%s). Using auto device_map with FP16.", e)
+                load_kwargs["torch_dtype"] = torch.float16
+                load_kwargs["device_map"] = "auto"
+        else:
+            logger.info("No CUDA — using CPU with float32 (inference will be slower)")
+            load_kwargs["torch_dtype"] = torch.float32
+            load_kwargs["device_map"] = "cpu"
+
+        # Load base model
+        _LLM_MODEL = AutoModelForCausalLM.from_pretrained(
+            model_name,
+            **load_kwargs,
+        )
+
+        # Load LoRA adapter nếu fine-tuned
+        if use_finetuned and Path(abs_finetuned_path).exists():
+            try:
+                from peft import PeftModel
+                _LLM_MODEL = PeftModel.from_pretrained(
+                    _LLM_MODEL,
+                    abs_finetuned_path,
+                )
+                logger.info("✅ Loaded LoRA adapter from '%s'", abs_finetuned_path)
+            except ImportError:
+                logger.warning("peft not installed — cannot load fine-tuned adapter")
+            except Exception as e:
+                logger.warning("Failed to load LoRA adapter: %s", e)
+        elif use_finetuned:
+            logger.warning(
+                "Fine-tuned path '%s' not found. Using base model.",
+                abs_finetuned_path,
+            )
+
+        _LLM_MODEL.eval()
+        _LLM_IS_FINETUNED = use_finetuned
+
+        logger.info("✅ LLM loaded successfully: %s", model_name)
+        return _LLM_MODEL, _LLM_TOKENIZER
+
+    except ImportError as e:
+        logger.error(
+            "transformers/torch not installed. Install: pip install torch transformers. Error: %s", e
+        )
+        _LLM_MODEL = None
+        _LLM_TOKENIZER = None
+        return None, None
+    except Exception as e:
+        logger.error("Failed to load LLM: %s", e)
+        _LLM_MODEL = None
+        _LLM_TOKENIZER = None
+        return None, None
+
+
+# ============================================================
+# 3. Retrieval
+# ============================================================
+
+def retrieve_context(
+    query: str,
+    top_k: Optional[int] = None,
+    config_path: str = "configs/config.yaml",
+) -> List[Dict]:
+    """Truy xuất top-k passages liên quan nhất từ ChromaDB.
+
+    Fallback 3 lớp:
+    1. Embedding search (vietnamese-bi-encoder + cosine similarity)
+    2. ChromaDB text-query (built-in)
+    3. Naive string similarity (difflib)
+
+    Args:
+        query: Câu hỏi của người dùng.
+        top_k: Số kết quả trả về (mặc định lấy từ config).
+        config_path: Đường dẫn config.yaml.
+
+    Returns:
+        List[dict] với keys: text, metadata, score.
+    """
+    import difflib
+
+    cfg_path = _resolve_config_path(config_path)
     config = load_config(str(cfg_path))
     k = top_k or config.get("rag", {}).get("k_retrieval", 4)
     threshold = config.get("rag", {}).get("similarity_threshold", 0.0)
 
-    embed_model, collection = _ensure_models(config_path)
+    embed_model, collection = _ensure_retrieval(config_path)
 
-    # If embedding model is available, encode; otherwise try Chroma's text-query fallback
+    if collection is None:
+        logger.error("No ChromaDB collection available for retrieval")
+        return []
+
+    docs, metadatas, distances = [], [], []
+
+    # Layer 1: Embedding search
     if embed_model is not None:
-        q_emb = embed_model.encode([query], convert_to_numpy=True).tolist()
-        results = collection.query(query_embeddings=q_emb, n_results=k)
-        docs = results.get("documents", [[]])[0]
-        metadatas = results.get("metadatas", [[]])[0]
-        distances = results.get("distances", [[]])[0]
-    else:
-        # Try Chroma's internal text->embedding path (may fail if collection embedding dim differs)
+        try:
+            q_emb = embed_model.encode([query], convert_to_numpy=True).tolist()
+            results = collection.query(query_embeddings=q_emb, n_results=k)
+            docs = results.get("documents", [[]])[0]
+            metadatas = results.get("metadatas", [[]])[0]
+            distances = results.get("distances", [[]])[0]
+        except Exception as e:
+            logger.warning("Embedding search failed: %s. Trying text-query.", e)
+            embed_model = None  # Fall through to layer 2
+
+    # Layer 2: ChromaDB text-query
+    if embed_model is None:
         try:
             results = collection.query(query_texts=[query], n_results=k)
             docs = results.get("documents", [[]])[0]
             metadatas = results.get("metadatas", [[]])[0]
             distances = results.get("distances", [[]])[0]
         except Exception as e:
-            logger.warning("Chroma text-query failed (%s). Falling back to naive in-memory text search.", e)
-            # Naive fallback: fetch all documents and compute a simple similarity score using difflib
+            logger.warning("Text-query failed: %s. Falling back to string match.", e)
+
+            # Layer 3: Naive string similarity
             try:
-                # Request only the fields Chroma accepts for get(); some chroma builds
-                # reject unknown include keys like 'ids' so prefer the minimal set.
                 all_data = collection.get(include=["documents", "metadatas"]) or {}
             except Exception:
-                # If the filtered get() fails (various chroma versions), try an unfiltered get()
                 try:
                     all_data = collection.get() or {}
                 except Exception as e_get:
-                    logger.error("collection.get() failed during fallback: %s", e_get)
-                    raise
+                    logger.error("collection.get() failed: %s", e_get)
+                    return []
+
             all_docs = all_data.get("documents", [])
             all_metas = all_data.get("metadatas", [])
-            # Normalize shapes: flatten if nested lists
+
+            # Flatten nested lists
             if all_docs and isinstance(all_docs[0], list):
                 docs_flat = [d for sub in all_docs for d in sub]
             else:
@@ -154,21 +332,16 @@ def retrieve_context(query: str, top_k: Optional[int] = None, config_path: str =
                 score = difflib.SequenceMatcher(None, q_lower, txt).ratio()
                 scores.append((score, doc_text, metas_flat[i] if i < len(metas_flat) else {}))
 
-            # Sort by score desc and take top-k
             scores.sort(key=lambda x: x[0], reverse=True)
             top = scores[:k]
 
             docs = [t[1] for t in top]
             metadatas = [t[2] for t in top]
-            # Use 1.0 - score as a pseudo-distance to keep downstream code compatible
             distances = [1.0 - float(t[0]) for t in top]
-        except Exception as e2:
-            logger.error("Fallback in-memory search failed: %s", e2)
-            return []
 
+    # Convert distances to similarity scores and filter
     contexts: List[Dict] = []
     for doc, meta, dist in zip(docs, metadatas, distances):
-        # Convert distance to similarity where possible (Chroma often returns distance)
         try:
             similarity = 1.0 - float(dist)
         except Exception:
@@ -180,71 +353,387 @@ def retrieve_context(query: str, top_k: Optional[int] = None, config_path: str =
         contexts.append({
             "text": doc,
             "metadata": meta,
-            "score": similarity,
+            "score": round(similarity, 4),
         })
 
-    logger.info(f"retrieve_context: found {len(contexts)} passages for query")
+    logger.info("retrieve_context: found %d passages for query", len(contexts))
     return contexts
 
 
-def _build_prompt(question: str, contexts: List[Dict], max_chars: int = 3000) -> str:
-    header = "Bạn là trợ lý trả lời dựa trên các đoạn văn sau. Trả lời ngắn gọn, dẫn nguồn (tên file/Điều) khi cần.\n\n"
-    parts = [header]
-    total = 0
-    for i, c in enumerate(contexts, 1):
-        snippet = c["text"].strip().replace("\n", " ")
-        block = f"[Nguồn {i}] {c.get('metadata',{}).get('source','')}; {c.get('metadata',{}).get('article','')}\n{snippet}\n\n"
-        if total + len(block) > max_chars:
-            break
-        parts.append(block)
-        total += len(block)
-    parts.append(f"Câu hỏi: {question}\nTrả lời:")
-    return "\n".join(parts)
+# ============================================================
+# 3.5 Ollama Integration
+# ============================================================
+
+def _is_ollama_available(
+    base_url: str = "http://localhost:11434",
+    model: Optional[str] = None,
+    timeout: float = 3.0,
+) -> bool:
+    """Kiểm tra xem Ollama server có đang chạy và model có sẵn không."""
+    global _OLLAMA_AVAILABLE
+    endpoint = f"{base_url.rstrip('/')}/api/tags"
+    try:
+        import httpx
+        resp = httpx.get(endpoint, timeout=timeout)
+        if resp.status_code == 200:
+            if model:
+                data = resp.json()
+                models = [m.get("name", "") for m in data.get("models", [])]
+                model_base = model.split(":")[0]
+                has_model = any(model in m or m.startswith(model_base) for m in models)
+                _OLLAMA_AVAILABLE = has_model
+                return has_model
+            _OLLAMA_AVAILABLE = True
+            return True
+    except Exception:
+        # Fallback to urllib
+        try:
+            import json
+            import urllib.request
+            with urllib.request.urlopen(endpoint, timeout=timeout) as res:
+                if res.status == 200:
+                    if model:
+                        data = json.loads(res.read().decode("utf-8"))
+                        models = [m.get("name", "") for m in data.get("models", [])]
+                        model_base = model.split(":")[0]
+                        has_model = any(model in m or m.startswith(model_base) for m in models)
+                        _OLLAMA_AVAILABLE = has_model
+                        return has_model
+                    _OLLAMA_AVAILABLE = True
+                    return True
+        except Exception:
+            pass
+
+    _OLLAMA_AVAILABLE = False
+    return False
 
 
-def generate_answer(question: str, contexts: List[Dict], config_path: str = "configs/config.yaml") -> Dict:
-    """Build prompt from contexts and produce an answer + sources.
+def _generate_with_ollama(
+    messages: List[Dict],
+    model: str = "qwen2.5:7b",
+    base_url: str = "http://localhost:11434",
+    temperature: float = 0.3,
+    top_p: float = 0.9,
+    max_new_tokens: int = 512,
+    timeout: float = 90.0,
+) -> str:
+    """Sinh câu trả lời qua Ollama API (/api/chat).
 
-    Current implementation uses a deterministic, lightweight extractor as a
-    fallback so the RAG engine can be evaluated without a heavy LLM. Replace
-    `call_llm` below with your inference logic when available.
+    Args:
+        messages: Danh sách messages theo format [{"role": "...", "content": "..."}].
+        model: Tên model trong Ollama (ví dụ: "qwen2.5:7b").
+        base_url: URL của Ollama service.
+        temperature: Nhiệt độ sinh văn bản.
+        top_p: Top-p sampling.
+        max_new_tokens: Số token tối đa sinh ra.
+        timeout: Thời gian chờ response (giây).
     """
-    # Resolve config path like in retrieve_context to avoid FileNotFoundError
-    cfg_path = Path(config_path)
-    if not cfg_path.exists():
-        project_root = Path(__file__).resolve().parents[2]
-        alt = (project_root / config_path).resolve()
-        if alt.exists():
-            cfg_path = alt
-    config = load_config(str(cfg_path))
-    prompt = _build_prompt(question, contexts)
+    endpoint = f"{base_url.rstrip('/')}/api/chat"
+    payload = {
+        "model": model,
+        "messages": messages,
+        "stream": False,
+        "options": {
+            "temperature": temperature,
+            "top_p": top_p,
+            "num_predict": max_new_tokens,
+        },
+    }
 
-    # ---- Lightweight deterministic generator (fallback) ----
-    def call_llm_stub(p: str) -> str:
-        # Extract first 1-2 sentences from top contexts and join them.
-        sentences = []
-        for c in contexts[:3]:
-            text = c["text"].strip().replace("\n", " ")
-            # Split into sentence-like pieces
-            parts = [s.strip() for s in text.split('.') if s.strip()]
-            if parts:
-                sentences.append(parts[0] + '.')
-            if len(sentences) >= 3:
-                break
-        if not sentences:
-            return "Xin lỗi, tôi không tìm thấy thông tin phù hợp trong tài liệu." 
-        return " ".join(sentences)
+    try:
+        import httpx
+        with httpx.Client(timeout=timeout) as client:
+            resp = client.post(endpoint, json=payload)
+            resp.raise_for_status()
+            data = resp.json()
+            return data.get("message", {}).get("content", "").strip()
+    except Exception as e_httpx:
+        logger.warning("httpx request to Ollama failed (%s), trying urllib fallback...", e_httpx)
+        import json
+        import urllib.request
+        req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as res:
+            data = json.loads(res.read().decode("utf-8"))
+            return data.get("message", {}).get("content", "").strip()
 
-    # Replace this with real LLM call when ready.
-    answer_text = call_llm_stub(prompt)
 
+def is_llm_ready(config_path: str = "configs/config.yaml") -> bool:
+    """Kiểm tra LLM có sẵn sàng phục vụ không (Ollama hoặc Transformers)."""
+    global _OLLAMA_AVAILABLE, _LLM_MODEL
+
+    cfg_path = _resolve_config_path(config_path)
+    cfg = load_config(str(cfg_path))
+    provider = cfg.get("model", {}).get("llm_provider", "ollama")
+
+    if provider == "ollama":
+        base_url = cfg.get("model", {}).get("ollama_base_url", "http://localhost:11434")
+        model = cfg.get("model", {}).get("ollama_model", "qwen2.5:7b")
+        if _is_ollama_available(base_url, model):
+            return True
+
+    if _LLM_MODEL is not None:
+        return True
+
+    return False
+
+
+# ============================================================
+# 4. Generation
+# ============================================================
+
+def generate_answer(
+    question: str,
+    contexts: List[Dict],
+    use_rag: bool = True,
+    use_finetuned: bool = False,
+    max_new_tokens: int = 512,
+    temperature: float = 0.3,
+    top_p: float = 0.9,
+    config_path: str = "configs/config.yaml",
+) -> str:
+    """Sinh câu trả lời bằng LLM (ưu tiên Ollama qwen2.5:7b, fallback transformers/stub).
+
+    Args:
+        question: Câu hỏi của người dùng.
+        contexts: Danh sách context từ retriever.
+        use_rag: True để dùng RAG prompt với context.
+        use_finetuned: True để dùng fine-tuned model.
+        max_new_tokens: Số token tối đa sinh ra.
+        temperature: Nhiệt độ sampling (0 = deterministic).
+        top_p: Top-p (nucleus) sampling.
+        config_path: Đường dẫn config.yaml.
+
+    Returns:
+        Câu trả lời dạng string.
+    """
+    # Build chat messages
+    messages = build_chat_messages(
+        question=question,
+        contexts=contexts if use_rag else None,
+        use_rag=use_rag,
+    )
+
+    cfg_path = _resolve_config_path(config_path)
+    cfg = load_config(str(cfg_path))
+    provider = cfg.get("model", {}).get("llm_provider", "ollama")
+
+    # 1. Thử Ollama nếu được cấu hình
+    if provider == "ollama" and not use_finetuned:
+        ollama_model = cfg.get("model", {}).get("ollama_model", "qwen2.5:7b")
+        ollama_base_url = cfg.get("model", {}).get("ollama_base_url", "http://localhost:11434")
+        ollama_timeout = float(cfg.get("model", {}).get("ollama_timeout", 90))
+
+        if _is_ollama_available(ollama_base_url, ollama_model):
+            try:
+                logger.info("Generating answer with Ollama (%s)...", ollama_model)
+                return _generate_with_ollama(
+                    messages=messages,
+                    model=ollama_model,
+                    base_url=ollama_base_url,
+                    temperature=temperature,
+                    top_p=top_p,
+                    max_new_tokens=max_new_tokens,
+                    timeout=ollama_timeout,
+                )
+            except Exception as e:
+                logger.warning("Ollama generation error: %s. Falling back to transformers/stub...", e)
+        else:
+            logger.warning(
+                "Ollama server not accessible at %s or model '%s' not found.",
+                ollama_base_url,
+                ollama_model,
+            )
+
+    # 2. Thử HuggingFace transformers (hỗ trợ LoRA fine-tuning)
+    model, tokenizer = _ensure_llm(
+        use_finetuned=use_finetuned,
+        config_path=config_path,
+    )
+
+    if model is not None and tokenizer is not None:
+        return _generate_with_llm(
+            model=model,
+            tokenizer=tokenizer,
+            messages=messages,
+            max_new_tokens=max_new_tokens,
+            temperature=temperature,
+            top_p=top_p,
+        )
+    else:
+        logger.warning("LLM not available — using extractive stub fallback")
+        return _generate_stub(contexts)
+
+
+def _generate_with_llm(
+    model,
+    tokenizer,
+    messages: list[dict],
+    max_new_tokens: int = 512,
+    temperature: float = 0.3,
+    top_p: float = 0.9,
+) -> str:
+    """Sinh câu trả lời bằng LLM thật."""
+    import torch
+
+    # Apply chat template
+    prompt_text = tokenizer.apply_chat_template(
+        messages,
+        tokenize=False,
+        add_generation_prompt=True,
+    )
+
+    # Tokenize
+    device = next(model.parameters()).device
+    inputs = tokenizer(
+        prompt_text,
+        return_tensors="pt",
+        truncation=True,
+        max_length=2048,
+    ).to(device)
+
+    input_length = inputs["input_ids"].shape[1]
+
+    # Generate
+    with torch.no_grad():
+        gen_kwargs = {
+            "max_new_tokens": max_new_tokens,
+            "do_sample": temperature > 0,
+            "top_p": top_p,
+            "pad_token_id": tokenizer.pad_token_id or tokenizer.eos_token_id,
+        }
+        if temperature > 0:
+            gen_kwargs["temperature"] = temperature
+
+        outputs = model.generate(**inputs, **gen_kwargs)
+
+    # Decode only the generated part (skip the prompt)
+    generated_ids = outputs[0][input_length:]
+    answer = tokenizer.decode(generated_ids, skip_special_tokens=True).strip()
+
+    return answer
+
+
+def _generate_stub(contexts: List[Dict]) -> str:
+    """Extractive stub — fallback khi LLM không khả dụng.
+
+    Trích câu đầu tiên từ top-3 contexts và nối lại.
+    """
+    sentences = []
+    for c in contexts[:3]:
+        text = c["text"].strip().replace("\n", " ")
+        parts = [s.strip() for s in text.split(".") if s.strip()]
+        if parts:
+            sentences.append(parts[0] + ".")
+        if len(sentences) >= 3:
+            break
+
+    if not sentences:
+        return "Xin lỗi, tôi không tìm thấy thông tin phù hợp trong tài liệu."
+
+    return " ".join(sentences)
+
+
+# ============================================================
+# 5. RAG Pipeline — Hàm tổng hợp A/B/C/D
+# ============================================================
+
+# Ma trận config
+CONFIG_MATRIX = {
+    (False, False): "A",  # Base, No RAG
+    (True, False):  "B",  # Base, RAG
+    (False, True):  "C",  # Fine-tuned, No RAG
+    (True, True):   "D",  # Fine-tuned, RAG (Full system)
+}
+
+
+def rag_pipeline(
+    question: str,
+    use_rag: bool = True,
+    use_finetuned: bool = False,
+    top_k: Optional[int] = None,
+    temperature: float = 0.3,
+    config_path: str = "configs/config.yaml",
+) -> Dict:
+    """Pipeline tổng hợp: Retrieval → Prompt → Generation.
+
+    Hỗ trợ 4 configs thí nghiệm A/B/C/D:
+        A: Base model, No RAG (baseline)
+        B: Base model, RAG (đo hiệu quả RAG)
+        C: Fine-tuned, No RAG (đo hiệu quả fine-tuning)
+        D: Fine-tuned, RAG (full system)
+
+    Args:
+        question: Câu hỏi của sinh viên.
+        use_rag: True để bật retrieval.
+        use_finetuned: True để dùng fine-tuned model.
+        top_k: Số chunks truy xuất (None = lấy từ config).
+        temperature: Nhiệt độ generation.
+        config_path: Đường dẫn config.yaml.
+
+    Returns:
+        Dict với keys:
+        - answer: Câu trả lời
+        - sources: List[dict] thông tin nguồn
+        - contexts: List[dict] raw contexts từ retriever
+        - config: Ký hiệu config ("A"/"B"/"C"/"D")
+        - use_rag: bool
+        - use_finetuned: bool
+        - processing_time_ms: Thời gian xử lý (ms)
+    """
+    start = time.time()
+
+    config_label = CONFIG_MATRIX.get((use_rag, use_finetuned), "?")
+
+    # Step 1: Retrieval (if RAG enabled)
+    contexts = []
+    if use_rag:
+        contexts = retrieve_context(
+            query=question,
+            top_k=top_k,
+            config_path=config_path,
+        )
+
+    # Step 2: Generation
+    answer = generate_answer(
+        question=question,
+        contexts=contexts,
+        use_rag=use_rag,
+        use_finetuned=use_finetuned,
+        temperature=temperature,
+        config_path=config_path,
+    )
+
+    # Step 3: Extract sources
     sources = []
     for c in contexts:
+        meta = c.get("metadata", {})
         sources.append({
-            "source": c.get("metadata", {}).get("source"),
-            "article": c.get("metadata", {}).get("article"),
-            "score": c.get("score"),
+            "document": meta.get("source", "N/A"),
+            "article": meta.get("article", ""),
+            "clause": meta.get("clause", ""),
+            "chunk_id": meta.get("chunk_id", ""),
+            "relevance_score": c.get("score", 0.0),
         })
 
-    return {"answer": answer_text, "sources": sources}
+    elapsed_ms = int((time.time() - start) * 1000)
 
+    result = {
+        "answer": answer,
+        "sources": sources,
+        "contexts": contexts,
+        "config": config_label,
+        "use_rag": use_rag,
+        "use_finetuned": use_finetuned,
+        "processing_time_ms": elapsed_ms,
+    }
+
+    logger.info(
+        "rag_pipeline: config=%s, sources=%d, time=%dms",
+        config_label, len(sources), elapsed_ms,
+    )
+
+    return result
