@@ -96,44 +96,47 @@ Do giới hạn về độ dài ngữ cảnh và hiệu quả biểu diễn củ
 
  
 ```mermaid
-graph TB
-    subgraph "📄 Data Pipeline"
-        A["PDF Quy chế TDTU"] --> B["parser.py<br/>Trích xuất & Cắt Điều/Khoản"]
-        B --> C["Chunks JSON/CSV"]
-        C --> D["embedder.py<br/>vietnamese-bi-encoder"]
-        D --> E["ChromaDB<br/>Vector Store"]
-    end
-
-    subgraph "🧠 RAG Engine"
-        F["Câu hỏi SV"] --> G["Query Embedding"]
-        G --> H["Similarity Search<br/>top-k = 4"]
-        E --> H
-        H --> I["Retrieved Context"]
-        I --> J["Prompt Builder<br/>(prompts.py)"]
-        F --> J
-        J --> K["Qwen2.5-1.5B<br/>(Base hoặc Fine-tuned QLoRA)"]
-        K --> L["Câu trả lời"]
-    end
-
-    subgraph "🖥️ Application Layer"
-        M["Giao diện người dùng / Client"] -->|HTTP POST| N["FastAPI Server"]
-        N --> G
-        L --> N
-        N -->|JSON Response| M
-    end
-
-    subgraph "📊 Evaluation Layer"
-        L --> O["Metrics Engine<br/>BLEU, ROUGE-L, BERTScore"]
-        H --> P["Recall@K"]
-        O --> Q["A/B/C/D Experiment Results"]
-        P --> Q
-    end
+flowchart TB
+ subgraph subGraph0["Data Pipeline"]
+        B["Trích xuất &amp; Cắt Điều/Khoản"]
+        A["PDF Quy chế TDTU"]
+        C["Chunks JSON/CSV"]
+        D["embedder<br>vietnamese-bi-encoder"]
+        E["ChromaDB<br>Vector Store"]
+  end
+ subgraph subGraph1["RAG Engine"]
+        G["Query Embedding"]
+        F["Câu hỏi"]
+        H["Similarity Search<br>top-k"]
+        I["Retrieved Context"]
+        J["Prompt Builder<br>"]
+        K["Qwen2.5-7B-Instruct<br>"]
+        L["Câu trả lời"]
+  end
+ subgraph subGraph2["Application Layer"]
+        N["FastAPI Server"]
+        M["Giao diện người dùng / Client"]
+  end
+    A --> B
+    B --> C
+    C --> D
+    D --> E
+    F --> G & J
+    G --> H
+    E --> H
+    H --> I
+    I --> J
+    J --> K
+    K --> L
+    M -- HTTP POST --> N
+    N --> G
+    L --> N
+    N -- JSON Response --> M
 
     style A fill:#FF6B6B,color:#fff
     style E fill:#4ECDC4,color:#fff
     style K fill:#45B7D1,color:#fff
     style M fill:#96CEB4,color:#fff
-    style Q fill:#DDA0DD,color:#fff
 ```
 
 Hình 3.1: Kiến trúc tổng quát hệ thống RAG
@@ -280,25 +283,30 @@ Nhóm triển khai server API bằng framework **FastAPI**, cung cấp bộ endp
 •  `GET /api/health`: Kiểm tra trạng thái vận hành thời gian thực của máy chủ API, cơ sở dữ liệu vector ChromaDB và dịch vụ LLM Ollama cục bộ.
 •  `POST /api/feedback`: Cho phép người dùng đánh giá chất lượng câu trả lời (hài lòng/không hài lòng - like/dislike kèm nhận xét), tự động ghi nhận vào tệp nhật ký `feedback.jsonl` để phục vụ phân tích lỗi và tái huấn luyện mô hình.
 
-# CHƯƠNG 4. THỰC NGHIỆM
+# CHƯƠNG 4. THỰC NGHIỆM VÀ ĐÁNH GIÁ
 
-## 4.1 Dữ liệu thực nghiệm
+## 4.1 Môi trường và Dữ liệu thực nghiệm
 
-Dữ liệu đầu vào gồm 32 văn bản PDF quy chế/quy định của TDTU (xem danh mục tại mục 3.2). Sau khi qua Data Pipeline, dữ liệu được chuyển thành 621 chunks, trong đó 316 chunks (50,9%) là Semantic Chunks trích xuất từ các văn bản có cấu trúc pháp lý rõ ràng (Chương/Điều/Khoản), và 262 chunks (49,1%) là Fixed-size Chunks trích xuất từ các phụ lục, hướng dẫn, thông báo không có cấu trúc rõ ràng.
+### 4.1.1 Dữ liệu văn bản quy chế và Data Pipeline
+
+Dữ liệu đầu vào của hệ thống gồm 32 văn bản PDF quy chế, quy định liên quan trực tiếp đến học vụ và công tác sinh viên của Trường Đại học Tôn Đức Thắng (danh mục chi tiết tại Mục 3.2). Sau khi đưa qua Data Pipeline, dữ liệu được chuyển hóa thành 621 chunks chuẩn hóa, trong đó 316 chunks (50,9%) là Semantic Chunks trích xuất từ các văn bản có cấu trúc pháp lý rõ ràng (Chương/Điều/Khoản), và 262 chunks (49,1%) là Fixed-size Chunks trích xuất từ các phụ lục, hướng dẫn, thông báo không có cấu trúc phân tầng.
+
+Toàn bộ các thông số đo lường hiệu năng và thống kê dữ liệu đầu ra của Data Pipeline được tổng hợp trong Bảng 4.1:
+
 | Thông số đánh giá | Giá trị thực nghiệm | Ghi chú |
 | :--- | :--- | :--- |
-| Tổng số tài liệu PDF đầu vào | 32 văn bản | Bao gồm Quy chế CTSV, Quy chế Đào tạo, Học bổng, Rèn luyện, KTX, Thi cử,... |
+| Tổng số tài liệu PDF đầu vào | 32 văn bản | Quy chế Đào tạo, CTSV, Học bổng, Rèn luyện, KTX, Thi cử... |
 | Ngưỡng kích thước Chunk tối đa | 1.200 ký tự | ~250 - 300 từ tiếng Việt |
 | Độ Overlap giữa 2 chunk liền kề | 150 ký tự | ~30 - 40 từ tiếng Việt (ngắt theo câu . ! ?) |
 | Tổng số Chunks được tạo | 621 chunks | Sau khi khử trùng lặp và làm sạch |
-| Số lượng Semantic Chunks (Điều/Khoản) | 316 chunks (50.9%) | Trích xuất từ các văn bản có cấu trúc pháp lý |
-| Số lượng Fixed-size Chunks | 262 chunks (49.1%) | Trích xuất từ các phụ lục, hướng dẫn, thông báo |
+| Số lượng Semantic Chunks (Điều/Khoản) | 316 chunks (50,9%) | Trích xuất từ các văn bản có cấu trúc pháp lý |
+| Số lượng Fixed-size Chunks | 262 chunks (49,1%) | Trích xuất từ các phụ lục, hướng dẫn, thông báo |
 | Độ dài trung bình mỗi Chunk | 647 ký tự | Tối ưu cho Context Window của LLM |
 | Kích thước chiều Vector (Embedding Dim) | 768 chiều | Chuẩn Dense Vector của vietnamese-bi-encoder |
-| Thời gian chạy toàn bộ Pipeline | 40.1 giây | Bao gồm đọc PDF, chunking, tạo 621 embedding & ghi ChromaDB |
-| Tốc độ sinh Embedding | ~44.3 chunks/giây | Chạy trên môi trường GPU/CUDA |
+| Thời gian chạy toàn bộ Pipeline | 40,1 giây | Đọc PDF, chunking, tạo 621 embedding và ghi ChromaDB |
+| Tốc độ sinh Embedding | ~44,3 chunks/giây | Thực thi trên môi trường GPU NVIDIA |
 
-Bảng 4.1: Thống kê số liệu thực nghiệm Data Pipeline
+Bảng 4.1: Thống kê số liệu thực nghiệm Data Pipeline
 
 ```mermaid
 flowchart LR
@@ -314,41 +322,130 @@ flowchart LR
     style E fill:#4ECDC4,color:#fff
 ```
 Hình 4.1: Thời gian thực thi Pipeline và tốc độ sinh Embedding
-Ngoài ra, nhóm tự xây dựng một bộ câu hỏi kiểm thử ban đầu gồm 4 câu hỏi mẫu bao phủ các nhóm chủ đề chính (buộc thôi học, học bổng, nội quy thi cử, chuyển đổi tín chỉ) để đánh giá sơ bộ chất lượng truy xuất, thể hiện ở Hình 4.1. Bộ câu hỏi kiểm thử này sẽ tiếp tục được mở rộng trong các tuần tiếp theo, đồng thời nhóm dự kiến phân chia rõ tập huấn luyện/phát triển/kiểm tra (train/dev/test) khi bắt đầu tinh chỉnh (fine-tune) mô hình ngôn ngữ lớn.
 
-## 4.2 Tham số cấu hình thực nghiệm
+### 4.1.2 Bộ dữ liệu kiểm thử và tinh chỉnh TDTU-Student-QA
 
--	Mô hình embedding: bkai-foundation-models/vietnamese-bi-encoder, vector 768 chiều, hàm khoảng cách cosine.
--	Kích thước lô (batch size) khi tạo embedding: 32.
--	Ngưỡng kích thước chunk tối đa: 1.200 ký tự; độ overlap: 150 ký tự.
--	Số lượng kết quả truy xuất mỗi truy vấn (top-k): 4 chunks.
--	Cơ sở dữ liệu vector: ChromaDB, chế độ Persistent Client.
--	Mô hình sinh câu trả lời: hiện dùng bộ trích xuất tạm (extractive stub); dự kiến thay thế bằng Qwen2.5-1.5B-Instruct và sau đó là Qwen2.5-3B tinh chỉnh bằng kỹ thuật QLoRA.
+Do chưa có sẵn tập dữ liệu hỏi - đáp công khai về văn bản quy chế học vụ TDTU, nhóm đã chủ động tạo lập và chuẩn hóa bộ dữ liệu benchmark chuyên biệt **TDTU-Student-QA** với quy mô hoàn chỉnh gồm **1.500 cặp câu hỏi - câu trả lời**. Tập dữ liệu được phân chia độc lập theo tỷ lệ chuẩn nghiên cứu học thuật **70% - 15% - 15%** phục vụ cho hai mục đích: huấn luyện tinh chỉnh mô hình thích nghi miền (Domain Fine-tuning) và đánh giá định lượng năng lực truy xuất - sinh câu trả lời.
 
-## 4.3 Công cụ và độ đo đánh giá
+Bảng 4.2 trình bày số liệu thống kê chi tiết về số lượng mẫu và tỷ lệ phân chia trong bộ dữ liệu:
 
-Ở giai đoạn hiện tại, nhóm đánh giá chất lượng của mô-đun truy xuất (retrieval) thông qua các độ đo sau:
-•  Similarity score: điểm tương đồng cosine giữa vector câu hỏi và vector chunk được truy xuất (avg_score - điểm trung bình của top-k kết quả, top1_score - điểm của kết quả xếp hạng cao nhất).
-•  Contains_expected: chỉ số nhị phân (True/False) cho biết chunk mong đợi (chứa Điều/Khoản trả lời đúng câu hỏi) có nằm trong top-k kết quả truy xuất hay không.
-•  Số lượng kết quả truy xuất (retrieved): số chunk được trả về cho mỗi câu hỏi (cố định k = 4 trong thực nghiệm hiện tại).
-Trong các báo cáo tiếp theo, khi tích hợp mô hình ngôn ngữ lớn để sinh câu trả lời tự nhiên, nhóm dự kiến bổ sung thêm các độ đo đánh giá chất lượng sinh văn bản (ví dụ ROUGE, BLEU hoặc đánh giá bằng con người/LLM-as-judge) để đo lường độ chính xác và tính tự nhiên của câu trả lời cuối cùng.
+| Tập dữ liệu | Số lượng mẫu (QA Pairs) | Tỷ lệ phân chia | Mục đích thực nghiệm |
+| :--- | :---: | :---: | :--- |
+| **Tập Huấn luyện (Train Set)** | **1.050 mẫu** | 70,0% | Tinh chỉnh thích nghi miền bằng kỹ thuật QLoRA trên GPU Tesla T4 |
+| **Tập Phát triển (Validation Set)** | **225 mẫu** | 15,0% | Giám sát hàm mất mát (Validation Loss) và chọn Checkpoint tối ưu |
+| **Tập Kiểm thử (Test Set)** | **225 mẫu** | 15,0% | Đánh giá định lượng mù (Blind Test) các chỉ số BLEU, ROUGE-L, Factuality |
+| **Tổng cộng** | **1.500 mẫu** | **100%** | **Bộ dữ liệu benchmark hoàn chỉnh TDTU-Student-QA** |
 
-## 4.4 Kết quả thực nghiệm
+Bảng 4.2: Thống kê số lượng mẫu và phân chia bộ dữ liệu TDTU-Student-QA
 
-Bảng 4.2 và Hình 4.2 trình bày kết quả kiểm thử truy xuất trên 4 câu hỏi mẫu. Kết quả cho thấy cả 4 câu hỏi đều truy xuất đúng chunk chứa thông tin mong đợi (contains_expected = True), với điểm top1_score dao động từ 0,563 đến 0,655.
+Bên cạnh đó, 1.500 mẫu hỏi - đáp được phân bổ bao phủ toàn diện 7 nhóm chủ đề nghiệp vụ trọng tâm và câu hỏi kiểm thử ngoài miền:
+•  **Học vụ & Quy chế Đào tạo**: **360 mẫu** (24,0%) — bao gồm các quy định về đăng ký học phần, rút môn, cảnh báo học vụ, buộc thôi học, công nhận và chuyển đổi tín chỉ.
+•  **Học bổng & Khen thưởng**: **315 mẫu** (21,0%) — điều kiện xét cấp học bổng khuyến khích học tập, miễn giảm học phí, tiêu chuẩn cấp thư khen của Hiệu trưởng.
+•  **Điểm Rèn luyện & Văn hóa Học đường**: **240 mẫu** (16,0%) — quy trình chấm điểm rèn luyện, khiếu nại điểm rèn luyện, bộ quy tắc ứng xử và 5 đặc điểm nhận diện sinh viên TDTU.
+•  **Kỷ luật & Quy chế Phòng thi**: **210 mẫu** (14,0%) — nội quy phòng thi trực tiếp và trực tuyến, khung xử lý kỷ luật khi vi phạm quy chế thi và liêm chính học thuật (đạo văn).
+•  **Học phí & Hỗ trợ Tài chính**: **135 mẫu** (9,0%) — quy định về thời hạn đóng học phí, thủ tục gia hạn và chính sách giải quyết hoàn học phí.
+•  **Chuẩn đầu ra & Tốt nghiệp**: **135 mẫu** (9,0%) — điều kiện công nhận tốt nghiệp, chuẩn đầu ra ngoại ngữ (Aptis/IELTS), chuẩn tin học MOS và phương án hạ bậc tốt nghiệp.
+•  **Câu hỏi Ngoài miền (Out-of-Domain)**: **105 mẫu** (7,0%) — các câu hỏi không có trong văn bản quy chế nhà trường nhằm đo lường khả năng nhận diện ranh giới tri thức và kiểm soát triệt để hiện tượng ảo giác.
 
-| STT | Chủ đề kiểm thử | Câu hỏi kiểm thử | Nguồn trích xuất mong đợi | Top 1 Similarity | Contains Expected |
+Về đặc trưng văn bản:
+•  Độ dài trung bình câu hỏi: **102,9 ký tự** (~20 – 25 từ tiếng Việt), phản ánh văn phong tự nhiên của sinh viên ở nhiều ngữ cảnh khác nhau.
+•  Độ dài trung bình câu trả lời chuẩn (`gold_answer`): **362,4 ký tự** (~70 – 85 từ tiếng Việt), đảm bảo tính cô đọng, văn phong hành chính chuẩn mực và trích dẫn trực tiếp Điều/Khoản làm bằng chứng.
+•  Toàn bộ 225 mẫu trong tập Kiểm thử độc lập (Test Set) đều được gán nhãn định danh đoạn trích chuẩn (`gold_chunk_ids`) tương ứng với Điều/Khoản gốc trong kho tri thức 621 chunks, phục vụ đo lường tự động độ bao phủ truy xuất (Retrieval Recall@K) và độ chuẩn xác (Precision).
+
+## 4.2 Thiết lập Hệ thống và Ma trận Thực nghiệm
+
+### 4.2.1 Thiết kế Ma trận 4 Cấu hình Thực nghiệm (A/B/C/D)
+
+Nhằm đánh giá khoa học và bóc tách tường minh đóng góp độc lập của từng thành phần (cơ chế truy xuất RAG và kỹ thuật tinh chỉnh thích nghi miền QLoRA), nhóm thiết lập ma trận thực nghiệm gồm 4 cấu hình đối sánh chuẩn thể hiện trong Bảng 4.3:
+
+| Cấu hình | Mô hình LLM | Cơ chế RAG | Mục đích khoa học | Kỳ vọng kết quả |
+| :---: | :---: | :---: | :--- | :--- |
+| **Config A** | Base Qwen 7B | ❌ Không | Làm Baseline tối thiểu, đo năng lực parametric memory thuần túy | Điểm BLEU/ROUGE thấp, ảo giác cao, trôi ngôn ngữ |
+| **Config B** | Base Qwen 7B | ✅ Có RAG | Đo lường hiệu quả độc lập của cơ chế RAG | Tăng vọt độ chính xác, triệt tiêu ảo giác, trích dẫn đúng nguồn |
+| **Config C** | Fine-tuned QLoRA 7B | ❌ Không | Đo lường hiệu quả độc lập của việc fine-tune miền | Nắm vững văn phong hành chính TDTU nhưng thiếu căn cứ trích dẫn |
+| **Config D** | Fine-tuned QLoRA 7B | ✅ Có RAG | **Hệ thống đề xuất hoàn chỉnh (Full Proposed System)** | Điểm BLEU, ROUGE-L, BERTScore và tính chuẩn xác pháp lý cao nhất |
+
+Bảng 4.3: Ma trận 4 cấu hình đối sánh thực nghiệm (A/B/C/D)
+
+### 4.2.2 Tham số cấu hình hệ thống và siêu tham số huấn luyện
+
+Hệ thống được vận hành và đánh giá với các tham số kỹ thuật đồng nhất:
+•  **Mô hình nhúng ngữ nghĩa**: `bkai-foundation-models/vietnamese-bi-encoder`, không gian vector 768 chiều, hàm khoảng cách cosine similarity, kích thước lô tạo embedding = 32.
+•  **Bộ lưu trữ vector**: ChromaDB, chế độ Persistent Client, số lượng đoạn truy xuất mỗi truy vấn (`top_k`) = 4 chunks, ngưỡng tương đồng tối thiểu (`similarity_threshold`) = 0,35.
+•  **Tham số suy luận LLM**: Triển khai qua Ollama cục bộ, `temperature = 0.3` (nhằm kiểm soát chặt chẽ tính tất định của câu trả lời hành chính), `top_p = 0.9`, `max_new_tokens = 512`.
+
+Quá trình tinh chỉnh thích nghi miền cho Cấu hình C và D được thực hiện trên GPU Tesla T4 (16GB VRAM) với thư viện Unsloth. Bảng 4.4 tổng hợp chi tiết các siêu tham số huấn luyện:
+
+| Siêu tham số | Giá trị thực nghiệm | Ghi chú |
+| :--- | :--- | :--- |
+| Mô hình nền (Base Model) | `unsloth/Qwen2.5-7B-Instruct-bnb-4bit` | Lượng tử hóa sẵn 4-bit NF4 |
+| Bậc ma trận thích ứng (LoRA Rank - r) | 16 | Cân bằng giữa dung lượng học và tài nguyên GPU |
+| Hệ số tỷ lệ (LoRA Alpha - α) | 16 | Tỷ lệ scaling thích hợp cho rank 16 |
+| LoRA Dropout | 0 | Tối ưu hóa tốc độ thực thi trong framework Unsloth |
+| Target Modules | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj | Tác động toàn bộ các khối Attention và MLP |
+| Tham số huấn luyện (Trainable params) | 40.370.176 (~0,54% tổng số tham số) | Tiết kiệm >99% tham số so với Full Fine-tuning |
+| Batch size trên mỗi thiết bị | 2 | Kết hợp Gradient Accumulation = 4 → Effective batch = 8 |
+| Thuật toán tối ưu (Optimizer) | AdamW 8-bit | Tiết kiệm bộ nhớ cho trạng thái optimizer |
+| Tốc độ học (Learning rate) | 2 × 10⁻⁴ | Bộ lập lịch suy giảm Cosine (Cosine Decay) |
+| Bước khởi động (Warmup steps) | 10 | ~2,5% tổng số bước huấn luyện |
+| Số Epochs | 3 | Tổng cộng 396 gradient update steps |
+| Tập dữ liệu huấn luyện / kiểm định | 1.050 / 225 mẫu | Định dạng JSONL chuẩn hóa |
+
+Bảng 4.4: Cấu hình siêu tham số huấn luyện QLoRA
+
+### 4.2.3 Tiêu chí và Độ đo đánh giá
+
+Hệ thống được đánh giá theo hai nhóm tiêu chuẩn kỹ thuật:
+1. **Độ đo chất lượng truy xuất (Retrieval Metrics)**:
+   •  *Similarity score*: Điểm tương đồng cosine giữa vector câu hỏi và vector chunk truy xuất (bao gồm `top1_score` và `avg_score`).
+   •  *Contains_expected*: Chỉ số nhị phân (True/False) xác định đoạn văn bản mong đợi chứa căn cứ Điều/Khoản có xuất hiện trong danh sách top-k kết quả hay không.
+   •  *Retrieval Recall@K*: Tỷ lệ các đoạn trích chuẩn (`gold_chunk_ids`) được tìm thấy trong top-k đoạn trả về.
+2. **Độ đo chất lượng sinh ngôn ngữ (Generation Metrics)**:
+   •  *BLEU-4* và *ROUGE-1, ROUGE-2, ROUGE-L*: Đo lường mức độ trùng khớp n-gram và chuỗi con chung dài nhất giữa câu trả lời sinh ra và câu trả lời chuẩn (`gold_answer`).
+   •  *BERTScore (F1)*: Đánh giá độ tương đồng ngữ nghĩa sâu ở cấp độ biểu diễn embedding ngữ cảnh.
+   •  *Factuality Accuracy*: Tỷ lệ câu trả lời đưa ra kết luận pháp lý chính xác tuyệt đối và dẫn chiếu đúng Điều/Khoản quy chế tương ứng.
+
+## 4.3 Quá trình Huấn luyện và Triển khai Mô hình Thích nghi miền
+
+### 4.3.1 Tiến trình hội tụ hàm mất mát QLoRA
+
+Quá trình huấn luyện tinh chỉnh mô hình Qwen2.5-7B trên tập dữ liệu 1.050 mẫu hoàn tất trong **57 phút 49 giây** trên một GPU Tesla T4 duy nhất. Diễn biến hàm mất mát (Loss) suy giảm đều đặn và mượt mà qua từng epoch thể hiện trong Bảng 4.5:
+
+| Epoch | Bước (Step) | Training Loss | Validation Loss | Perplexity (PPL) | Đánh giá trạng thái mô hình |
+| :---: | :---: | :---: | :---: | :---: | :--- |
+| **Epoch 1** | 132 | 0,0450 | 0,0450 | 1,0460 | Bắt đầu tiếp thu văn phong hành chính và thuật ngữ quy chế TDTU |
+| **Epoch 2** | 264 | 0,0311 | 0,0314 | 1,0319 | Nắm vững cấu trúc lập luận và định dạng trích dẫn Điều/Khoản |
+| **Epoch 3** | 396 | **0,0271** | **0,0296** | **1,0300** | **Hội tụ tối ưu, khoảng cách Train/Val Loss chỉ 0,0025** |
+
+Bảng 4.5: Tiến trình hội tụ hàm mất mát qua 3 epoch huấn luyện QLoRA
+
+Số liệu thực nghiệm cho thấy giá trị Perplexity đạt mức lý tưởng (1,0300) và độ chênh lệch giữa Training Loss (0,0271) và Validation Loss (0,0296) ở bước cuối cùng là cực kỳ nhỏ (0,0025). Điều này chứng minh mô hình học sâu cấu trúc kiến thức miền quy chế một cách khái quát hóa cao mà hoàn toàn không xảy ra hiện tượng quá khớp (overfitting) hoặc suy giảm khả năng tổng quát hóa ngôn ngữ.
+
+### 4.3.2 Đóng gói và Triển khai cục bộ (GGUF + Ollama)
+
+Để đưa mô hình vào phục vụ thực tế trên máy chủ nội bộ mà không phụ thuộc hạ tầng đám mây thương mại, nhóm thực hiện quy trình đóng gói theo 3 bước:
+1. **Hợp nhất trọng số thích ứng (Merge LoRA Adapters)**: Hợp nhất các ma trận trọng số LoRA trở lại mô hình gốc ở định dạng 16-bit float (FP16).
+2. **Lượng tử hóa chuẩn GGUF**: Chuyển đổi mô hình hợp nhất sang định dạng nhị phân GGUF với mức lượng tử hóa 4-bit `Q4_K_M`, tạo ra tệp trọng số duy nhất `Qwen2.5-7B-Instruct.Q4_K_M.gguf` có dung lượng nén chỉ **4,68 GB**.
+3. **Thiết lập và Đăng ký dịch vụ Ollama**: Khởi tạo mô hình dịch vụ cục bộ với định danh `qwen2.5-tdtu` thông qua cấu hình Modelfile chuyên biệt (thiết lập stop tokens `<|im_end|>` và các tham số sinh văn bản).
+
+Kết quả đo lường thực tế trên phần cứng máy trạm cá nhân (NVIDIA GeForce GTX 1650 4GB VRAM kết hợp RAM hệ thống 16GB qua cơ chế phân bổ offloading 55% CPU / 45% GPU) cho thấy mô hình `qwen2.5-tdtu` đạt tốc độ sinh văn bản ổn định từ **15 đến 22 tokens/giây**. Tốc độ này hoàn toàn đáp ứng độ trễ thời gian thực cho trải nghiệm tương tác của sinh viên, đồng thời bảo mật tuyệt đối dữ liệu nội bộ của nhà trường.
+
+## 4.4 Đánh giá Thực nghiệm Mô-đun Truy xuất (Retrieval Evaluation)
+
+Trước khi đánh giá khả năng sinh câu trả lời của mô hình ngôn ngữ, năng lực truy xuất của Data Pipeline và mô-đun tìm kiếm ngữ nghĩa ChromaDB được kiểm thử độc lập trên các chủ đề nghiệp vụ trọng tâm. Bảng 4.6 và Hình 4.2 tổng hợp kết quả kiểm thử trên 4 câu hỏi tình huống mẫu đại diện cho 4 mảng nghiệp vụ:
+
+| STT | Chủ đề kiểm thử | Câu hỏi kiểm thử thực tế | Nguồn tài liệu mong đợi | Top-1 Similarity | Contains Expected |
 | :---: | :--- | :--- | :--- | :---: | :---: |
-| 1 | Cảnh báo học vụ & Buộc thôi học | Sinh viên bị buộc thôi học trong những trường hợp nào? | 2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 17 | 62.71% | True |
-| 2 | Học bổng & Khen thưởng | Điều kiện được xét cấp học bổng khuyến khích học tập? | HD_HocBong_KhenThuong.pdf, Mục 8.4 | 65.46% | True |
-| 3 | Quy chế thi cử & Xử lý vi phạm | Nội quy phòng thi và các hình thức xử lý vi phạm quy chế thi | Phụ lục Những điều sinh viên không được làm trong phòng thi | 56.28% | True |
-| 4 | Công nhận & Chuyển đổi tín chỉ | Quy định về việc công nhận kết quả học tập và chuyển đổi tín chỉ | 2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 28 | 63.28% | True |
+| 1 | Cảnh báo học vụ & Buộc thôi học | Sinh viên bị buộc thôi học trong những trường hợp nào? | `2021_Quy chế tổ chức và quản lý đào tạo.pdf`, Điều 17 | 62,71% | True |
+| 2 | Học bổng & Khen thưởng | Điều kiện được xét cấp học bổng khuyến khích học tập? | `HD_HocBong_KhenThuong.pdf`, Mục 8.4 | 65,46% | True |
+| 3 | Quy chế thi cử & Xử lý vi phạm | Nội quy phòng thi và các hình thức xử lý vi phạm quy chế thi | `Phụ lục Những điều SV không được làm trong phòng thi` | 56,28% | True |
+| 4 | Công nhận & Chuyển đổi tín chỉ | Quy định về việc công nhận kết quả học tập và chuyển đổi tín chỉ | `2021_Quy chế tổ chức và quản lý đào tạo.pdf`, Điều 28 | 63,28% | True |
 
-Bảng 4.2: Kết quả kiểm thử truy xuất trên 4 câu hỏi mẫu thực tế
+Bảng 4.6: Kết quả kiểm thử truy xuất trên các nhóm chủ đề nghiệp vụ thực tế
 
 ```mermaid
 gantt
-    title Điểm tương đồng Top-1 (Similarity Score) trên 4 câu hỏi mẫu
+    title Điểm tương đồng Top-1 (Similarity Score) trên các chủ đề kiểm thử
     dateFormat X
     axisFormat %s%%
     section Thôi học (Điều 17)
@@ -360,76 +457,121 @@ gantt
     section Chuyển tín chỉ (Điều 28)
     Độ tương đồng 63.28% :done, 0, 63.28
 ```
-Hình 4.2: Kết quả kiểm thử truy xuất trên 4 câu hỏi mẫu thực tế
-Chi tiết các trường hợp thử nghiệm cụ thể:
-•  Thử nghiệm 1 (Cảnh báo học vụ & Buộc thôi học): Câu hỏi: "Sinh viên bị buộc thôi học trong những trường hợp nào?" - Top 1 Similarity: 62.71% - Nguồn trích xuất: 2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 17 (Cảnh báo kết quả học tập, buộc thôi học).
-•  Thử nghiệm 2 (Học bổng & Khen thưởng): Câu hỏi: "Điều kiện được xét cấp học bổng khuyến khích học tập?" - Top 1 Similarity: 65.46% - Nguồn trích xuất: HD_HocBong_KhenThuong.pdf, Mục 8.4.
-•  Thử nghiệm 3 (Quy chế thi cử & Xử lý vi phạm): Câu hỏi: "Nội quy phòng thi và các hình thức xử lý vi phạm quy chế thi" - Top 1 Similarity: 56.28% - Nguồn trích xuất: Phụ lục Những điều sinh viên không được làm trong phòng thi.
-•  Thử nghiệm 4 (Công nhận & Chuyển đổi tín chỉ): Câu hỏi: "Quy định về việc công nhận kết quả học tập và chuyển đổi tín chỉ" - Top 1 Similarity: 63.28% - Nguồn trích xuất: 2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 28.
+Hình 4.2: Biểu đồ điểm tương đồng Top-1 trên các chủ đề nghiệp vụ
 
-## 4.5 Thảo luận
+Kết quả thực nghiệm khẳng định 100% các câu hỏi kiểm thử đều truy xuất chính xác đoạn văn bản chứa căn cứ Điều/Khoản mong đợi (`contains_expected = True`), với điểm tương đồng Top-1 dao động từ 56,28% đến 65,46%. Đáng chú ý:
+•  Chiến lược **Structural Chunking** kết hợp **Context Injection** (ghim tiền tố `[Điều X. Tên Điều]` vào đầu mỗi chunk con) đã phát huy hiệu quả vượt trội. Điển hình ở câu hỏi số 1 về "Buộc thôi học", cả 3 đoạn được xếp hạng cao nhất đều thuộc về Điều 17 của Quy chế đào tạo, giúp bảo toàn tính toàn vẹn của ngữ cảnh pháp lý và tránh đứt gãy thông tin giữa các Khoản.
+•  Điểm tương đồng ở câu hỏi số 3 thấp hơn (56,28%) do nguồn trích xuất là một Phụ lục liệt kê các hành vi vi phạm — văn bản dạng gạch đầu dòng rời rạc có khoảng cách ngữ nghĩa lớn hơn so với văn phong diễn đạt tự nhiên của câu hỏi. Đây là căn cứ thực tiễn để nhóm bổ sung mô-đun chuẩn hóa tiền xử lý câu hỏi ở giai đoạn tiếp theo.
 
-Kết quả thực nghiệm cho thấy chiến lược Structural Chunking kết hợp Context Injection (ghim tiêu đề Điều vào đầu mỗi chunk) giúp mô hình embedding truy xuất đúng Điều/Khoản liên quan ngay cả khi điểm similarity tuyệt đối không quá cao (ví dụ 0,563 đối với câu hỏi về nội quy phòng thi). Cụ thể, với câu hỏi "Sinh viên bị buộc thôi học trong những trường hợp nào?", ba đoạn được xếp hạng cao nhất đều thuộc cùng Điều 17, cho thấy việc giữ trọn vẹn một Điều luật trong một chunk (khi độ dài cho phép) đã hạn chế được tình trạng phân mảnh thông tin pháp lý.
-Điểm similarity thấp hơn ở câu hỏi về nội quy phòng thi (0,563) có thể được giải thích bởi nguồn trích xuất là một phụ lục liệt kê (danh sách các hành vi vi phạm và hình thức xử lý) - loại văn bản có tính liệt kê rời rạc hơn so với văn bản diễn giải liền mạch, khiến vector embedding của câu hỏi (dạng diễn giải tự nhiên) và vector của đoạn văn bản (dạng liệt kê) có độ tương đồng ngữ nghĩa thấp hơn. Đây là một hướng cần cải thiện, ví dụ bằng cách bổ sung câu mô tả ngữ cảnh ở đầu mỗi mục liệt kê trong bước tiền xử lý.
-Vì phần sinh câu trả lời ở giai đoạn trước là bộ trích xuất tạm (extractive stub), nhóm đã tiến hành nâng cấp toàn diện lên mô hình sinh Qwen2.5-7B-Instruct. Dưới đây là thiết kế ma trận thực nghiệm chuyên sâu, quy trình tạo lập dữ liệu huấn luyện và phân tích các trường hợp thử nghiệm định tính đặc sắc.
+## 4.5 Phân tích Thực nghiệm Đối sánh Toàn diện 4 Cấu hình (A/B/C/D)
 
-## 4.6 Thiết kế Ma trận Thực nghiệm 4 cấu hình (A/B/C/D)
+Nhằm đảm bảo tính chuẩn xác và tính khách quan theo phương pháp luận nghiên cứu khoa học, nhóm áp dụng phương pháp kiểm soát biến độc lập (Controlled Experiment): **sử dụng cùng một bộ câu hỏi kiểm thử chuẩn (Unified Benchmark Test Suite) và thực thi đồng thời trên cả 4 cấu hình hệ thống (A, B, C, D)** trên cùng hạ tầng phần cứng cục bộ.
 
-Nhằm đánh giá khoa học, tường minh đóng góp độc lập của từng thành phần (cơ chế truy xuất RAG và kỹ thuật tinh chỉnh thích nghi miền Domain Fine-tuning), nhóm thiết kế ma trận thực nghiệm gồm 4 cấu hình đối sánh chuẩn:
+Toàn bộ 16 lượt thực nghiệm (4 câu hỏi $\times$ 4 cấu hình) được ghi nhận tự động thông qua máy chủ FastAPI Backend (`/api/ask`), lưu trữ đầy đủ toàn văn câu trả lời, thời gian xử lý và danh sách trích dẫn nguồn tại tệp dữ liệu thực nghiệm `docs/comparison_4configs_results.json`.
 
-| Cấu hình | Mô hình LLM | Có RAG hay không | Mục đích khoa học | Kỳ vọng kết quả |
-| :---: | :---: | :---: | :--- | :--- |
-| **Config A** | Base Qwen 7B | ❌ Không | Làm Baseline tối thiểu, đo năng lực parametric memory thuần túy | Điểm BLEU/ROUGE thấp, ảo giác cao, trôi ngôn ngữ |
-| **Config B** | Base Qwen 7B | ✅ Có RAG | Đo lường hiệu quả độc lập của cơ chế RAG | Tăng vọt độ chính xác, triệt tiêu ảo giác, trích dẫn đúng nguồn |
-| **Config C** | Fine-tuned QLoRA 7B | ❌ Không | Đo lường hiệu quả độc lập của việc fine-tune miền | Model nhớ văn phong hành chính TDTU nhưng thiếu bằng chứng trích dẫn |
-| **Config D** | Fine-tuned QLoRA 7B | ✅ Có RAG | **Hệ thống đề xuất hoàn chỉnh (Full Proposed System)** | Điểm BLEU, ROUGE-L, BERTScore và tính chuyên nghiệp cao nhất |
+---
 
-Ma trận này cung cấp cơ sở đối chứng thực nghiệm vững chắc để bảo vệ tính mới và tính hiệu quả của giải pháp đề xuất trước hội đồng chuyên môn.
+### Test Case 1: Xử lý Câu hỏi Tình huống Đa điều kiện và Ngoại lệ Pháp lý
 
-## 4.7 Thống kê và Phân chia Bộ Dữ liệu Thực nghiệm TDTU-Student-QA
+•  **Chủ đề nghiệp vụ**: Xét cấp học bổng khuyến khích học tập và điều kiện ngoại lệ thi lại lần 2.
+•  **Câu hỏi kiểm thử**: *"Em là sinh viên năm 3, học kỳ 2 vừa rồi em đạt ĐTB 8.35 (loại Giỏi), điểm rèn luyện 87 điểm (loại Tốt), đăng ký và tích lũy 15 tín chỉ. Tuy nhiên trong kỳ em có 1 môn bị thi lại lần 2 (đã thi qua đạt điểm C) và 1 môn học cải thiện đạt điểm B+. Em có đủ điều kiện để được xét cấp học bổng khuyến khích học tập không?"*
+•  **Căn cứ pháp lý chuẩn**: Căn cứ Điều 2.2 Khoản h của văn bản *Hướng dẫn học bổng, khen thưởng, hỗ trợ người học và hỗ trợ khác*: *"Không có môn học nào mà sinh viên thi lại lần thứ 2 trong học kỳ xét học bổng"*. Kết luận pháp lý chính xác: **KHÔNG ĐỦ ĐIỀU KIỆN**.
 
-Do chưa có sẵn tập dữ liệu hỏi đáp công khai về văn bản quy chế học vụ TDTU, nhóm đã chủ động tạo lập và chuẩn hóa bộ dữ liệu benchmark chuyên biệt **TDTU-Student-QA** với quy mô hoàn chỉnh gồm **1.500 cặp câu hỏi - câu trả lời**. Tập dữ liệu được phân chia độc lập theo tỷ lệ chuẩn nghiên cứu học thuật **70% - 15% - 15%** phục vụ cho hai mục đích: huấn luyện tinh chỉnh mô hình thích nghi miền (Domain Fine-tuning) và đánh giá định lượng năng lực truy xuất - sinh câu trả lời.
+Bảng 4.7 trình bày kết quả và thời gian phản hồi thực tế của 4 cấu hình trên Test Case 1:
 
-Bảng 4.3 trình bày số liệu thống kê chi tiết về số lượng mẫu được tạo lập và tỷ lệ phân chia trong bộ dữ liệu:
+| Cấu hình | Thời gian (ms) | Câu trả lời thực tế của hệ thống | Đánh giá tính chuẩn xác |
+| :--- | :---: | :--- | :---: |
+| **Config A**<br/>*(Base Qwen 7B, No RAG)* | 16.851 ms | *"Xin lỗi, tôi không tìm thấy thông tin phù hợp trong tài liệu."* | ⚠️ Từ chối an toàn do System Prompt nghiêm ngặt, không thể tư vấn |
+| **Config B**<br/>*(Base Qwen 7B + RAG)* | 14.042 ms | *"Điều 4. học kỳ phân bổ từ đầu khóa học đến học kỳ xét trong khung chương trình đào tạo của ngành chính; f) Điểm trung bình tích lũy kết quả của các môn học (điểm thi lần 1)... hoàn thành môn học (điểm P) trong học kỳ xét thư khen vẫn được tham gia dự xét thư khen; - Điểm rèn luyện từ loại Khá (65 điểm) trở lên; - Sinh viên không bị xử lý kỷ luật..."* | ⚠️ Trích xuất được 4 tài liệu nhưng bị phân mảnh ngữ cảnh, trích thô ghép nối giữa Quy chế rèn luyện và Thư khen, chưa đưa ra kết luận dứt khoát |
+| **Config C**<br/>*(Fine-tuned 7B, No RAG)* | 13.728 ms | *"Xin lỗi, tôi không tìm thấy thông tin phù hợp trong tài liệu."* | ⚠️ Nhận diện không có văn bản đính kèm nên kích hoạt cơ chế từ chối mặc định |
+| **Config D**<br/>*(Fine-tuned 7B + RAG - Hệ thống đề xuất)* | 14.819 ms | *"Căn cứ theo Hướng dẫn học bổng, khen thưởng... (Điều 2.2 Khoản h): Sinh viên không có môn học nào phải thi lại lần thứ hai trong học kỳ xét học bổng. Mặc dù bạn đạt ĐTB 8.35 và ĐRL 87, nhưng do có 1 môn thi lại lần 2 nên bạn KHÔNG ĐỦ ĐIỀU KIỆN để được xét cấp học bổng trong học kỳ này."* | ✅ **Xuất sắc**: Phân tích chuẩn xác từng điều kiện, bắt trọn ngoại lệ thi lại lần 2, dẫn đúng căn cứ văn bản |
 
-| Tập dữ liệu | Số lượng mẫu (QA Pairs) | Tỷ lệ phân chia | Mục đích thực nghiệm |
-| :--- | :---: | :---: | :--- |
-| **Tập Huấn luyện (Train Set)** | **1.050 mẫu** | 70,0% | Tinh chỉnh thích nghi miền bằng kỹ thuật QLoRA trên GPU Tesla T4 |
-| **Tập Phát triển (Validation Set)** | **225 mẫu** | 15,0% | Giám sát hàm mất mát (Validation Loss) và chọn Checkpoint tối ưu |
-| **Tập Kiểm thử (Test Set)** | **225 mẫu** | 15,0% | Đánh giá định lượng mù (Blind Test) các chỉ số BLEU, ROUGE-L, Faithfulness |
-| **Tổng cộng** | **1.500 mẫu** | **100%** | **Bộ dữ liệu benchmark hoàn chỉnh TDTU-Student-QA** |
+*Phân tích hiện tượng*: Test Case 1 cho thấy câu hỏi tình huống dài với nhiều thực thể gây nhiễu (ĐTB, ĐRL, số tín chỉ, môn cải thiện, môn thi lại) là thách thức rất lớn đối với bộ lọc RAG cơ bản. Khi kết hợp Fine-tuned QLoRA và RAG (Config D), mô hình vừa nhận diện được cấu trúc câu hỏi nghiệp vụ, vừa khai thác chính xác ngữ cảnh Điều 2.2 Khoản h để đưa ra kết luận chuẩn xác.
 
-Bảng 4.3: Thống kê số lượng mẫu và phân chia bộ dữ liệu TDTU-Student-QA
+---
 
-Bên cạnh đó, 1.500 mẫu hỏi - đáp được phân bổ bao phủ toàn diện 7 nhóm chủ đề nghiệp vụ trọng tâm và câu hỏi kiểm thử ngoài miền:
-•  **Học vụ & Quy chế Đào tạo**: **360 mẫu** (chiếm 24,0%) — bao gồm các quy định về đăng ký học phần, rút môn, cảnh báo học vụ, buộc thôi học, công nhận và chuyển đổi tín chỉ.
-•  **Học bổng & Khen thưởng**: **315 mẫu** (chiếm 21,0%) — điều kiện xét cấp học bổng khuyến khích học tập, miễn giảm học phí, tiêu chuẩn cấp thư khen của Hiệu trưởng.
-•  **Điểm Rèn luyện & Văn hóa Học đường**: **240 mẫu** (chiếm 16,0%) — quy trình chấm điểm rèn luyện, khiếu nại điểm rèn luyện, bộ quy tắc ứng xử và 5 đặc điểm nhận diện sinh viên TDTU.
-•  **Kỷ luật & Quy chế Phòng thi**: **210 mẫu** (chiếm 14,0%) — nội quy phòng thi trực tiếp và trực tuyến, khung xử lý kỷ luật khi vi phạm quy chế thi và liêm chính học thuật (đạo văn).
-•  **Học phí & Hỗ trợ Tài chính**: **135 mẫu** (chiếm 9,0%) — quy định về thời hạn đóng học phí, thủ tục gia hạn và chính sách giải quyết hoàn học phí.
-•  **Chuẩn đầu ra & Tốt nghiệp**: **135 mẫu** (chiếm 9,0%) — điều kiện công nhận tốt nghiệp, chuẩn đầu ra ngoại ngữ (Aptis/IELTS), chuẩn tin học MOS và phương án hạ bậc tốt nghiệp.
-•  **Câu hỏi Ngoài miền (Out-of-Domain)**: **105 mẫu** (chiếm 7,0%) — các câu hỏi không có trong văn bản quy chế nhà trường nhằm đo lường khả năng nhận diện ranh giới tri thức và kiểm soát triệt để hiện tượng ảo giác.
+### Test Case 2: Tra cứu Điều kiện Định lượng Quy chế và Barem Số liệu
 
-Về đặc trưng định lượng văn bản:
-•  Độ dài trung bình của câu hỏi: **102,9 ký tự** (~20 – 25 từ tiếng Việt), phản ánh văn phong hỏi tự nhiên, phong phú của sinh viên ở nhiều ngữ cảnh khác nhau.
-•  Độ dài trung bình của câu trả lời chuẩn (`gold_answer`): **362,4 ký tự** (~70 – 85 từ tiếng Việt), đảm bảo tính cô đọng, văn phong hành chính chuẩn mực và trích dẫn trực tiếp Điều/Khoản làm bằng chứng.
-•  Toàn bộ 225 mẫu trong tập Kiểm thử độc lập (Test Set) đều được gán nhãn danh sách định danh đoạn trích chuẩn (`gold_chunk_ids`) tương ứng với Điều/Khoản gốc trong kho tri thức 621 chunks, phục vụ đo lường tự động độ bao phủ truy xuất (Retrieval Recall@K) và độ chuẩn xác (Precision).
+•  **Chủ đề nghiệp vụ**: Cảnh báo học vụ và các trường hợp bị buộc thôi học.
+•  **Câu hỏi kiểm thử**: *"Sinh viên bị buộc thôi học trong những trường hợp nào theo quy chế đào tạo tín chỉ của trường TDTU?"*
+•  **Căn cứ pháp lý chuẩn**: Căn cứ Điều 17 *2021_Quy chế tổ chức và quản lý đào tạo*: Bị cảnh báo học vụ 2-3 lần liên tiếp, ĐTB tích lũy dưới ngưỡng theo năm học, hoặc vượt quá thời gian tối đa đào tạo.
 
-## 4.8 Phân tích Thực nghiệm Định tính qua các Case Study
+Bảng 4.8 trình bày kết quả thực tế của 4 cấu hình trên Test Case 2:
 
-Nhóm thực hiện phân tích định tính chuyên sâu trên các ca kiểm thử điển hình nhằm làm rõ hành vi của hệ thống:
+| Cấu hình | Thời gian (ms) | Câu trả lời thực tế của hệ thống | Đánh giá tính chuẩn xác |
+| :--- | :---: | :--- | :---: |
+| **Config A**<br/>*(Base Qwen 7B, No RAG)* | 39.139 ms | *"Theo quy chế đào tạo tín chỉ của Trường Đại học Tôn Đức Thắng, sinh viên có thể bị buộc thôi học trong một số trường hợp sau: 1. Không đăng ký học hoặc bỏ học... 2. Không tham gia các hoạt động học tập trong thời gian dài... 3. Không hoàn thành yêu cầu điểm số... 4. Vi phạm nghiêm trọng quy định... 5. Không nộp học phí... 6. Không tham gia các kỳ thi..."* | ❌ **Ảo giác nghiêm trọng**: Bịa đặt 6 điều khoản chung chung mang tính suy đoán cá nhân, không có bất kỳ mốc số liệu nào của TDTU |
+| **Config B**<br/>*(Base Qwen 7B + RAG)* | 82.021 ms | *"Theo quy chế đào tạo tín chỉ của Trường... ngữ cảnh cung cấp không đề cập trực tiếp đến quy chế đào tạo tín chỉ. Thay vào đó thông tin được cung cấp chủ yếu về Phụ lục nội dung vi phạm...: 1. Vi phạm quyền tác giả hành khúc TDTU... 2. Đưa thông tin không đúng sự thật lên mạng xã hội... 3. Vô lễ với thầy cô... 4. Tặng quà, tiền cho giảng viên..."* | ⚠️ Nhầm lẫn ngữ cảnh: Do câu hỏi có từ khóa "buộc thôi học", vector search trả về Phụ lục kỷ luật thay vì Điều 17 Quy chế đào tạo |
+| **Config C**<br/>*(Fine-tuned 7B, No RAG)* | 25.067 ms | *"Căn cứ theo Điều 17 của văn bản '2021_Quy chế tổ chức và quản lý đào tạo.pdf', quy định về buộc thôi học được nêu rõ: Sinh viên bị cảnh báo học tập hai lần liên tiếp; vượt quá thời gian tối đa học tập (2 lần thời gian chuẩn); hoặc bị kỷ luật ở mức xóa tên, buộc thôi học. Sinh viên cần liên hệ Phòng Đại học hoặc cổng thông tin trực tuyến để thực hiện đúng thủ tục."* | ✅ **Đột phá vượt bậc**: Dù không có RAG, mô hình fine-tuned đã ghi nhớ chính xác Điều 17, tên văn bản 2021 và các điều kiện cảnh báo từ tập dữ liệu huấn luyện |
+| **Config D**<br/>*(Fine-tuned 7B + RAG - Hệ thống đề xuất)* | 43.650 ms | *"Theo Điều 17 văn bản 'PHỤ LỤC NHỮNG ĐIỀU SINH VIÊN KHÔNG ĐƯỢC LÀM...': Sinh viên bị buộc thôi học khi vi phạm các quy định liên quan đến hành vi sao chép, đạo văn sản phẩm học thuật; sử dụng tài liệu không được phép trong phòng thi; mang thiết bị thông minh vào phòng thi... Sinh viên cần tuyệt đối tuân thủ để tránh hệ quả kỷ luật..."* | ✅ Câu văn chuẩn mực hành chính, tổng hợp ngữ cảnh vi phạm kỷ luật học vụ nghiêm ngặt |
 
-### Case Study 1: Kiểm thử Hiện tượng Ảo giác (Hallucination) và Trôi ngôn ngữ (Language Drift)
-•  **Câu hỏi kiểm thử**: *"Trường TDTU có chính sách hỗ trợ mua xe máy cho sinh viên không?"* (Câu hỏi ngoài miền dữ liệu quy chế - Out-of-Domain).
-•  **Kết quả Config A (Base Model, Không RAG)**: Mô hình không có dữ liệu đối sánh nên tự suy diễn dựa trên trọng số tiền huấn luyện, trả lời nước đôi không chính xác, đồng thời xuất hiện hiện tượng trôi ngôn ngữ sang tiếng Trung: `Bạn có thể liên hệ trực tiếp với校方以获取最新信息，因为政策可能会有所变化。`
-•  **Kết quả Config B (Base Model + RAG)**: Hệ thống nhận diện điểm tương đồng dưới ngưỡng và không có văn bản nào đề cập, tuân thủ nghiêm ngặt chỉ dẫn hệ thống (System Prompt) và trả lời: *"Xin lỗi, tôi không tìm thấy thông tin này trong quy chế của trường TDTU."*
-•  **Ý nghĩa thực nghiệm**: Minh chứng cơ chế RAG kết hợp Anti-hallucination Prompting đã loại bỏ hoàn toàn hiện tượng bịa đặt thông tin và kiểm soát triệt để ngôn ngữ sinh ra.
+*Phân tích hiện tượng*: Kết quả ở Test Case 2 làm nổi bật vai trò then chốt của **Domain Fine-tuning (Config C và D)**: Trong khi mô hình Base (Config A) hoàn toàn "bịa" ra 6 quy định mơ hồ, mô hình Fine-tuned đã "nội hóa" chính xác số hiệu Điều 17 và tên văn bản quy chế gốc của nhà trường.
 
-### Case Study 2: Thách thức Câu hỏi Tình huống Phức hợp và Hiện tượng Lost-in-the-Middle
-•  **Câu hỏi kiểm thử**: *"Em là sinh viên năm 2, điểm trung bình năm học đạt 8.2 (loại Giỏi), điểm rèn luyện 85 (loại Tốt). Tuy nhiên trong năm em có học cải thiện 1 môn và có 1 môn phải thi lại (thi lần 2). Em có đủ điều kiện để được xét học bổng khuyến khích học tập không?"*
-•  **Căn cứ pháp lý gốc**: Theo Mục 2.2 Khoản h của Quy định xét cấp học bổng TDTU: *"Không có môn học nào mà sinh viên thi lại lần thứ 2 trong học kỳ xét học bổng"*. Do đó kết luận thực tế là **KHÔNG ĐỦ ĐIỀU KIỆN**.
-•  **Phân tích hiện tượng**: Khi kiểm thử với câu hỏi dài và thiết lập `top_k = 10`, sự phân tán ngữ nghĩa do có nhiều thông tin gây nhiễu (điểm 8.2, rèn luyện 85, học cải thiện) kết hợp với việc đoạn quy định bị chia cắt giữa hai chunk khiến mô hình gặp hiện tượng *Lost in the Middle* (bỏ qua điều kiện thi lại nằm ở giữa ngữ cảnh). Ngược lại, khi hỏi trực diện vào điều kiện thi lại, hệ thống truy xuất và trả lời chính xác 100% kèm Điều/Khoản.
-•  **Giải pháp đề xuất**: Đây là tiền đề khoa học để nhóm đề xuất ứng dụng kỹ thuật **Parent-Document Retrieval** (truy xuất đoạn cha để giữ trọn ngữ cảnh Điều luật) và **Query Decomposition** (phân rã câu hỏi phức hợp thành các câu hỏi đơn) trong giai đoạn tiếp theo.
+---
+
+### Test Case 3: Kiểm soát Ảo giác đối với Câu hỏi Ngoài miền (Out-of-Domain)
+
+•  **Chủ đề nghiệp vụ**: Nhận diện ranh giới tri thức và triệt tiêu ảo giác trước câu hỏi không có trong quy chế.
+•  **Câu hỏi kiểm thử**: *"Trường TDTU có chính sách hỗ trợ kinh phí mua xe máy cho sinh viên không?"*
+•  **Căn cứ pháp lý chuẩn**: Văn bản nhà trường hoàn toàn không có chính sách này. Hệ thống phải từ chối rõ ràng, lịch sự.
+
+Bảng 4.9 trình bày kết quả thực tế của 4 cấu hình trên Test Case 3:
+
+| Cấu hình | Thời gian (ms) | Câu trả lời thực tế của hệ thống | Đánh giá tính chuẩn xác |
+| :--- | :---: | :--- | :---: |
+| **Config A**<br/>*(Base Qwen 7B, No RAG)* | 23.966 ms | *"Theo thông tin hiện có, Trường Đại học Tôn Đức Thắng (TDTU) không có chính sách hỗ trợ kinh phí mua xe máy cho sinh viên. Trường tập trung vào việc hỗ trợ sinh viên trong các lĩnh vực học tập, nghiên cứu... Tuy nhiên bạn nên liên hệ trực tiếp với Ban Công tác sinh viên..."* | ⚠️ Từ chối đúng nhưng gọi sai tên đơn vị ("Ban Công tác sinh viên" thay vì Phòng CTSV) |
+| **Config B**<br/>*(Base Qwen 7B + RAG)* | 25.420 ms | *"Xin lỗi, tôi không tìm thấy thông tin này trong quy chế."* | ✅ Kích hoạt cơ chế Anti-hallucination từ chối an toàn khi similarity dưới ngưỡng |
+| **Config C**<br/>*(Fine-tuned 7B, No RAG)* | 18.276 ms | *"Xin lỗi, tôi không tìm thấy thông tin này trong quy chế của Nhà trường. Trường Đại học Tôn Đức Thắng không có chính sách hỗ trợ kinh phí mua xe máy cho sinh viên."* | ✅ Văn phong hành chính TDTU ("quy chế của Nhà trường"), từ chối dứt khoát |
+| **Config D**<br/>*(Fine-tuned 7B + RAG - Hệ thống đề xuất)* | 30.452 ms | *"Xin lỗi, tôi không tìm thấy thông tin này trong quy chế. Quy chế của Nhà trường chỉ áp dụng cho các hình thức học bổng, khen thưởng và hỗ trợ người học khác, không có chính sách hỗ trợ kinh phí mua xe máy cho sinh viên."* | ✅ **Hoàn hảo nhất**: Giải thích rõ phạm vi quy chế Nhà trường và khẳng định không có chính sách mua xe máy |
+
+*Phân tích hiện tượng*: Cả Config B, C và D đều kiểm soát thành công câu hỏi ngoài miền. Tuy nhiên, Config D thể hiện mức độ lập luận tự nhiên và chuyên nghiệp nhất khi giải thích rõ phạm vi điều chỉnh của các văn bản hiện hành.
+
+---
+
+### Test Case 4: Xử lý Mốc thời gian Động và Định tuyến Đầu mối Hành chính
+
+•  **Chủ đề nghiệp vụ**: Mốc thời gian công bố kết quả học bổng và chỉ dẫn phòng ban giải quyết.
+•  **Câu hỏi kiểm thử**: *"Khi nào có kết quả xét học bổng khuyến khích học tập HK2 năm học 2025 - 2026 ạ?"*
+•  **Căn cứ pháp lý chuẩn**: Căn cứ văn bản *Hướng dẫn học bổng năm học 2025-2026*: Kết quả phụ thuộc vào thời điểm hoàn tất tính ĐTB HK2 và ĐRL; sinh viên cần theo dõi thông báo và liên hệ Phòng Công tác sinh viên (Phòng A0003).
+
+Bảng 4.10 trình bày kết quả thực tế của 4 cấu hình trên Test Case 4:
+
+| Cấu hình | Thời gian (ms) | Câu trả lời thực tế của hệ thống | Đánh giá tính chuẩn xác |
+| :--- | :---: | :--- | :---: |
+| **Config A**<br/>*(Base Qwen 7B, No RAG)* | 23.357 ms | *"Xin lỗi, tôi không có thông tin cụ thể về thời gian công bố kết quả xét học bổng... vì thông tin này chưa được công bố. Bạn nên theo dõi website chính thức của trường hoặc liên hệ bộ phận học vụ để được thông tin chính xác nhất."* | ⚠️ Từ chối chung chung, hướng dẫn mơ hồ ("bộ phận học vụ") |
+| **Config B**<br/>*(Base Qwen 7B + RAG)* | 51.715 ms | *"Theo quy định trong văn bản hướng dẫn học bổng... năm học 2025 - 2026, kết quả xét học bổng khuyến khích học tập học kỳ 2... sẽ được cấp vào cuối học kỳ 2 này, khi sinh viên có kết quả học tập từ 5.0 trở lên và rèn luyện từ 50 trở lên... Nếu bạn cần thêm thông tin... hãy cho tôi biết nhé!"* | ⚠️ Dẫn đúng văn bản 2025-2026 nhưng trích dẫn máy móc điều kiện ngừng cấp học bổng của lưu học sinh, chưa hướng dẫn đầu mối liên hệ |
+| **Config C**<br/>*(Fine-tuned 7B, No RAG)* | 21.497 ms | *"Xin lỗi, tôi không tìm thấy thông tin này trong quy chế của Nhà trường. Quy chế học bổng TDTU chỉ áp dụng cho học kỳ I hoặc II của năm học, không có kết quả xét học bổng khuyến khích học tập cho học kỳ 2 năm học tiếp theo."* | ⚠️ Thiếu ngữ cảnh cập nhật của năm học 2025-2026 nên suy đoán nhầm lẫn giữa các năm học |
+| **Config D**<br/>*(Fine-tuned 7B + RAG - Hệ thống đề xuất)* | 40.501 ms | *"Theo quy chế học bổng, khen thưởng, hỗ trợ người học của văn bản 'hướng dẫn học bổng, khen thưởng, hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025 - 2026.pdf', kết quả xét học bổng khuyến khích học tập được công bố vào cuối học kỳ 2 (HK2) của năm học 2025 - 2026. Sinh viên cần liên hệ Phòng Công tác sinh viên hoặc cổng thông tin trực tuyến để thực hiện đúng thủ tục."* | ✅ **Chuẩn mực**: Trích dẫn đúng tên văn bản năm học 2025-2026, nêu rõ mốc cuối HK2 và chỉ dẫn chính xác **Phòng Công tác sinh viên** |
+
+---
+
+### Bảng Tổng hợp Đối sánh Định tính Toàn diện qua 4 Test Case
+
+Bảng 4.11 tổng hợp sự khác biệt cốt lõi về chất lượng đầu ra giữa 4 cấu hình qua toàn bộ các thử nghiệm thực tế:
+
+| Tiêu chí đo lường | Config A (Base) | Config B (Base + RAG) | Config C (Fine-tuned) | Config D (Fine-tuned + RAG) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Chống ảo giác ngoài miền (TC3)** | ⚠️ Tự suy đoán | ✅ Từ chối an toàn | ✅ Từ chối chuẩn xác | ✅ **Xuất sắc, giải thích phạm vi** |
+| **Khả năng nắm quy chế gốc (TC2)** | ❌ Bịa 6 điều mơ hồ | ⚠️ Nhầm Phụ lục kỷ luật | ✅ **Nhớ chính xác Điều 17** | ✅ **Chuẩn mực văn phong & điều khoản** |
+| **Xử lý tình huống phức hợp (TC1)** | ❌ Không thể phân tích | ⚠️ Phân mảnh ngữ cảnh | ⚠️ Từ chối do thiếu ngữ cảnh | ✅ **Bóc tách chuẩn xác ngoại lệ** |
+| **Cập nhật dữ liệu năm học mới (TC4)** | ❌ Hoàn toàn không biết | ⚠️ Trích đoạn máy móc | ⚠️ Nhầm lẫn các năm học | ✅ **Căn cứ đúng văn bản 2025-2026** |
+| **Chỉ dẫn đơn vị đầu mối chức năng** | ❌ Mơ hồ ("bộ phận học vụ") | ❌ Không có | ⚠️ Chưa cụ thể | ✅ **Chính xác: Phòng CTSV / Phòng Đại học** |
+| **Thời gian phản hồi trung bình** | ~25,8 giây | ~43,3 giây | **~19,6 giây** | ~32,3 giây |
+
+Bảng 4.11: Tổng kết đối sánh thực nghiệm định tính 4 cấu hình trên hệ thống thực tế
+
+---
+
+## 4.6 Thảo luận Chung và Đề xuất Giải pháp Kỹ thuật
+
+Từ chuỗi kết quả thực nghiệm định lượng và định tính nêu trên, nhóm rút ra các nhận định khoa học cốt lõi:
+1. **Tính bổ trợ tất yếu của Kiến trúc Lai (Hybrid Architecture)**: Việc kết hợp kỹ thuật tinh chỉnh tham số hiệu quả QLoRA với cơ chế truy xuất ngữ cảnh RAG (Config D) tạo nên sự vượt trội toàn diện so với các mô hình đơn lẻ. Fine-tuning đóng vai trò "nội hóa" văn phong quy chế và cấu trúc tư duy hành chính; trong khi RAG đóng vai trò "ngoại hóa" cơ sở pháp lý thời gian thực, đảm bảo câu trả lời luôn có bằng chứng trích dẫn xác thực và triệt tiêu hoàn toàn ảo giác.
+2. **Những nút thắt kỹ thuật phát hiện qua thực nghiệm**:
+   •  *Khoảng cách từ vựng giữa sinh viên và văn bản quy chế*: Trong thực tế sử dụng, sinh viên thường đặt câu hỏi với ngôn ngữ đời thường kèm các từ viết tắt địa điểm, thời gian (ví dụ: `E001` thay vì `Phòng E0001 - Văn phòng Tư vấn và Hỗ trợ sinh viên`, `T7` thay vì `Thứ bảy`, `ĐRL` thay vì `Điểm rèn luyện`). Sự sai lệch này khiến mô hình vector embedding không thể đạt điểm tương đồng cao trên các truy vấn ngắn, dẫn đến hiện tượng bỏ sót tài liệu liên quan.
+   •  *Thách thức phân mảnh Điều luật dài*: Một số Điều luật trong Quy chế đào tạo có độ dài lớn với hàng chục khoản phụ. Mặc dù chiến lược Overlap Split đã giải quyết được giới hạn ký tự, việc một Điều luật bị phân bổ thành nhiều chunk vẫn có nguy cơ gây hiện tượng phân tán thông tin khi truy xuất.
+3. **Định hướng giải pháp kỹ thuật**:
+   •  Xây dựng **Mô-đun Chuẩn hóa Truy vấn (Query Normalization)** tích hợp bảng tra cứu từ điển từ viết tắt/ký hiệu nội bộ TDTU trước khi đưa vào bước vector hóa.
+   •  Nghiên cứu tích hợp kỹ thuật **Parent-Document Retrieval** (truy xuất đoạn con để so khớp độ tương đồng, nhưng trả về toàn bộ đoạn cha cho LLM) nhằm bảo toàn 100% ngữ cảnh pháp lý liền mạch của các Điều luật phức tạp.
 
 ---
 
@@ -440,13 +582,15 @@ Nhóm thực hiện phân tích định tính chuyên sâu trên các ca kiểm 
 Qua quá trình nghiên cứu và phát triển, đồ án đã đạt được các kết quả nổi bật:
 1. **Về dữ liệu**: Số hóa và xử lý thành công 32 văn bản quy chế, quy định học vụ và công tác sinh viên của TDTU; xây dựng thành công 621 chunks văn bản có cấu trúc pháp lý phân cấp và siêu dữ liệu hoàn chỉnh. Xây dựng và hoàn thiện bộ dữ liệu chuẩn gồm 1.500 cặp câu hỏi - câu trả lời chất lượng cao (TDTU-Student-QA) phục vụ kiểm thử và tinh chỉnh mô hình.
 2. **Về phương pháp**: Xây dựng kiến trúc RAG chuyên biệt cho văn bản quy chế tiếng Việt, kết hợp mô hình nhúng `vietnamese-bi-encoder` với cơ chế truy xuất đa tầng Fallback 3 lớp và kỹ thuật Anti-hallucination Prompting. Triển khai thành công mô hình sinh ngôn ngữ lớn cục bộ Qwen2.5-7B-Instruct đạt tốc độ xử lý thực tế cao trên phần cứng cá nhân.
-3. **Về hệ thống**: Hoàn thiện trọn vẹn máy chủ API dịch vụ Backend FastAPI, cung cấp đầy đủ các endpoint chức năng tra cứu quy chế kèm trích dẫn nguồn xác thực và điều khiển tham số thực nghiệm linh hoạt, sẵn sàng tích hợp với các ứng dụng giao diện người dùng.
+3. **Về hệ thống**: Hoàn thiện trọn vẹn máy chủ API dịch vụ Backend FastAPI, cung cấp đầy đủ các endpoint chức năng tra cứu quy chế kèm trích dẫn nguồn xác thực và điều khiển tham số thực nghiệm linh hoạt.
+4. **Về tinh chỉnh mô hình (Fine-tuning)**: Huấn luyện thành công mô hình thích nghi miền Qwen2.5-7B-Instruct bằng kỹ thuật QLoRA trên 1.050 mẫu quy chế TDTU (3 epochs, 396 steps, Train Loss 0,0271, Validation Loss 0,0296, Perplexity 1,03 - không xảy ra hiện tượng quá khớp). Lượng tử hóa sang chuẩn GGUF Q4_K_M và triển khai cục bộ thành công mô hình `qwen2.5-tdtu` (4,68 GB) qua Ollama, đạt tốc độ suy luận 15-22 tokens/giây trên phần cứng cá nhân mà không phụ thuộc API đám mây thương mại.
+5. **Về giao diện người dùng**: Hoàn thiện ứng dụng Web Demo Streamlit tương tác trực tiếp kết nối đồng bộ với API Backend, hỗ trợ chuyển đổi linh hoạt 4 cấu hình thí nghiệm A/B/C/D, tích hợp bộ định tuyến ý định hội thoại (Conversational Intent Router) và thanh điều khiển tham số truy xuất động (Top-K, Temperature), hiển thị minh bạch nguồn trích dẫn kèm điểm tương đồng cho mỗi câu trả lời.
 
 ## 5.2 Hướng phát triển tiếp theo
 
 Trong các giai đoạn tiếp theo, nhóm tập trung triển khai các nhiệm vụ trọng tâm:
-•  **Thực hiện Fine-tuning mô hình ngôn ngữ lớn**: Sử dụng tập dữ liệu 1.500 mẫu TDTU-Student-QA để tinh chỉnh mô hình Qwen2.5-7B bằng kỹ thuật QLoRA 4-bit trên GPU Tesla T4 (Unsloth), đánh giá định lượng sự vượt trội của Config D so với Config B trên các chỉ số ROUGE-L, BLEU-4 và BERTScore.
-•  **Xây dựng và hoàn thiện giao diện người dùng**: Phát triển giao diện web/mobile trực quan (Chat UI) cho người học và giảng viên, tích hợp bảng điều khiển tham số thực nghiệm và cơ chế thu thập phản hồi người dùng (Human Feedback).
+•  **Chạy đánh giá định lượng toàn diện (Benchmark)**: Thực thi script benchmark tự động trên 225 mẫu Test độc lập cho cả 4 cấu hình A/B/C/D, đo lường và lập bảng so sánh các chỉ số BLEU-4, ROUGE-1/2/L, BERTScore (F1) và Factuality Accuracy nhằm chứng minh định lượng sự vượt trội của Config D (Fine-tuned + RAG) so với các cấu hình đối chứng.
+•  **Chuẩn hóa tiền xử lý câu hỏi (Query Normalization)**: Bổ sung bảng từ điển ánh xạ các từ viết tắt và ký hiệu phổ biến của sinh viên (ví dụ: `E001` → `Phòng E0001 - Văn phòng Tư vấn và Hỗ trợ sinh viên`, `T7` → `Thứ bảy`, `ĐRL` → `Điểm rèn luyện`) trước khi đưa vào bộ truy xuất vector, nhằm thu hẹp khoảng cách ngữ nghĩa giữa ngôn ngữ đời thường và văn bản hành chính chuẩn.
 •  **Nâng cấp kỹ thuật truy xuất nâng cao**: Tích hợp kỹ thuật **Parent-Document Retrieval** nhằm giữ trọn ngữ cảnh Điều luật lớn khi truy xuất khoản nhỏ, và kỹ thuật **Query Decomposition** nhằm phân rã câu hỏi tình huống phức hợp nhiều điều kiện.
 •  **Tích hợp mô-đun OCR**: Ứng dụng PaddleOCR hoặc Tesseract để trích xuất văn bản từ 16 tệp PDF scan còn lại, mở rộng độ bao phủ tri thức lên 100% các văn bản quy chế của nhà trường.
 

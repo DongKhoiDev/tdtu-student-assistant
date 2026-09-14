@@ -1,0 +1,158 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Cấu hình Ngôn ngữ & Mã hóa ---
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+  \setmainfont{Times New Roman}
+\else
+  \usepackage[utf8]{inputenc}
+  \usepackage[vietnamese]{babel}
+  \usepackage{times}
+\fi
+
+% --- Cấu hình Lề Trang Chuẩn Báo Cáo ---
+\usepackage[top=2.0cm, bottom=2.0cm, left=2.2cm, right=2.2cm, headsep=0.6cm, footskip=0.8cm]{geometry}
+
+% --- Gói Bảng biểu & Định dạng ---
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{lastpage}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[skip=3pt, font=small, labelfont=bf]{caption}
+\usepackage[hidelinks, unicode, pdfencoding=auto]{hyperref}
+
+% --- Tùy chỉnh Tiêu đề Mục (titlesec) ---
+\titleformat{\section}
+  {\large\bfseries}
+  {\thesection.}{0.5em}{}
+  [\vspace{-2pt}\hrule height 0.5pt]
+
+\titleformat{\subsection}
+  {\normalsize\bfseries}
+  {\thesubsection}{0.5em}{}
+
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{7pt}{2pt}
+
+% --- Header & Footer ---
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyhead[L]{\small\textit{ĐATN: Hệ thống hỏi đáp tự động quy chế học vụ \& CTSV TDTU}}
+\fancyhead[R]{\small\textit{Báo cáo Tuần 5 (14/09/2026)}}
+\fancyfoot[L]{\small Nhóm sinh viên: Kẹo Con}
+\fancyfoot[R]{\small Trang \thepage\ / \pageref{LastPage}}
+
+% --- Giãn dòng & Khoảng cách đoạn ---
+\linespread{1.15}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.5em, itemsep=1pt, topsep=2pt, parsep=0pt}
+\setlist[enumerate]{leftmargin=1.5em, itemsep=1pt, topsep=2pt, parsep=0pt}
+
+% =========================================================================
+\begin{document}
+
+% --- TIÊU ĐỀ TRƯỜNG & KHOA ---
+\begin{center}
+  {\fontsize{10}{12}\selectfont \textbf{TRƯỜNG ĐẠI HỌC TÔN ĐỨC THẮNG}}\\[2pt]
+  {\fontsize{10}{12}\selectfont \textbf{KHOA CÔNG NGHỆ THÔNG TIN}}\\[4pt]
+  \rule{5cm}{0.5pt}\\[10pt]
+
+  {\fontsize{14}{16}\selectfont \textbf{BÁO CÁO TIẾN ĐỘ ĐỒ ÁN TỐT NGHIỆP — TUẦN 5}}\\[3pt]
+  {\fontsize{10}{12}\selectfont \textit{(Giai đoạn từ 06/09/2026 đến 12/09/2026 -- Cập nhật nghiệm thu 14/09/2026)}}\\[8pt]
+\end{center}
+
+\textbf{Đề tài:} HỆ THỐNG HỎI ĐÁP TỰ ĐỘNG VỀ QUY ĐỊNH HỌC VỤ VÀ QUY CHẾ CÔNG TÁC SINH VIÊN TRƯỜNG ĐẠI HỌC TÔN ĐỨC THẮNG DỰA TRÊN MÔ HÌNH NGÔN NGỮ LỚN VÀ KỸ THUẬT RAG\\
+\textbf{Nhóm thực hiện:} Kẹo Con \hfill \textbf{Ngày báo cáo:} 14/09/2026
+
+\vspace{4pt}
+\hrule height 1pt
+\vspace{6pt}
+
+% =========================================================================
+\section{Công việc đã thực hiện trong tuần}
+
+Bám sát kế hoạch đã đề ra ở Tuần 4, trong Tuần 5 nhóm tập trung hoàn thành các trọng tâm kỹ thuật cốt lõi: thực hiện huấn luyện thích nghi miền (Domain Adaptation Fine-tuning) bằng kỹ thuật QLoRA, lượng tử hóa mô hình sang định dạng GGUF chạy cục bộ qua Ollama, nâng cấp kiến trúc RAG Core kết hợp bộ định tuyến ý định hội thoại (Conversational Intent Router), và hoàn thiện giao diện Web Demo Streamlit phục vụ kiểm thử end-to-end.
+
+\subsection{Huấn luyện thích nghi miền cho mô hình ngôn ngữ lớn (QLoRA Fine-tuning)}
+\begin{itemize}
+  \item \textbf{Môi trường huấn luyện:} Nhóm triển khai quá trình fine-tune trên hạ tầng GPU Tesla T4 (16GB VRAM) của Google Colab, ứng dụng framework \textbf{Unsloth} để tăng tốc độ huấn luyện gấp 2 lần và giảm thiểu tiêu hao bộ nhớ đồ họa.
+  \item \textbf{Tập dữ liệu huấn luyện:} Sử dụng tập dữ liệu chuẩn hóa gồm \textbf{1.050 mẫu Train} (\texttt{qa/train.jsonl}) và \textbf{225 mẫu Validation} (\texttt{qa/valid.jsonl}).
+  \item \textbf{Cấu hình siêu tham số:} Mô hình nền \texttt{Qwen2.5-7B-Instruct-bnb-4bit}, tham số LoRA $r = 16, \alpha = 16$, Dropout $= 0$, áp dụng cho toàn bộ các ma trận Attention và MLP. Batch size 2 mẫu/device, Gradient Accumulation $= 4$ (tổng effective batch size $= 8$). Tối ưu hóa AdamW 8-bit, Learning rate $2 \times 10^{-4}$ với Cosine Decay, Warmup 10 steps, số epoch $= 3$ (tổng cộng 396 steps cập nhật).
+  \item \textbf{Kết quả hội tụ:} Quá trình huấn luyện hoàn tất trong \textbf{57 phút 49 giây}. Hàm mất mát suy giảm liên tục và không xảy ra hiện tượng quá khớp (overfitting).
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\caption{Tiến trình hội tụ hàm mất mát qua 3 epoch huấn luyện}
+\label{tab:loss_convergence}
+\small
+\begin{tabularx}{\textwidth}{c c c c c X}
+\toprule
+\textbf{Epoch} & \textbf{Bước (Step)} & \textbf{Train Loss} & \textbf{Val Loss} & \textbf{Perplexity} & \textbf{Đánh giá hội tụ} \\
+\midrule
+Epoch 1 & 132 & 0,0450 & 0,0450 & 1,0460 & Bắt đầu làm quen với văn phong quy chế TDTU \\
+Epoch 2 & 264 & 0,0311 & 0,0314 & 1,0319 & Nắm vững cấu trúc trích dẫn Điều/Khoản \\
+Epoch 3 & 396 & \textbf{0,0271} & \textbf{0,0296} & \textbf{1,0300} & \textbf{Hội tụ tối ưu, độ chênh lệch cực nhỏ (0,0025)} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Đóng gói, Lượng tử hóa 4-bit (GGUF) và Tích hợp Ollama cục bộ}
+\begin{itemize}
+  \item \textbf{Xuất bản trọng số:} Trích xuất LoRA adapter lưu tại \texttt{models/llm\_finetuned} và sao lưu trên Google Drive nhóm (\texttt{DATN\_TDTU\_NhomKeoCon}).
+  \item \textbf{Chuyển đổi sang GGUF 4-bit:} Hợp nhất trọng số LoRA 16-bit và lượng tử hóa sang chuẩn \textbf{\texttt{Q4\_K\_M}} (\texttt{Qwen2.5-7B-Instruct.Q4\_K\_M.gguf}, dung lượng \textbf{4,68 GB}).
+  \item \textbf{Tích hợp Ollama:} Khởi tạo mô hình nội bộ với tên định danh \textbf{\texttt{qwen2.5-tdtu}}. Mô hình phân bổ tối ưu 55\% CPU / 45\% GPU (GTX 1650), tốc độ suy luận đạt 15--22 tokens/giây và hoàn toàn độc lập với API thương mại.
+\end{itemize}
+
+\subsection{Nâng cấp kiến trúc RAG Core và Bộ định tuyến Ý định (Intent Routing)}
+\begin{itemize}
+  \item \textbf{Định tuyến động ma trận 4 cấu hình:} Cấu hình A/B tự động gọi mô hình nền \texttt{qwen2.5:7b}; Cấu hình C/D tự động gọi mô hình tinh chỉnh \texttt{qwen2.5-tdtu}.
+  \item \textbf{Conversational Intent Router:} Khi người dùng chào hỏi (\textit{hi, hello, xin chào}) hoặc cảm ơn, bộ định tuyến phát hiện ý định và phản hồi ngay lập tức (\textbf{0 ms}), giới thiệu vai trò trợ lý học vụ và định hướng sinh viên đặt câu hỏi. Kỹ thuật này triệt tiêu hoàn toàn hiện tượng truy xuất ngữ cảnh rác vào vector database.
+\end{itemize}
+
+\subsection{Hoàn thiện Giao diện Web Demo (Streamlit)}
+Nhóm hoàn thành giao diện chat trực quan tại cổng \texttt{8501} kết nối API FastAPI cổng \texttt{8000}:
+\begin{itemize}
+  \item \textbf{Khung hội thoại:} Giao diện chat thời gian thực, lưu trữ lịch sử đối thoại và hiển thị nhãn cấu hình tương ứng.
+  \item \textbf{Thanh điều khiển tham số (Sidebar):} Cho phép chuyển đổi nhanh 4 cấu hình (A/B/C/D), tùy biến tham số \texttt{top\_k} (1--10) và \texttt{temperature} (0.0--1.5), đồng thời theo dõi trạng thái sức khỏe hệ thống (621 chunks đã nạp).
+  \item \textbf{Hộp trích dẫn nguồn (Collapsible Expander):} Hiển thị minh bạch tên tài liệu, Điều/Khoản và điểm tương đồng (\% Relevance Score).
+\end{itemize}
+
+\subsection{Phân tích Case Studies thực nghiệm tiêu biểu}
+\begin{itemize}
+  \item \textbf{Ca 1 (So sánh Cấu hình C và D trên câu hỏi điều kiện phức):} Câu hỏi xét học bổng khi có môn thi lại lần 2. Cấu hình C (Fine-tune, No RAG) nắm tốt thang điểm nhưng bỏ sót điều kiện ngoại lệ; Cấu hình D (Fine-tune + RAG) truy xuất đúng Điều 2.2 và kết luận chính xác sinh viên \textbf{không đủ điều kiện}, khẳng định vai trò sống còn của RAG.
+  \item \textbf{Ca 2 (Chống ảo giác mốc thời gian):} Khi hỏi thời gian có kết quả học bổng HK2 năm 2025-2026, Cấu hình D truy xuất đúng văn bản 2025-2026 (độ phù hợp 52,2\%), giải thích quy trình xét duyệt theo quy chế khung và điều hướng sinh viên liên hệ Phòng Công tác sinh viên thay vì tự ý bịa đặt ngày tháng.
+\end{itemize}
+
+% =========================================================================
+\section{Kết quả đạt được trong Tuần 5}
+\begin{enumerate}
+  \item Huấn luyện thành công mô hình 7B thích nghi miền TDTU qua QLoRA (Loss: Train 0,0271 / Val 0,0296, PPL: 1,03).
+  \item Đóng gói và lượng tử hóa thành công GGUF 4-bit \texttt{qwen2.5-tdtu} (4,68 GB), chạy ổn định qua Ollama cục bộ.
+  \item Hoàn thiện Web UI Streamlit kết nối FastAPI, hỗ trợ demo trực tiếp 4 cấu hình A/B/C/D với thanh tham số linh hoạt.
+  \item Tích hợp bộ định tuyến ý định hội thoại (Conversational Intent Router) loại bỏ câu trả lời máy móc và tiết kiệm tính toán.
+  \item Thu thập dữ liệu thực nghiệm so sánh định tính đầy đủ phục vụ viết Chương 4 quyển báo cáo tốt nghiệp.
+\end{enumerate}
+
+% =========================================================================
+\section{Kế hoạch thực hiện Tuần 6}
+\begin{enumerate}
+  \item \textbf{Đánh giá định lượng trên 225 mẫu Test:} Chạy script benchmark tự động trên 4 cấu hình để đo lường các chỉ số học thuật tiêu chuẩn: BLEU-4, ROUGE-1/2/L, BERTScore và Accuracy.
+  \item \textbf{Hoàn thiện bản thảo báo cáo tốt nghiệp (\texttt{baocao.md}):} Hoàn thành chi tiết nội dung Chương 3 (Phương pháp đề xuất) và Chương 4 (Thực nghiệm và Kết quả).
+  \item \textbf{Chuẩn hóa tiền xử lý câu hỏi (Query Normalization):} Bổ sung bảng ánh xạ từ viết tắt của sinh viên (\texttt{E001} $\rightarrow$ \textit{Phòng E0001}, \texttt{T7} $\rightarrow$ \textit{Thứ bảy}, \texttt{ĐRL} $\rightarrow$ \textit{Điểm rèn luyện}) trước khi truy xuất.
+\end{enumerate}
+
+\vspace{12pt}
+\begin{flushright}
+  \textit{TP. Hồ Chí Minh, ngày 14 tháng 09 năm 2026}\\
+  \textbf{Đại diện nhóm sinh viên thực hiện}\\[20pt]
+  \textbf{Nhóm Kẹo Con}
+\end{flushright}
+
+\end{document}

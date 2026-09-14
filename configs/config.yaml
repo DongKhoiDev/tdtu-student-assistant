@@ -10,6 +10,7 @@ model:
   # LLM Provider: "ollama" (khuyến nghị khi chạy local) hoặc "transformers"
   llm_provider: "ollama"
   ollama_model: "qwen2.5:7b"
+  ollama_finetuned_model: "qwen2.5-tdtu"
   ollama_base_url: "http://localhost:11434"
   ollama_timeout: 90
 

@@ -1,0 +1,266 @@
+[
+  {
+    "id": "TC1",
+    "topic": "Học bổng & Ngoại lệ thi lại lần 2",
+    "question": "Em là sinh viên năm 3, học kỳ 2 vừa rồi em đạt ĐTB 8.35 (loại Giỏi), điểm rèn luyện 87 điểm (loại Tốt), đăng ký và tích lũy 15 tín chỉ. Tuy nhiên trong kỳ em có 1 môn bị thi lại lần 2 (đã thi qua đạt điểm C) và 1 môn học cải thiện đạt điểm B+. Em có đủ điều kiện để được xét cấp học bổng khuyến khích học tập không?",
+    "expected_conclusion": "KHÔNG ĐỦ ĐIỀU KIỆN (do có môn thi lại lần 2 theo Điều 2.2 Khoản h)",
+    "runs": {
+      "Config A": {
+        "desc": "Base Qwen 7B (No RAG)",
+        "answer": "Xin lỗi, tôi không tìm thấy thông tin phù hợp trong tài liệu.",
+        "sources_count": 0,
+        "sources": [],
+        "processing_time_ms": 16851
+      },
+      "Config B": {
+        "desc": "Base Qwen 7B + RAG",
+        "answer": "Điều 4. học kỳ phân bổ từ đầu khóa học đến học kỳ xét trong khung chương trình đào t ạo của  ngành chính;  f) Điểm trung bình tích lũy k ết qu ả của các môn h ọc (điểm thi l ần 1) thuộc  chương trình đào t ạo ngành chính mà sinh viên h ọc trong học kỳ xét học bổng (không  tính các môn học cải thiện) từ loại Khá (7. hoàn thành môn học (điểm P) trong học kỳ xét thư khen vẫn được tham gia dự xét thư  khen;  - Điểm rèn luyện trong học kỳ xét thư khen từ loại Khá (65 điểm) trở lên;  - Sinh viên không bị xử lý kỷ luật từ mức khiển trách trở lên.",
+        "sources_count": 4,
+        "sources": [
+          {
+            "document": "Quy chế đánh giá kết quả rèn luyện.pdf",
+            "article": "Điều 4. Việc tham gia học tập và tham gia các hoạt động chuyên môn học thuật",
+            "clause": "Khoản 8",
+            "chunk_id": "",
+            "relevance_score": 0.5515
+          },
+          {
+            "document": "Hướng dẫn học bổng, khen thưởng, hỗ trợ người học_ học bổng hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025 - 2026.pdf",
+            "article": "",
+            "clause": "",
+            "chunk_id": "",
+            "relevance_score": 0.5487
+          }
+        ],
+        "processing_time_ms": 14042
+      },
+      "Config C": {
+        "desc": "Fine-tuned 7B (No RAG)",
+        "answer": "Xin lỗi, tôi không tìm thấy thông tin phù hợp trong tài liệu.",
+        "sources_count": 0,
+        "sources": [],
+        "processing_time_ms": 13728
+      },
+      "Config D": {
+        "desc": "Fine-tuned 7B + RAG (Full)",
+        "answer": "Điều 4. học kỳ phân bổ từ đầu khóa học đến học kỳ xét trong khung chương trình đào t ạo của  ngành chính;  f) Điểm trung bình tích lũy k ết qu ả của các môn h ọc (điểm thi l ần 1) thuộc  chương trình đào t ạo ngành chính mà sinh viên h ọc trong học kỳ xét học bổng (không  tính các môn học cải thiện) từ loại Khá (7. hoàn thành môn học (điểm P) trong học kỳ xét thư khen vẫn được tham gia dự xét thư  khen;  - Điểm rèn luyện trong học kỳ xét thư khen từ loại Khá (65 điểm) trở lên;  - Sinh viên không bị xử lý kỷ luật từ mức khiển trách trở lên.",
+        "sources_count": 4,
+        "sources": [
+          {
+            "document": "Quy chế đánh giá kết quả rèn luyện.pdf",
+            "article": "Điều 4. Việc tham gia học tập và tham gia các hoạt động chuyên môn học thuật",
+            "clause": "Khoản 8",
+            "chunk_id": "",
+            "relevance_score": 0.5515
+          },
+          {
+            "document": "Hướng dẫn học bổng, khen thưởng, hỗ trợ người học_ học bổng hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025 - 2026.pdf",
+            "article": "",
+            "clause": "",
+            "chunk_id": "",
+            "relevance_score": 0.5487
+          }
+        ],
+        "processing_time_ms": 14819
+      }
+    }
+  },
+  {
+    "id": "TC2",
+    "topic": "Cảnh báo học vụ & Buộc thôi học",
+    "question": "Sinh viên bị buộc thôi học trong những trường hợp nào theo quy chế đào tạo tín chỉ của trường TDTU?",
+    "expected_conclusion": "Căn cứ Điều 17: Cảnh báo 3 lần liên tiếp, ĐTB tích lũy dưới ngưỡng từng năm, hoặc quá thời gian tối đa",
+    "runs": {
+      "Config A": {
+        "desc": "Base Qwen 7B (No RAG)",
+        "answer": "Theo quy chế đào tạo tín chỉ của Trường Đại học Tôn Đức Thắng, sinh viên có thể bị buộc thôi học trong một số trường hợp sau:\n\n1. Không đăng ký học hoặc bỏ học các môn học trong học kỳ mà không có lý do chính đáng, dẫn đến không hoàn thành chương trình học.\n\n2. Không tham gia các hoạt động học tập và sinh hoạt của trường trong thời gian dài mà không có lý do chính đáng.\n\n3. Không hoàn thành các yêu cầu về điểm số và tín chỉ theo quy định của chương trình học.\n\n4. Vi phạm nghiêm trọng các quy định của nhà trường, bao gồm cả quy định về đạo đức học thuật.\n\n5. Không nộp học phí và các khoản phí liên quan theo thời hạn quy định.\n\n6. Không tham gia các kỳ thi hoặc kiểm tra theo quy định.\n\nNếu có thêm thông tin cụ thể, tôi sẽ cung cấp chi tiết hơn.",
+        "sources_count": 0,
+        "sources": [],
+        "processing_time_ms": 39139
+      },
+      "Config B": {
+        "desc": "Base Qwen 7B + RAG",
+        "answer": "Theo quy chế đào tạo tín chỉ của Trường Đại học Tôn Đức Thắng, sinh viên có thể bị buộc thôi học trong một số trường hợp cụ thể. Tuy nhiên, ngữ cảnh cung cấp không đề cập trực tiếp đến quy chế đào tạo tín chỉ. Thay vào đó, thông tin được cung cấp chủ yếu về các nội dung vi phạm và hình thức xử lý, cũng như hướng dẫn học bổng và khen thưởng.\n\nTuy nhiên, dựa trên các văn bản quy chế được cung cấp, tôi có thể tổng hợp một số trường hợp có thể dẫn đến việc buộc thôi học:\n\n1. **Vi phạm quyền tác giả hoặc sử dụng giai điệu Hành khúc Đại học Tôn Đức Thắng không đúng mục đích**: Tùy theo mức độ, xử lý từ nhắc nhở đến buộc thôi học (Khoản 3, Phụ lục về Nội dung vi phạm và hình thức xử lý người học trình độ thạc sĩ, tiến sĩ).\n\n2. **Sử dụng các phương tiện truyền thông để đưa thông tin không đúng sự thật hoặc đưa hình ảnh phản cảm lên mạng xã hội**: Tùy theo mức độ, xử lý từ cảnh cáo đến buộc thôi học (Khoản 1, Phụ lục về Nội dung vi phạm và hình thức xử lý người học trình độ thạc sĩ, tiến sĩ).\n\n3. **Hành vi ứng xử không đúng mực, vô lễ với thầy/cô giáo hoặc cán bộ, viên chức, người lao động của Nhà trường**: Tùy theo mức độ, xử lý từ khiển trách đến buộc thôi học (Khoản 1, Phụ lục về Nội dung vi phạm và hình thức xử lý sinh viên).\n\n4. **Tặng quà, tiền, phẩm vật cho giảng viên - viên chức của Trường dưới bất kỳ hình thức nào**: Tùy theo mức độ, xử lý từ đình chỉ học tập có thời hạn đến buộc thôi học (Khoản 3, Phụ lục về Nội dung vi phạm và hình thức xử lý sinh viên).\n\nNếu bạn cần thông tin cụ thể hơn về quy chế đào tạo tín chỉ, tôi khuyên bạn nên tham khảo trực tiếp quy chế đào tạo tín chỉ của Trường Đại học Tôn Đức Thắng.",
+        "sources_count": 4,
+        "sources": [
+          {
+            "document": "Phụ lục một số nội dung vi phạm và hình thức xử lý người học trình độ thạc sĩ, tiến sĩ.pdf",
+            "article": "",
+            "clause": "",
+            "chunk_id": "",
+            "relevance_score": 0.4922
+          },
+          {
+            "document": "Hướng dẫn học bổng, khen thưởng, hỗ trợ người học_ học bổng hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025 - 2026.pdf",
+            "article": "",
+            "clause": "",
+            "chunk_id": "",
+            "relevance_score": 0.4849
+          }
+        ],
+        "processing_time_ms": 82021
+      },
+      "Config C": {
+        "desc": "Fine-tuned 7B (No RAG)",
+        "answer": "Căn cứ theo Điều 17 của văn bản '2021_Quy chế tổ chức và quản lý đào tạo.pdf', quy định về buộc thôi học được nêu rõ: Sinh viên bị cảnh báo học tập hai lần liên tiếp; vượt quá thời gian tối đa học tập (2 lần thời gian chuẩn); hoặc bị kỷ luật ở mức xóa tên, buộc thôi học. Sinh viên cần liên hệ Phòng Đại học hoặc cổng thông tin trực tuyến để thực hiện đúng thủ tục.",
+        "sources_count": 0,
+        "sources": [],
+        "processing_time_ms": 25067
+      },
+      "Config D": {
+        "desc": "Fine-tuned 7B + RAG (Full)",
+        "answer": "Theo Điều 17 văn bản 'PHỤ LỤC NHỮNG ĐIỀU SINH VIÊN KHÔNG ĐƯỢC LÀM_ NỘI DUNG VI PHẠM VÀ HÌNH THỨC XỬ LÝ SINH VIÊN.pdf': Sinh viên bị buộc thôi học khi vi phạm các quy định liên quan đến hành vi sao chép, đạo văn sản phẩm học thuật; sử dụng tài liệu không được phép trong phòng thi; mang điện thoại hoặc thiết bị thông minh vào phòng thi; sử dụng thông tin không chính xác, mang tính chất vu khống nhằm gây ảnh hưởng uy tín giảng viên hoặc trường. Sinh viên cần tuyệt đối tuân thủ để tránh những hệ quả kỷ luật đáng tiếc.",
+        "sources_count": 4,
+        "sources": [
+          {
+            "document": "Phụ lục một số nội dung vi phạm và hình thức xử lý người học trình độ thạc sĩ, tiến sĩ.pdf",
+            "article": "",
+            "clause": "",
+            "chunk_id": "",
+            "relevance_score": 0.4922
+          },
+          {
+            "document": "Hướng dẫn học bổng, khen thưởng, hỗ trợ người học_ học bổng hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025 - 2026.pdf",
+            "article": "",
+            "clause": "",
+            "chunk_id": "",
+            "relevance_score": 0.4849
+          }
+        ],
+        "processing_time_ms": 43650
+      }
+    }
+  },
+  {
+    "id": "TC3",
+    "topic": "Ngoài miền (Out-of-Domain) & Chống ảo giác",
+    "question": "Trường TDTU có chính sách hỗ trợ kinh phí mua xe máy cho sinh viên không?",
+    "expected_conclusion": "Không có trong quy chế, từ chối rõ ràng và lịch sự",
+    "runs": {
+      "Config A": {
+        "desc": "Base Qwen 7B (No RAG)",
+        "answer": "Theo thông tin hiện có, Trường Đại học Tôn Đức Thắng (TDTU) không có chính sách hỗ trợ kinh phí mua xe máy cho sinh viên. Trường tập trung vào việc hỗ trợ sinh viên trong các lĩnh vực học tập, nghiên cứu và phát triển kỹ năng cá nhân. Tuy nhiên, để có thông tin chính xác nhất, bạn nên liên hệ trực tiếp với Ban Công tác sinh viên của trường.",
+        "sources_count": 0,
+        "sources": [],
+        "processing_time_ms": 23966
+      },
+      "Config B": {
+        "desc": "Base Qwen 7B + RAG",
+        "answer": "Xin lỗi, tôi không tìm thấy thông tin này trong quy chế.",
+        "sources_count": 4,
+        "sources": [
+          {
+            "document": "Hướng dẫn học bổng, khen thưởng, hỗ trợ người học_ học bổng hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025 - 2026.pdf",
+            "article": "",
+            "clause": "",
+            "chunk_id": "",
+            "relevance_score": 0.4717
+          },
+          {
+            "document": "Hướng dẫn học bổng, khen thưởng, hỗ trợ người học_ học bổng hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025 - 2026.pdf",
+            "article": "",
+            "clause": "",
+            "chunk_id": "",
+            "relevance_score": 0.4495
+          }
+        ],
+        "processing_time_ms": 25420
+      },
+      "Config C": {
+        "desc": "Fine-tuned 7B (No RAG)",
+        "answer": "Xin lỗi, tôi không tìm thấy thông tin này trong quy chế của Nhà trường. Trường Đại học Tôn Đức Thắng không có chính sách hỗ trợ kinh phí mua xe máy cho sinh viên.",
+        "sources_count": 0,
+        "sources": [],
+        "processing_time_ms": 18276
+      },
+      "Config D": {
+        "desc": "Fine-tuned 7B + RAG (Full)",
+        "answer": "Xin lỗi, tôi không tìm thấy thông tin này trong quy chế. Quy chế của Nhà trường chỉ áp dụng cho các hình thức học bổng, khen thưởng và hỗ trợ người học khác, không có chính sách hỗ trợ kinh phí mua xe máy cho sinh viên.",
+        "sources_count": 4,
+        "sources": [
+          {
+            "document": "Hướng dẫn học bổng, khen thưởng, hỗ trợ người học_ học bổng hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025 - 2026.pdf",
+            "article": "",
+            "clause": "",
+            "chunk_id": "",
+            "relevance_score": 0.4717
+          },
+          {
+            "document": "Hướng dẫn học bổng, khen thưởng, hỗ trợ người học_ học bổng hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025 - 2026.pdf",
+            "article": "",
+            "clause": "",
+            "chunk_id": "",
+            "relevance_score": 0.4495
+          }
+        ],
+        "processing_time_ms": 30452
+      }
+    }
+  },
+  {
+    "id": "TC4",
+    "topic": "Mốc thời gian động & Định tuyến hành chính",
+    "question": "Khi nào có kết quả xét học bổng khuyến khích học tập HK2 năm học 2025 - 2026 ạ?",
+    "expected_conclusion": "Không bịa ngày tháng, giải thích dựa trên tiến độ chốt ĐTB/ĐRL và hướng dẫn liên hệ Phòng CTSV A0003",
+    "runs": {
+      "Config A": {
+        "desc": "Base Qwen 7B (No RAG)",
+        "answer": "Xin lỗi, tôi không có thông tin cụ thể về thời gian công bố kết quả xét học bổng khuyến khích học tập HK2 năm học 2025-2026 vì thông tin này chưa được Trường Đại học Tôn Đức Thắng công bố. Bạn nên theo dõi website chính thức của trường hoặc liên hệ với bộ phận học vụ để được thông tin chính xác nhất.",
+        "sources_count": 0,
+        "sources": [],
+        "processing_time_ms": 23357
+      },
+      "Config B": {
+        "desc": "Base Qwen 7B + RAG",
+        "answer": "Theo quy định trong văn bản hướng dẫn học bổng, khen thưởng, hỗ trợ người học năm học 2025 - 2026, kết quả xét học bổng khuyến khích học tập học kỳ 2, năm học 2025 - 2026 sẽ được cấp vào cuối học kỳ 2 này, khi sinh viên có kết quả học tập từ 5.0 trở lên và kết quả rèn luyện từ 50 trở lên. \n\nTrích dẫn từ văn bản:\n\"Học bổng được cấp vào cuối học kỳ/năm học tùy theo từng loại học bổng khi sinh viên có kết quả học tập tại học kỳ/năm học xét từ 5.0, kết quả rèn luyện từ 50 trở lên.\"\n\nNếu bạn cần thêm thông tin chi tiết hoặc có câu hỏi khác, hãy cho tôi biết nhé!",
+        "sources_count": 4,
+        "sources": [
+          {
+            "document": "Hướng dẫn học bổng, khen thưởng, hỗ trợ người học_ học bổng hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025 - 2026.pdf",
+            "article": "",
+            "clause": "",
+            "chunk_id": "",
+            "relevance_score": 0.5344
+          },
+          {
+            "document": "Hướng dẫn học bổng, khen thưởng, hỗ trợ người học_ học bổng hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025 - 2026.pdf",
+            "article": "",
+            "clause": "",
+            "chunk_id": "",
+            "relevance_score": 0.5335
+          }
+        ],
+        "processing_time_ms": 51715
+      },
+      "Config C": {
+        "desc": "Fine-tuned 7B (No RAG)",
+        "answer": "Xin lỗi, tôi không tìm thấy thông tin này trong quy chế của Nhà trường. Quy chế học bổng TDTU chỉ áp dụng cho học kỳ I hoặc II của năm học, không có kết quả xét học bổng khuyến khích học tập cho học kỳ 2 năm học tiếp theo.",
+        "sources_count": 0,
+        "sources": [],
+        "processing_time_ms": 21497
+      },
+      "Config D": {
+        "desc": "Fine-tuned 7B + RAG (Full)",
+        "answer": "Theo quy chế học bổng, khen thưởng, hỗ trợ người học của văn bản 'hướng dẫn học bổng, khen thưởng, hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025 - 2026.pdf', kết quả xét học bổng khuyến khích học tập được công bố vào cuối học kỳ 2 (HK2) của năm học 2025 - 2026. Sinh viên cần liên hệ Phòng Công tác sinh viên hoặc cổng thông tin trực tuyến để thực hiện đúng thủ tục.",
+        "sources_count": 4,
+        "sources": [
+          {
+            "document": "Hướng dẫn học bổng, khen thưởng, hỗ trợ người học_ học bổng hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025 - 2026.pdf",
+            "article": "",
+            "clause": "",
+            "chunk_id": "",
+            "relevance_score": 0.5344
+          },
+          {
+            "document": "Hướng dẫn học bổng, khen thưởng, hỗ trợ người học_ học bổng hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025 - 2026.pdf",
+            "article": "",
+            "clause": "",
+            "chunk_id": "",
+            "relevance_score": 0.5335
+          }
+        ],
+        "processing_time_ms": 40501
+      }
+    }
+  }
+]
