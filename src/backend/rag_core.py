@@ -472,7 +472,8 @@ def is_llm_ready(config_path: str = "configs/config.yaml") -> bool:
     if provider == "ollama":
         base_url = cfg.get("model", {}).get("ollama_base_url", "http://localhost:11434")
         model = cfg.get("model", {}).get("ollama_model", "qwen2.5:7b")
-        if _is_ollama_available(base_url, model):
+        finetuned_model = cfg.get("model", {}).get("ollama_finetuned_model", "qwen2.5-tdtu")
+        if _is_ollama_available(base_url, model) or _is_ollama_available(base_url, finetuned_model):
             return True
 
     if _LLM_MODEL is not None:
@@ -495,7 +496,7 @@ def generate_answer(
     top_p: float = 0.9,
     config_path: str = "configs/config.yaml",
 ) -> str:
-    """Sinh câu trả lời bằng LLM (ưu tiên Ollama qwen2.5:7b, fallback transformers/stub).
+    """Sinh câu trả lời bằng LLM (ưu tiên Ollama qwen2.5:7b / qwen2.5-tdtu, fallback transformers/stub).
 
     Args:
         question: Câu hỏi của người dùng.
@@ -522,8 +523,11 @@ def generate_answer(
     provider = cfg.get("model", {}).get("llm_provider", "ollama")
 
     # 1. Thử Ollama nếu được cấu hình
-    if provider == "ollama" and not use_finetuned:
-        ollama_model = cfg.get("model", {}).get("ollama_model", "qwen2.5:7b")
+    if provider == "ollama":
+        if use_finetuned:
+            ollama_model = cfg.get("model", {}).get("ollama_finetuned_model", "qwen2.5-tdtu")
+        else:
+            ollama_model = cfg.get("model", {}).get("ollama_model", "qwen2.5:7b")
         ollama_base_url = cfg.get("model", {}).get("ollama_base_url", "http://localhost:11434")
         ollama_timeout = float(cfg.get("model", {}).get("ollama_timeout", 90))
 
@@ -650,6 +654,38 @@ CONFIG_MATRIX = {
 }
 
 
+def check_conversational_intent(question: str) -> Optional[str]:
+    """Nhận diện intent xã giao / chào hỏi / cảm ơn để phản hồi thân thiện,
+    tránh việc RAG truy xuất rác ngữ cảnh cho các câu không mang tính học vụ.
+    """
+    import re
+    q = question.strip().lower()
+
+    # 1. Chào hỏi
+    if re.match(r"^(hi|hello|hey|alo|chào|xin chào|chào bạn|chào ad|chào bot|hé lô|halo)(\s*|\W*)$", q, re.IGNORECASE):
+        return (
+            "Xin chào bạn! Tôi là trợ lý ảo hỗ trợ Quy chế Đào tạo & Học vụ của Trường Đại học Tôn Đức Thắng (TDTU). "
+            "Bạn cần tôi giải đáp thông tin gì về quy chế học tập, đăng ký môn học, điểm rèn luyện hay học bổng không?"
+        )
+
+    # 2. Cảm ơn
+    if re.match(r"^(cảm ơn|cám ơn|thank you|thanks|tks|tkss)(\s*|\W*)$", q, re.IGNORECASE):
+        return "Không có chi! Rất vui được hỗ trợ bạn. Chúc bạn học tập và rèn luyện thật tốt tại TDTU!"
+
+    # 3. Danh tính bot
+    if re.match(r"^(bạn là ai|bot là ai|mày là ai|em là ai|trợ lý là ai)(\s*|\W*)$", q, re.IGNORECASE):
+        return (
+            "Tôi là trợ lý AI học vụ TDTU, được xây dựng trên mô hình ngôn ngữ lớn kết hợp cơ chế RAG "
+            "để hỗ trợ sinh viên Trường Đại học Tôn Đức Thắng tra cứu các văn bản quy chế chính xác và nhanh chóng."
+        )
+
+    # 4. Tạm biệt
+    if re.match(r"^(tạm biệt|bye|bye bye|gbye)(\s*|\W*)$", q, re.IGNORECASE):
+        return "Tạm biệt bạn! Chúc bạn học tập tốt. Nếu có thắc mắc về quy chế học vụ TDTU, hãy quay lại hỏi tôi nhé!"
+
+    return None
+
+
 def rag_pipeline(
     question: str,
     use_rag: bool = True,
@@ -687,6 +723,20 @@ def rag_pipeline(
     start = time.time()
 
     config_label = CONFIG_MATRIX.get((use_rag, use_finetuned), "?")
+
+    # Step 0: Conversational intent check (greetings, thanks, chitchat)
+    direct_reply = check_conversational_intent(question)
+    if direct_reply:
+        elapsed_ms = int((time.time() - start) * 1000)
+        return {
+            "answer": direct_reply,
+            "sources": [],
+            "contexts": [],
+            "config": config_label,
+            "use_rag": use_rag,
+            "use_finetuned": use_finetuned,
+            "processing_time_ms": elapsed_ms,
+        }
 
     # Step 1: Retrieval (if RAG enabled)
     contexts = []
