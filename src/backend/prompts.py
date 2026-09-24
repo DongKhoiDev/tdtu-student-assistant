@@ -104,22 +104,23 @@ def build_chat_messages(
     question: str,
     contexts: list[dict] | None = None,
     use_rag: bool = True,
+    history: list[dict] | None = None,
 ) -> list[dict]:
-    """Xây dựng danh sách messages theo chat format cho model.
+    """Xây dựng danh sách messages theo chat format cho model (hỗ trợ ngữ cảnh lịch sử chat).
 
     Trả về list[dict] với format:
     [
         {"role": "system", "content": "..."},
-        {"role": "user", "content": "..."},
+        {"role": "user", "content": "... (lượt trước)"},
+        {"role": "assistant", "content": "... (lượt trước)"},
+        {"role": "user", "content": "... (lượt hiện tại kèm contexts)"},
     ]
 
-    Hàm này được dùng với tokenizer.apply_chat_template() để tạo
-    prompt đúng format cho từng model (Qwen, Llama, Gemma...).
-
     Args:
-        question: Câu hỏi của sinh viên.
+        question: Câu hỏi hiện tại của sinh viên.
         contexts: List contexts từ retriever (None nếu No-RAG).
         use_rag: True nếu dùng RAG prompt, False nếu No-RAG.
+        history: Danh sách tin nhắn các lượt trước [{"role": "user"|"assistant", "content": "..."}].
 
     Returns:
         List[dict] messages cho chat template.
@@ -131,7 +132,17 @@ def build_chat_messages(
         system_prompt = NO_RAG_SYSTEM_PROMPT
         user_prompt = build_no_rag_prompt(question)
 
-    return [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": user_prompt},
-    ]
+    messages = [{"role": "system", "content": system_prompt}]
+
+    # Thêm lịch sử hội thoại các lượt trước (nếu có)
+    if history:
+        for msg in history:
+            role = msg.get("role", "")
+            content = msg.get("content", "").strip()
+            if role in ("user", "assistant") and content:
+                messages.append({"role": role, "content": content})
+
+    # Thêm câu hỏi hiện tại kèm ngữ cảnh RAG
+    messages.append({"role": "user", "content": user_prompt})
+
+    return messages

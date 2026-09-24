@@ -22,7 +22,7 @@ def call_api(
     question: str,
     use_rag: bool = True,
     use_finetuned: bool = False,
-    top_k: int = 4,
+    top_k: int = 10,
     temperature: float = 0.3,
     api_url: str = DEFAULT_API_URL,
 ) -> dict | None:

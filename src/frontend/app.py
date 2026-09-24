@@ -164,8 +164,8 @@ with st.sidebar:
     top_k = st.slider(
         "Top-K (số chunks truy xuất)",
         min_value=1,
-        max_value=10,
-        value=4,
+        max_value=15,
+        value=10,
         disabled=not use_rag,
         help="Số đoạn văn bản liên quan nhất sẽ được truy xuất từ vector store",
     )

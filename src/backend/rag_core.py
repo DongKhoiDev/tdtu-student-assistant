@@ -30,6 +30,57 @@ _LLM_MODEL = None
 _LLM_TOKENIZER = None
 _LLM_IS_FINETUNED = None  # Track whether current loaded model is fine-tuned
 _OLLAMA_AVAILABLE = None  # Track whether Ollama is responsive
+_PDF_PAGE_CACHE: dict[str, list[str]] = {}  # Cache page texts: filename -> [clean_text_p1, clean_text_p2...]
+
+
+def find_page_in_pdf(doc_name: str, snippet: str) -> int:
+    """Xác định số trang (1-based) chứa đoạn trích dẫn snippet trong file PDF gốc."""
+    global _PDF_PAGE_CACHE
+    if not doc_name or not snippet or doc_name == "N/A":
+        return 0
+
+    import re
+    project_root = Path(__file__).resolve().parents[2]
+    raw_dir = project_root / "data" / "raw"
+    doc_path = raw_dir / doc_name
+    if not doc_path.exists():
+        matches = list(raw_dir.glob(f"*{Path(doc_name).stem[:12]}*.pdf"))
+        if matches:
+            doc_path = matches[0]
+        else:
+            return 0
+
+    fname = doc_path.name
+    if fname not in _PDF_PAGE_CACHE:
+        try:
+            from pypdf import PdfReader
+            reader = PdfReader(str(doc_path))
+            _PDF_PAGE_CACHE[fname] = [
+                re.sub(r"\s+", " ", (page.extract_text() or "")).lower().strip()
+                for page in reader.pages
+            ]
+        except Exception as e:
+            logger.warning("Không thể đọc trang PDF %s: %s", fname, e)
+            return 0
+
+    pages = _PDF_PAGE_CACHE.get(fname, [])
+    clean_snippet = re.sub(r"\s+", " ", snippet).lower().strip()
+    words = [w for w in clean_snippet.split() if len(w) > 2]
+
+    for n in (5, 4, 3):
+        if len(words) >= n:
+            phrase = " ".join(words[:n])
+            for idx, p_text in enumerate(pages):
+                if phrase in p_text:
+                    return idx + 1
+
+    if len(words) >= 7:
+        phrase_mid = " ".join(words[2:6])
+        for idx, p_text in enumerate(pages):
+            if phrase_mid in p_text:
+                return idx + 1
+
+    return 0
 
 
 def _resolve_config_path(config_path: str) -> Path:
@@ -429,36 +480,98 @@ def _generate_with_ollama(
         timeout: Thời gian chờ response (giây).
     """
     endpoint = f"{base_url.rstrip('/')}/api/chat"
-    payload = {
-        "model": model,
-        "messages": messages,
-        "stream": False,
-        "options": {
-            "temperature": temperature,
-            "top_p": top_p,
-            "num_predict": max_new_tokens,
-        },
-    }
+
+    def _call_model(target_model: str) -> str:
+        payload = {
+            "model": target_model,
+            "messages": messages,
+            "stream": False,
+            "options": {
+                "temperature": temperature,
+                "top_p": top_p,
+                "num_predict": max_new_tokens,
+            },
+        }
+        try:
+            import httpx
+            with httpx.Client(timeout=timeout) as client:
+                resp = client.post(endpoint, json=payload)
+                resp.raise_for_status()
+                data = resp.json()
+                return data.get("message", {}).get("content", "").strip()
+        except Exception as e_httpx:
+            logger.warning("httpx request to Ollama failed (%s), trying urllib fallback...", e_httpx)
+            import json
+            import urllib.request
+            req = urllib.request.Request(
+                endpoint,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=timeout) as res:
+                data = json.loads(res.read().decode("utf-8"))
+                return data.get("message", {}).get("content", "").strip()
 
     try:
-        import httpx
+        return _call_model(model)
+    except Exception as e_orig:
+        if model != "qwen2.5:7b":
+            logger.warning("Ollama error with '%s': %s. Retrying with fallback 'qwen2.5:7b'...", model, e_orig)
+            try:
+                return _call_model("qwen2.5:7b")
+            except Exception as e_fallback:
+                logger.error("Fallback to 'qwen2.5:7b' also failed: %s", e_fallback)
+                raise e_fallback
+        raise e_orig
+
+
+def _stream_with_ollama(
+    messages: List[Dict],
+    model: str = "qwen2.5:7b",
+    base_url: str = "http://localhost:11434",
+    temperature: float = 0.3,
+    top_p: float = 0.9,
+    max_new_tokens: int = 512,
+    timeout: float = 180.0,
+):
+    """Generator sinh câu trả lời qua Ollama API (/api/chat) ở chế độ streaming."""
+    import json
+    import httpx
+
+    endpoint = f"{base_url.rstrip('/')}/api/chat"
+
+    def _stream_target(target_model: str):
+        payload = {
+            "model": target_model,
+            "messages": messages,
+            "stream": True,
+            "options": {
+                "temperature": temperature,
+                "top_p": top_p,
+                "num_predict": max_new_tokens,
+            },
+        }
         with httpx.Client(timeout=timeout) as client:
-            resp = client.post(endpoint, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
-            return data.get("message", {}).get("content", "").strip()
-    except Exception as e_httpx:
-        logger.warning("httpx request to Ollama failed (%s), trying urllib fallback...", e_httpx)
-        import json
-        import urllib.request
-        req = urllib.request.Request(
-            endpoint,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-        )
-        with urllib.request.urlopen(req, timeout=timeout) as res:
-            data = json.loads(res.read().decode("utf-8"))
-            return data.get("message", {}).get("content", "").strip()
+            with client.stream("POST", endpoint, json=payload) as resp:
+                resp.raise_for_status()
+                for line in resp.iter_lines():
+                    if line:
+                        try:
+                            data = json.loads(line)
+                            content = data.get("message", {}).get("content", "")
+                            if content:
+                                yield content
+                        except Exception:
+                            pass
+
+    try:
+        yield from _stream_target(model)
+    except Exception as e_stream:
+        if model != "qwen2.5:7b":
+            logger.warning("Stream error with '%s': %s. Retrying with fallback 'qwen2.5:7b'...", model, e_stream)
+            yield from _stream_target("qwen2.5:7b")
+        else:
+            raise e_stream
 
 
 def is_llm_ready(config_path: str = "configs/config.yaml") -> bool:
@@ -495,6 +608,7 @@ def generate_answer(
     temperature: float = 0.3,
     top_p: float = 0.9,
     config_path: str = "configs/config.yaml",
+    history: Optional[List[Dict]] = None,
 ) -> str:
     """Sinh câu trả lời bằng LLM (ưu tiên Ollama qwen2.5:7b / qwen2.5-tdtu, fallback transformers/stub).
 
@@ -507,6 +621,7 @@ def generate_answer(
         temperature: Nhiệt độ sampling (0 = deterministic).
         top_p: Top-p (nucleus) sampling.
         config_path: Đường dẫn config.yaml.
+        history: Lịch sử hội thoại các lượt trước.
 
     Returns:
         Câu trả lời dạng string.
@@ -516,6 +631,7 @@ def generate_answer(
         question=question,
         contexts=contexts if use_rag else None,
         use_rag=use_rag,
+        history=history,
     )
 
     cfg_path = _resolve_config_path(config_path)
@@ -686,6 +802,124 @@ def check_conversational_intent(question: str) -> Optional[str]:
     return None
 
 
+def is_followup_query(q: str) -> bool:
+    """Kiểm tra câu hỏi có phải là câu hỏi nối tiếp (follow-up) cần ngữ cảnh trước không."""
+    q_lower = q.lower().strip()
+    words = q.split()
+
+    # Rất ngắn (<= 5 từ) hầu như luôn là follow-up
+    if len(words) <= 5:
+        return True
+
+    start_triggers = (
+        "thế còn", "còn ", "còn", "vậy ", "vậy thì", "thế thì", "thế ", "nếu ",
+        "nếu vậy", "trường hợp ", "đối với ",
+        "có cần", "có phải", "có được", "có yêu cầu", "có bị", "có tính",
+        "có áp dụng", "có bắt buộc", "có mất", "có cho",
+        "bao nhiêu", "mức bao nhiêu", "ở đâu", "khi nào", "hạn chót", "thời hạn",
+        "bao lâu", "chi phí", "học phí", "mức tiền", "tiền thưởng", "tiền phạt",
+        "hồ sơ gồm", "thủ tục gồm", "giấy tờ gì", "cần những gì", "ai được",
+        "có được nhận", "có được xét", "có được đăng ký", "có bị cấm", "có bị hủy"
+    )
+    if any(q_lower.startswith(t) for t in start_triggers):
+        return True
+
+    end_triggers = (
+        "được không?", "được không", "thì sao?", "thì sao", "thế nào?", "thế nào",
+        "như thế nào?", "như thế nào", "là bao nhiêu?", "là bao nhiêu", "ở đâu?", "ở đâu",
+        "khi nào?", "khi nào", "bao nhiêu tiền?", "bao nhiêu tiền", "không?", "không"
+    )
+    if any(q_lower.endswith(t) for t in end_triggers) and len(words) <= 10:
+        return True
+
+    pronoun_triggers = [
+        "nó", "loại này", "mức này", "trường hợp này", "khoản này", "việc này",
+        "mục này", "đoạn này", "điều này", "chứng chỉ này", "học bổng này",
+        "môn này", "học phần này", "kỳ này", "năm này"
+    ]
+    if any(p in q_lower for p in pronoun_triggers):
+        return True
+
+    return False
+
+
+def extract_core_topic(query: str) -> str:
+    """Trích xuất từ khóa chủ đề cốt lõi từ câu hỏi gốc (loại bỏ từ nối, từ hỏi)."""
+    import re
+    q = query.strip()
+    # Loại bỏ lời chào / thưa gửi
+    q = re.sub(
+        r"^(cho tôi hỏi|cho em hỏi|thầy cô cho em hỏi|bạn cho hỏi|ad cho hỏi|vậy|thế|dạ|dạ cho em hỏi|xin cho hỏi)\s*",
+        "",
+        q,
+        flags=re.IGNORECASE,
+    ).strip()
+    # Loại bỏ cấu trúc khung câu hỏi mở đầu
+    q = re.sub(
+        r"^(điều kiện để|điều kiện|quy định về|quy định|thủ tục để|thủ tục|tiêu chí để|tiêu chí|tiêu chuẩn để|tiêu chuẩn|hướng dẫn về|thông tin về|cách thức để|làm sao để|muốn hỏi về)\s*",
+        "",
+        q,
+        flags=re.IGNORECASE,
+    ).strip()
+    # Loại bỏ từ để hỏi ở cuối
+    q = re.sub(
+        r"(\s+(là gì|như thế nào|thế nào|ra sao|ở đâu|khi nào|bao nhiêu|như sao|được không|không|ạ)[\?\.]*)+$",
+        "",
+        q,
+        flags=re.IGNORECASE,
+    ).strip()
+    return q
+
+
+def contextualize_query(question: str, history: Optional[List[Dict]] = None) -> str:
+    """Tái tạo truy vấn độc lập (standalone query) kết hợp với chủ đề gốc trong lịch sử chat.
+
+    Giải quyết triệt để 'topic drift': Khi người dùng hỏi nối tiếp nhiều lượt
+    (Lượt 1: 'Điều kiện học bổng KKHT?', Lượt 2: 'có yêu cầu ĐRL không?', Lượt 3: 'mức tiền thưởng bao nhiêu?'),
+    hệ thống sẽ dò ngược để tìm đúng câu hỏi chủ đề gốc (Anchor Question) thay vì chỉ ghép với câu kế trước,
+    tránh làm mất từ khóa chủ đề 'học bổng' trong Vector DB.
+    """
+    if not history or not question:
+        return question
+
+    import re
+    prev_user_questions = [
+        h.get("content", "").strip()
+        for h in history
+        if h.get("role") == "user" and h.get("content", "").strip()
+    ]
+    if not prev_user_questions:
+        return question
+
+    if not is_followup_query(question):
+        return question
+
+    # Dò ngược tìm câu hỏi chủ đề độc lập gần nhất (Anchor question)
+    anchor_q = None
+    for q in reversed(prev_user_questions):
+        if not is_followup_query(q):
+            anchor_q = q
+            break
+
+    # Nếu tất cả câu trước đều ngắn, dùng câu đầu tiên của phiên chat
+    if not anchor_q:
+        anchor_q = prev_user_questions[0]
+
+    core_topic = extract_core_topic(anchor_q)
+
+    # Làm sạch các liên từ đầu câu hỏi hiện tại
+    clean_curr = re.sub(
+        r"^(vậy|thế thì|vậy thì|thế còn|còn|cho em hỏi|cho tôi hỏi|dạ)\s*",
+        "",
+        question,
+        flags=re.IGNORECASE,
+    ).strip()
+
+    contextualized = f"{core_topic} {clean_curr}"
+    logger.info("Contextualized query from '%s' to '%s' (Anchor: '%s')", question, contextualized, anchor_q)
+    return contextualized
+
+
 def rag_pipeline(
     question: str,
     use_rag: bool = True,
@@ -693,8 +927,9 @@ def rag_pipeline(
     top_k: Optional[int] = None,
     temperature: float = 0.3,
     config_path: str = "configs/config.yaml",
+    history: Optional[List[Dict]] = None,
 ) -> Dict:
-    """Pipeline tổng hợp: Retrieval → Prompt → Generation.
+    """Pipeline tổng hợp: Retrieval → Prompt → Generation (hỗ trợ chat history).
 
     Hỗ trợ 4 configs thí nghiệm A/B/C/D:
         A: Base model, No RAG (baseline)
@@ -709,16 +944,10 @@ def rag_pipeline(
         top_k: Số chunks truy xuất (None = lấy từ config).
         temperature: Nhiệt độ generation.
         config_path: Đường dẫn config.yaml.
+        history: Lịch sử hội thoại các lượt trước.
 
     Returns:
-        Dict với keys:
-        - answer: Câu trả lời
-        - sources: List[dict] thông tin nguồn
-        - contexts: List[dict] raw contexts từ retriever
-        - config: Ký hiệu config ("A"/"B"/"C"/"D")
-        - use_rag: bool
-        - use_finetuned: bool
-        - processing_time_ms: Thời gian xử lý (ms)
+        Dict với kết quả và metadata.
     """
     start = time.time()
 
@@ -741,13 +970,14 @@ def rag_pipeline(
     # Step 1: Retrieval (if RAG enabled)
     contexts = []
     if use_rag:
+        search_query = contextualize_query(question, history)
         contexts = retrieve_context(
-            query=question,
+            query=search_query,
             top_k=top_k,
             config_path=config_path,
         )
 
-    # Step 2: Generation
+    # Step 2: Generation (with history)
     answer = generate_answer(
         question=question,
         contexts=contexts,
@@ -755,18 +985,32 @@ def rag_pipeline(
         use_finetuned=use_finetuned,
         temperature=temperature,
         config_path=config_path,
+        history=history,
     )
 
     # Step 3: Extract sources
+    import urllib.parse
+
     sources = []
     for c in contexts:
         meta = c.get("metadata", {})
+        doc_name = meta.get("source", "N/A")
+        text = c.get("text", "")
+        page = meta.get("page", 0)
+        if not page and doc_name != "N/A":
+            page = find_page_in_pdf(doc_name, text)
+
+        pdf_url = f"/api/documents/raw/{urllib.parse.quote(doc_name)}" if doc_name != "N/A" else ""
+
         sources.append({
-            "document": meta.get("source", "N/A"),
+            "document": doc_name,
             "article": meta.get("article", ""),
             "clause": meta.get("clause", ""),
             "chunk_id": meta.get("chunk_id", ""),
             "relevance_score": c.get("score", 0.0),
+            "text": text,
+            "page": page,
+            "pdf_url": pdf_url,
         })
 
     elapsed_ms = int((time.time() - start) * 1000)
@@ -787,3 +1031,130 @@ def rag_pipeline(
     )
 
     return result
+
+
+def rag_pipeline_stream(
+    question: str,
+    use_rag: bool = True,
+    use_finetuned: bool = False,
+    top_k: Optional[int] = None,
+    temperature: float = 0.3,
+    config_path: str = "configs/config.yaml",
+    history: Optional[List[Dict]] = None,
+):
+    """Generator cho RAG Pipeline ở chế độ streaming (hỗ trợ chat history).
+
+    Phát các event dạng dict:
+    - {"type": "meta", "config": config_label, "sources": [...]}
+    - {"type": "delta", "content": "..."}
+    - {"type": "done", "processing_time_ms": int}
+    """
+    import urllib.parse
+    start = time.time()
+    config_label = CONFIG_MATRIX.get((use_rag, use_finetuned), "?")
+
+    # Step 0: Conversational intent
+    direct_reply = check_conversational_intent(question)
+    if direct_reply:
+        yield {"type": "meta", "config": config_label, "sources": []}
+        # Stream out words smoothly
+        for word in direct_reply.split(" "):
+            yield {"type": "delta", "content": word + " "}
+            time.sleep(0.015)
+        elapsed_ms = int((time.time() - start) * 1000)
+        yield {"type": "done", "processing_time_ms": elapsed_ms}
+        return
+
+    # Step 1: Retrieval (if RAG enabled, contextualized with history)
+    contexts = []
+    if use_rag:
+        search_query = contextualize_query(question, history)
+        contexts = retrieve_context(
+            query=search_query,
+            top_k=top_k,
+            config_path=config_path,
+        )
+
+    # Format sources with page and PDF URL
+    sources = []
+    for c in contexts:
+        meta = c.get("metadata", {})
+        doc_name = meta.get("source", "N/A")
+        text = c.get("text", "")
+        page = meta.get("page", 0)
+        if not page and doc_name != "N/A":
+            page = find_page_in_pdf(doc_name, text)
+
+        pdf_url = f"/api/documents/raw/{urllib.parse.quote(doc_name)}" if doc_name != "N/A" else ""
+
+        sources.append({
+            "document": doc_name,
+            "article": meta.get("article", ""),
+            "clause": meta.get("clause", ""),
+            "chunk_id": meta.get("chunk_id", ""),
+            "relevance_score": c.get("score", 0.0),
+            "text": text,
+            "page": page,
+            "pdf_url": pdf_url,
+        })
+
+    # Gửi ngay event meta chứa citations & config để UI hiển thị trước
+    yield {
+        "type": "meta",
+        "config": config_label,
+        "sources": sources,
+    }
+
+    # Step 2: Build chat messages (including history)
+    messages = build_chat_messages(
+        question=question,
+        contexts=contexts if use_rag else None,
+        use_rag=use_rag,
+        history=history,
+    )
+
+    cfg_path = _resolve_config_path(config_path)
+    cfg = load_config(str(cfg_path))
+    provider = cfg.get("model", {}).get("llm_provider", "ollama")
+
+    if provider == "ollama":
+        if use_finetuned:
+            ollama_model = cfg.get("model", {}).get("ollama_finetuned_model", "qwen2.5-tdtu")
+        else:
+            ollama_model = cfg.get("model", {}).get("ollama_model", "qwen2.5:7b")
+        ollama_base_url = cfg.get("model", {}).get("ollama_base_url", "http://localhost:11434")
+        ollama_timeout = float(cfg.get("model", {}).get("ollama_timeout", 180))
+
+        if _is_ollama_available(ollama_base_url, ollama_model):
+            try:
+                for token in _stream_with_ollama(
+                    messages=messages,
+                    model=ollama_model,
+                    base_url=ollama_base_url,
+                    temperature=temperature,
+                    top_p=0.9,
+                    max_new_tokens=512,
+                    timeout=ollama_timeout,
+                ):
+                    yield {"type": "delta", "content": token}
+
+                elapsed_ms = int((time.time() - start) * 1000)
+                yield {"type": "done", "processing_time_ms": elapsed_ms}
+                return
+            except Exception as e:
+                logger.warning("Streaming with Ollama failed (%s), falling back to static generation", e)
+
+    # Fallback nếu không stream được qua Ollama
+    static_answer = generate_answer(
+        question=question,
+        contexts=contexts,
+        use_rag=use_rag,
+        use_finetuned=use_finetuned,
+        temperature=temperature,
+        config_path=config_path,
+        history=history,
+    )
+    yield {"type": "delta", "content": static_answer}
+    elapsed_ms = int((time.time() - start) * 1000)
+    yield {"type": "done", "processing_time_ms": elapsed_ms}
+

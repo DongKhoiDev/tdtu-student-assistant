@@ -1,6 +1,8 @@
 # TDTU Student Assistant
 
-Trợ lý thông minh hỗ trợ sinh viên Trường Đại học Tôn Đức Thắng (TDTU) dựa trên RAG (Retrieval-Augmented Generation) và Fine-tuning LLM.
+HỆ THỐNG HỎI ĐÁP TỰ ĐỘNG VỀ QUY ĐỊNH HỌC VỤ VÀ QUY CHẾ CÔNG TÁC SINH VIÊN
+TRƯỜNG ĐẠI HỌC TÔN ĐỨC THẮNG DỰA TRÊN MÔ HÌNH NGÔN NGỮ LỚN VÀ KỸ THUẬT
+RAG
 
 ## 📁 Cấu trúc thư mục
 
@@ -19,7 +21,13 @@ tdtu-student-assistant/
 ├── notebooks/                  # Các file Jupyter Notebook để thử nghiệm (Draft)
 │   ├── 01_test_pdf_chunking.ipynb   # Thử code cắt Điều/Khoản
 │   ├── 02_test_rag_pipeline.ipynb   # Thử truy xuất từ VectorDB
-│   └── 03_qlora_finetuning.ipynb    # Script chạy Fine-tuning
+│   ├── 03_qlora_finetuning.ipynb    # Script chạy Fine-tuning
+│   └── 04_evaluate_4configs.ipynb   # Đánh giá đối sánh 4 cấu hình RAG & LLM
+│
+├── docs/                       # Tài liệu báo cáo và kết quả thực nghiệm
+│   ├── evaluation/             # Kết quả đánh giá đối sánh 4 cấu hình (metrics, figures)
+│   ├── baocao.md               # Báo cáo đồ án tốt nghiệp chi tiết
+│   └── weekly_report_w*.md     # Báo cáo tiến độ hàng tuần
 │
 ├── src/                        # THƯ MỤC CHỨA MÃ NGUỒN CHÍNH
 │   ├── data_pipeline/          # Các luồng xử lý dữ liệu tự động
@@ -62,7 +70,14 @@ tdtu-student-assistant/
    uvicorn src.backend.main:app --reload
    ```
 
-4. **Chạy Frontend (Streamlit):**
+4. **Chạy Frontend Web Hiện đại (React + Vite + Tailwind):**
+   ```bash
+   cd frontend
+   npm run dev
+   ```
+   *Truy cập tại: `http://localhost:3000`*
+
+5. **Chạy Frontend Legacy (Streamlit):**
    ```bash
    streamlit run src/frontend/app.py
    ```

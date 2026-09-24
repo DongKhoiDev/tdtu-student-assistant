@@ -153,6 +153,7 @@ def save_to_vector_store(
 
         # Flatten metadata cho ChromaDB (ChromaDB chỉ hỗ trợ flat dict)
         meta = {
+            "chunk_id": chunk["chunk_id"],
             "source": chunk.get("source", "unknown"),
             "page": chunk.get("page", 0),
         }
