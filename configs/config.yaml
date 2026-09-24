@@ -12,7 +12,7 @@ model:
   ollama_model: "qwen2.5:7b"
   ollama_finetuned_model: "qwen2.5-tdtu"
   ollama_base_url: "http://localhost:11434"
-  ollama_timeout: 90
+  ollama_timeout: 180
 
   # HuggingFace fallback / training
   llm_name: "Qwen/Qwen2.5-7B-Instruct"
@@ -24,7 +24,7 @@ model:
 rag:
   chunk_size: 1200           # Ngưỡng kích thước tối đa cho chunk (fixed-size)
   chunk_overlap: 150         # Độ overlap giữa 2 chunk liền kề (khoảng 30 - 40 từ)
-  k_retrieval: 4
+  k_retrieval: 10
   max_article_size: 1200     # Ngưỡng kích thước tối đa của một Điều/Mục trước khi kích hoạt Overlap Split
   min_chunk_length: 30       # Bỏ qua chunk ngắn hơn (ký tự)
   similarity_threshold: 0.3  # Score tối thiểu cho retrieval

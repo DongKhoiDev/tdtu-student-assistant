@@ -94,12 +94,14 @@ def ask_endpoint(req: QueryRequest):
         raise HTTPException(status_code=400, detail="Câu hỏi không được để trống")
 
     try:
+        history_list = [h.model_dump() for h in req.history] if req.history else []
         result = rag_pipeline(
             question=req.question,
             use_rag=req.use_rag,
             use_finetuned=req.use_finetuned,
             top_k=req.top_k,
             temperature=req.temperature,
+            history=history_list,
         )
 
         # Convert sources to SourceInfo
@@ -110,6 +112,9 @@ def ask_endpoint(req: QueryRequest):
                 clause=s.get("clause", ""),
                 chunk_id=s.get("chunk_id", ""),
                 relevance_score=s.get("relevance_score", 0.0),
+                text=s.get("text", ""),
+                page=s.get("page", 0),
+                pdf_url=s.get("pdf_url", ""),
             )
             for s in result.get("sources", [])
         ]
@@ -124,6 +129,47 @@ def ask_endpoint(req: QueryRequest):
     except Exception as e:
         logger.error("Error in /api/ask: %s", e, exc_info=True)
         raise HTTPException(status_code=500, detail=f"Lỗi xử lý: {str(e)}")
+
+
+@app.post("/api/ask/stream")
+def ask_stream_endpoint(req: QueryRequest):
+    """Endpoint hỏi đáp streaming qua Server-Sent Events (SSE).
+
+    Stream token-by-token giúp giảm thời gian chờ đợi (perceived latency) tối đa.
+    """
+    if not req.question.strip():
+        raise HTTPException(status_code=400, detail="Câu hỏi không được để trống")
+
+    from fastapi.responses import StreamingResponse
+    from src.backend.rag_core import rag_pipeline_stream
+
+    history_list = [h.model_dump() for h in req.history] if req.history else []
+
+    def event_stream():
+        try:
+            for event in rag_pipeline_stream(
+                question=req.question,
+                use_rag=req.use_rag,
+                use_finetuned=req.use_finetuned,
+                top_k=req.top_k,
+                temperature=req.temperature,
+                history=history_list,
+            ):
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+        except Exception as e:
+            logger.error("Error in ask_stream_endpoint: %s", e, exc_info=True)
+            err_event = {"type": "error", "error": str(e)}
+            yield f"data: {json.dumps(err_event, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "Content-Type": "text/event-stream; charset=utf-8",
+        },
+    )
 
 
 # Legacy endpoint — backward compatible
@@ -182,6 +228,33 @@ def documents_endpoint():
     except Exception as e:
         logger.error("Error listing documents: %s", e)
         return []
+
+
+@app.get("/api/documents/raw/{filename:path}")
+def get_raw_document(filename: str):
+    """Phục vụ file PDF quy chế gốc để người dùng xem trực tiếp trên trình duyệt."""
+    import urllib.parse
+    from fastapi.responses import FileResponse
+
+    project_root = Path(__file__).resolve().parents[2]
+    raw_dir = project_root / "data" / "raw"
+    decoded = urllib.parse.unquote(filename)
+    file_path = raw_dir / decoded
+
+    if not file_path.exists():
+        stem = Path(decoded).stem[:15]
+        matches = list(raw_dir.glob(f"*{stem}*.pdf"))
+        if matches:
+            file_path = matches[0]
+        else:
+            raise HTTPException(status_code=404, detail=f"Không tìm thấy file: {decoded}")
+
+    return FileResponse(
+        str(file_path),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{urllib.parse.quote(file_path.name)}"'},
+    )
+
 
 
 @app.post("/api/feedback", response_model=FeedbackResponse)

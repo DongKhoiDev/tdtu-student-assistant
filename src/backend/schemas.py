@@ -12,14 +12,22 @@ Schemas cho TDTU Student Assistant API:
 from pydantic import BaseModel, Field
 
 
+class ChatMessage(BaseModel):
+    """Một tin nhắn trong lịch sử hội thoại."""
+
+    role: str = Field(..., description="user hoặc assistant")
+    content: str = Field(..., description="Nội dung tin nhắn")
+
+
 class QueryRequest(BaseModel):
     """Yêu cầu hỏi đáp từ client."""
 
     question: str = Field(..., description="Câu hỏi của sinh viên")
     use_rag: bool = Field(True, description="Bật/tắt RAG retrieval")
     use_finetuned: bool = Field(False, description="Dùng fine-tuned model")
-    top_k: int = Field(4, ge=1, le=10, description="Số chunks truy xuất")
+    top_k: int = Field(10, ge=1, le=30, description="Số chunks truy xuất")
     temperature: float = Field(0.3, ge=0.0, le=1.5, description="Nhiệt độ generation")
+    history: list[ChatMessage] = Field(default_factory=list, description="Lịch sử hội thoại các lượt trước")
 
 
 class SourceInfo(BaseModel):
@@ -30,6 +38,9 @@ class SourceInfo(BaseModel):
     clause: str = Field("", description="Khoản (nếu có)")
     chunk_id: str = Field("", description="ID chunk")
     relevance_score: float = Field(0.0, description="Điểm tương đồng")
+    text: str = Field("", description="Nội dung trích đoạn")
+    page: int = Field(0, description="Trang trong văn bản gốc")
+    pdf_url: str = Field("", description="Đường dẫn xem PDF gốc")
 
 
 class QueryResponse(BaseModel):

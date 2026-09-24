@@ -1,5 +1,12 @@
-# Data & Models (KHÔNG đưa lên GitHub)
-data/
+# Data: Cho phép data/raw (PDF quy chế gốc), bỏ qua vector_store, feedback, processed
+data/*
+!data/raw/
+!data/raw/**
+data/vector_store/
+data/processed/
+data/feedback/
+
+# Models (File lớn ~4.8GB KHÔNG đưa lên GitHub)
 models/
 
 # Environment variables
@@ -33,11 +40,25 @@ env/
 ENV/
 .venv/
 
-# Jupyter Notebook
-.ipynb_checkpoints
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/bun.lock
+frontend/.env*
+!frontend/.env.example
 
-# IDEs & Editors
+# Logs and databases
+*.log
+data/feedback/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# IDEs & System
 .vscode/
 .idea/
 *.swp
 *.swo
+.DS_Store
+Thumbs.db
