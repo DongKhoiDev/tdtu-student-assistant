@@ -11,6 +11,14 @@ import os
 import sys
 from huggingface_hub import HfApi
 
+if sys.platform == "win32":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
+
 def upload_lora_model(api: HfApi, username: str, private: bool = False):
     repo_id = f"{username}/qwen2.5-7b-tdtu-lora"
     folder_path = "models/llm_finetuned/final_lora_adapter"
