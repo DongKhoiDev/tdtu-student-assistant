@@ -647,6 +647,13 @@ def generate_answer(
         ollama_base_url = cfg.get("model", {}).get("ollama_base_url", "http://localhost:11434")
         ollama_timeout = float(cfg.get("model", {}).get("ollama_timeout", 90))
 
+        # Nếu model fine-tuned chưa được kéo/tạo trong Ollama, tự động fallback sang model nền có sẵn
+        if not _is_ollama_available(ollama_base_url, ollama_model):
+            base_model_name = cfg.get("model", {}).get("ollama_model", "qwen2.5:7b")
+            if _is_ollama_available(ollama_base_url, base_model_name):
+                logger.info("Model '%s' không có trong Ollama. Tự động chuyển sang model nền '%s'", ollama_model, base_model_name)
+                ollama_model = base_model_name
+
         if _is_ollama_available(ollama_base_url, ollama_model):
             try:
                 logger.info("Generating answer with Ollama (%s)...", ollama_model)
@@ -1124,6 +1131,13 @@ def rag_pipeline_stream(
             ollama_model = cfg.get("model", {}).get("ollama_model", "qwen2.5:7b")
         ollama_base_url = cfg.get("model", {}).get("ollama_base_url", "http://localhost:11434")
         ollama_timeout = float(cfg.get("model", {}).get("ollama_timeout", 180))
+
+        # Nếu model fine-tuned chưa được kéo/tạo trong Ollama, tự động fallback sang model nền có sẵn
+        if not _is_ollama_available(ollama_base_url, ollama_model):
+            base_model_name = cfg.get("model", {}).get("ollama_model", "qwen2.5:7b")
+            if _is_ollama_available(ollama_base_url, base_model_name):
+                logger.info("Model '%s' không có trong Ollama. Tự động chuyển sang model nền '%s'", ollama_model, base_model_name)
+                ollama_model = base_model_name
 
         if _is_ollama_available(ollama_base_url, ollama_model):
             try:
