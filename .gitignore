@@ -1,9 +1,11 @@
-# Data: Cho phép data/raw (PDF quy chế gốc), bỏ qua vector_store, feedback, processed
+# Data: Cho phép data/raw (PDF quy chế gốc) và data/processed/chunks.json
 data/*
 !data/raw/
 !data/raw/**
+!data/processed/
+data/processed/*
+!data/processed/chunks.json
 data/vector_store/
-data/processed/
 data/feedback/
 
 # Models (File lớn ~4.8GB KHÔNG đưa lên GitHub)
