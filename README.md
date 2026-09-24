@@ -1,8 +1,12 @@
 # TDTU Student Assistant
 
 HỆ THỐNG HỎI ĐÁP TỰ ĐỘNG VỀ QUY ĐỊNH HỌC VỤ VÀ QUY CHẾ CÔNG TÁC SINH VIÊN
-TRƯỜNG ĐẠI HỌC TÔN ĐỨC THẮNG DỰA TRÊN MÔ HÌNH NGÔN NGỮ LỚN VÀ KỸ THUẬT
-RAG
+TRƯỜNG ĐẠI HỌC TÔN ĐỨC THẮNG DỰA TRÊN MÔ HÌNH NGÔN NGỮ LỚN VÀ KỸ THUẬT RAG
+
+[![Hugging Face Model](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-qwen2.5--7b--tdtu--lora-yellow)](https://huggingface.co/decoyy/qwen2.5-7b-tdtu-lora)
+
+* **LoRA Adapter Hub**: [decoyy/qwen2.5-7b-tdtu-lora](https://huggingface.co/decoyy/qwen2.5-7b-tdtu-lora)
+* **Base Model**: Qwen/Qwen2.5-7B-Instruct
 
 ## 📁 Cấu trúc thư mục
 
