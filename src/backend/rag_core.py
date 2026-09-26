@@ -300,18 +300,19 @@ def retrieve_context(
     query: str,
     top_k: Optional[int] = None,
     config_path: str = "configs/config.yaml",
+    use_hybrid: Optional[bool] = None,
 ) -> List[Dict]:
-    """Truy xuất top-k passages liên quan nhất từ ChromaDB.
+    """Truy xuất top-k passages liên quan nhất từ ChromaDB và BM25.
 
-    Fallback 3 lớp:
-    1. Embedding search (vietnamese-bi-encoder + cosine similarity)
-    2. ChromaDB text-query (built-in)
-    3. Naive string similarity (difflib)
+    Fallback & Hybrid:
+    1. Hybrid RRF: Dense (bkai-bi-encoder) + Sparse (BM25Okapi)
+    2. Fallback thuần Dense nếu không bật Hybrid Search hoặc BM25 lỗi
 
     Args:
         query: Câu hỏi của người dùng.
         top_k: Số kết quả trả về (mặc định lấy từ config).
         config_path: Đường dẫn config.yaml.
+        use_hybrid: Bật/tắt Hybrid search (None: dùng giá trị từ config).
 
     Returns:
         List[dict] với keys: text, metadata, score.
@@ -322,7 +323,8 @@ def retrieve_context(
     config = load_config(str(cfg_path))
     k = top_k or config.get("rag", {}).get("k_retrieval", 4)
     threshold = config.get("rag", {}).get("similarity_threshold", 0.0)
-    use_hybrid = config.get("rag", {}).get("hybrid_search", True)
+    if use_hybrid is None:
+        use_hybrid = config.get("rag", {}).get("hybrid_search", True)
     rrf_k = config.get("rag", {}).get("rrf_k", 60)
     w_dense = config.get("rag", {}).get("hybrid_weight_dense", 0.5)
     w_sparse = config.get("rag", {}).get("hybrid_weight_sparse", 0.5)
