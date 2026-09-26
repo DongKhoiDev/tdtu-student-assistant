@@ -28,3 +28,7 @@ rag:
   max_article_size: 1200     # Ngưỡng kích thước tối đa của một Điều/Mục trước khi kích hoạt Overlap Split
   min_chunk_length: 30       # Bỏ qua chunk ngắn hơn (ký tự)
   similarity_threshold: 0.3  # Score tối thiểu cho retrieval
+  hybrid_search: true        # Kích hoạt Hybrid Search: Dense (ChromaDB) + Sparse (BM25)
+  rrf_k: 60                  # Hằng số chuẩn Reciprocal Rank Fusion
+  hybrid_weight_dense: 0.5   # Trọng số cho Dense vector retrieval
+  hybrid_weight_sparse: 0.5  # Trọng số cho BM25 sparse retrieval
