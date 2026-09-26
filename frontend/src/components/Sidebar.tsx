@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../utils';
 import { ChatSession } from '../types';
+import { API_BASE_URL } from '../api';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -40,6 +41,8 @@ export function Sidebar({
   serverOnline,
   totalChunks,
 }: SidebarProps) {
+  const isCloud = API_BASE_URL.includes('trycloudflare') || API_BASE_URL.includes('ngrok');
+
   return (
     <aside
       className={cn(
@@ -83,17 +86,23 @@ export function Sidebar({
         </button>
 
         {/* System Stats Mini Card */}
-        <div className="bg-canvas border border-border-subtle rounded-xl p-2.5 mb-4 text-[11px] space-y-1.5">
+        <div 
+          className="bg-canvas border border-border-subtle rounded-xl p-2.5 mb-4 text-[11px] space-y-1.5"
+          title={`Backend URL: ${API_BASE_URL}`}
+        >
           <div className="flex items-center justify-between text-content-secondary">
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-1.5 font-medium">
               <span className={cn(
                 "w-2 h-2 rounded-full",
-                serverOnline ? "bg-green-500 animate-pulse" : "bg-red-500"
+                serverOnline ? "bg-emerald-500 animate-pulse shadow-xs" : "bg-rose-500"
               )} />
-              FastAPI Core
+              {isCloud ? 'Colab T4 GPU' : 'Local Backend'}
             </span>
-            <span className="font-mono text-[10px] text-content-tertiary">
-              {serverOnline ? ':8000 Online' : 'Offline'}
+            <span className={cn(
+              "font-mono text-[10px]",
+              serverOnline ? "text-emerald-600 dark:text-emerald-400 font-semibold" : "text-rose-500"
+            )}>
+              {serverOnline ? (isCloud ? 'Cloud Online ⚡' : ':8000 Online') : 'Mất kết nối'}
             </span>
           </div>
           <div className="flex items-center justify-between text-content-tertiary text-[10px]">
