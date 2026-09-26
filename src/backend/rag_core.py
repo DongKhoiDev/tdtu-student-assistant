@@ -322,93 +322,137 @@ def retrieve_context(
     config = load_config(str(cfg_path))
     k = top_k or config.get("rag", {}).get("k_retrieval", 4)
     threshold = config.get("rag", {}).get("similarity_threshold", 0.0)
+    use_hybrid = config.get("rag", {}).get("hybrid_search", True)
+    rrf_k = config.get("rag", {}).get("rrf_k", 60)
+    w_dense = config.get("rag", {}).get("hybrid_weight_dense", 0.5)
+    w_sparse = config.get("rag", {}).get("hybrid_weight_sparse", 0.5)
 
     embed_model, collection = _ensure_retrieval(config_path)
 
-    if collection is None:
-        logger.error("No ChromaDB collection available for retrieval")
-        return []
+    # Số lượng ứng viên lấy trước khi thực hiện hợp nhất RRF
+    n_candidates = max(k * 2, 10) if use_hybrid else k
 
-    docs, metadatas, distances = [], [], []
+    docs, metadatas, distances, doc_ids = [], [], [], []
 
-    # Layer 1: Embedding search
-    if embed_model is not None:
-        try:
-            q_emb = embed_model.encode([query], convert_to_numpy=True).tolist()
-            results = collection.query(query_embeddings=q_emb, n_results=k)
-            docs = results.get("documents", [[]])[0]
-            metadatas = results.get("metadatas", [[]])[0]
-            distances = results.get("distances", [[]])[0]
-        except Exception as e:
-            logger.warning("Embedding search failed: %s. Trying text-query.", e)
-            embed_model = None  # Fall through to layer 2
-
-    # Layer 2: ChromaDB text-query
-    if embed_model is None:
-        try:
-            results = collection.query(query_texts=[query], n_results=k)
-            docs = results.get("documents", [[]])[0]
-            metadatas = results.get("metadatas", [[]])[0]
-            distances = results.get("distances", [[]])[0]
-        except Exception as e:
-            logger.warning("Text-query failed: %s. Falling back to string match.", e)
-
-            # Layer 3: Naive string similarity
+    if collection is not None:
+        # Layer 1: Embedding search (Dense)
+        if embed_model is not None:
             try:
-                all_data = collection.get(include=["documents", "metadatas"]) or {}
-            except Exception:
+                q_emb = embed_model.encode([query], convert_to_numpy=True).tolist()
+                results = collection.query(query_embeddings=q_emb, n_results=n_candidates)
+                docs = results.get("documents", [[]])[0]
+                metadatas = results.get("metadatas", [[]])[0]
+                distances = results.get("distances", [[]])[0]
+                doc_ids = results.get("ids", [[]])[0]
+            except Exception as e:
+                logger.warning("Embedding search failed: %s. Trying text-query.", e)
+                embed_model = None  # Fall through to layer 2
+
+        # Layer 2: ChromaDB text-query
+        if embed_model is None:
+            try:
+                results = collection.query(query_texts=[query], n_results=n_candidates)
+                docs = results.get("documents", [[]])[0]
+                metadatas = results.get("metadatas", [[]])[0]
+                distances = results.get("distances", [[]])[0]
+                doc_ids = results.get("ids", [[]])[0]
+            except Exception as e:
+                logger.warning("Text-query failed: %s. Falling back to string match.", e)
+
+                # Layer 3: Naive string similarity
                 try:
-                    all_data = collection.get() or {}
-                except Exception as e_get:
-                    logger.error("collection.get() failed: %s", e_get)
-                    return []
+                    all_data = collection.get(include=["documents", "metadatas"]) or {}
+                except Exception:
+                    try:
+                        all_data = collection.get() or {}
+                    except Exception as e_get:
+                        logger.error("collection.get() failed: %s", e_get)
+                        all_data = {}
 
-            all_docs = all_data.get("documents", [])
-            all_metas = all_data.get("metadatas", [])
+                all_docs = all_data.get("documents", [])
+                all_metas = all_data.get("metadatas", [])
+                all_ids = all_data.get("ids", [])
 
-            # Flatten nested lists
-            if all_docs and isinstance(all_docs[0], list):
-                docs_flat = [d for sub in all_docs for d in sub]
-            else:
-                docs_flat = list(all_docs)
-            if all_metas and isinstance(all_metas[0], list):
-                metas_flat = [m for sub in all_metas for m in sub]
-            else:
-                metas_flat = list(all_metas)
+                if all_docs and isinstance(all_docs[0], list):
+                    docs_flat = [d for sub in all_docs for d in sub]
+                else:
+                    docs_flat = list(all_docs)
+                if all_metas and isinstance(all_metas[0], list):
+                    metas_flat = [m for sub in all_metas for m in sub]
+                else:
+                    metas_flat = list(all_metas)
+                if all_ids and isinstance(all_ids[0], list):
+                    ids_flat = [i for sub in all_ids for i in sub]
+                else:
+                    ids_flat = list(all_ids)
 
-            scores = []
-            q_lower = query.lower()
-            for i, doc_text in enumerate(docs_flat):
-                txt = (doc_text or "").lower()
-                score = difflib.SequenceMatcher(None, q_lower, txt).ratio()
-                scores.append((score, doc_text, metas_flat[i] if i < len(metas_flat) else {}))
+                scores = []
+                q_lower = query.lower()
+                for i, doc_text in enumerate(docs_flat):
+                    txt = (doc_text or "").lower()
+                    score = difflib.SequenceMatcher(None, q_lower, txt).ratio()
+                    cid = ids_flat[i] if i < len(ids_flat) else ""
+                    scores.append((score, doc_text, metas_flat[i] if i < len(metas_flat) else {}, cid))
 
-            scores.sort(key=lambda x: x[0], reverse=True)
-            top = scores[:k]
+                scores.sort(key=lambda x: x[0], reverse=True)
+                top = scores[:n_candidates]
 
-            docs = [t[1] for t in top]
-            metadatas = [t[2] for t in top]
-            distances = [1.0 - float(t[0]) for t in top]
+                docs = [t[1] for t in top]
+                metadatas = [t[2] for t in top]
+                distances = [1.0 - float(t[0]) for t in top]
+                doc_ids = [t[3] for t in top]
 
-    # Convert distances to similarity scores and filter
-    contexts: List[Dict] = []
-    for doc, meta, dist in zip(docs, metadatas, distances):
+    # Chuẩn bị danh sách ứng viên Dense
+    dense_contexts: List[Dict] = []
+    for i, (doc, meta, dist) in enumerate(zip(docs, metadatas, distances)):
         try:
             similarity = 1.0 - float(dist)
         except Exception:
             similarity = float(dist)
 
-        if similarity < threshold:
-            continue
-
-        contexts.append({
+        meta_dict = dict(meta or {})
+        cid = doc_ids[i] if i < len(doc_ids) else meta_dict.get("chunk_id", "")
+        meta_dict["chunk_id"] = cid
+        dense_contexts.append({
             "text": doc,
-            "metadata": meta,
+            "metadata": meta_dict,
             "score": round(similarity, 4),
+            "chunk_id": cid,
         })
 
-    logger.info("retrieve_context: found %d passages for query", len(contexts))
-    return contexts
+    # ============================================================
+    # Hybrid Search: Hợp nhất Dense (ChromaDB) + Sparse (BM25) qua RRF
+    # ============================================================
+    if use_hybrid:
+        try:
+            from src.data_pipeline.bm25_retriever import get_bm25_retriever, reciprocal_rank_fusion
+            bm25_retriever = get_bm25_retriever()
+            if bm25_retriever is not None:
+                sparse_contexts = bm25_retriever.retrieve(query, top_k=n_candidates)
+                fused_contexts = reciprocal_rank_fusion(
+                    dense_results=dense_contexts,
+                    sparse_results=sparse_contexts,
+                    top_k=k,
+                    rrf_k=rrf_k,
+                    w_dense=w_dense,
+                    w_sparse=w_sparse,
+                )
+                logger.info(
+                    "retrieve_context (Hybrid RRF): Hợp nhất %d Dense + %d Sparse -> %d chunks (query: '%s')",
+                    len(dense_contexts), len(sparse_contexts), len(fused_contexts), query
+                )
+                return fused_contexts
+        except Exception as e_hybrid:
+            logger.warning("Hybrid BM25 search gặp sự cố (%s). Tự động dùng Dense search.", e_hybrid)
+
+    # Fallback thuần Dense nếu không bật Hybrid Search hoặc BM25 lỗi
+    filtered_dense: List[Dict] = []
+    for c in dense_contexts:
+        if c["score"] >= threshold:
+            filtered_dense.append(c)
+
+    logger.info("retrieve_context (Dense-only): tìm thấy %d chunks cho query", len(filtered_dense[:k]))
+    return filtered_dense[:k]
 
 
 # ============================================================
