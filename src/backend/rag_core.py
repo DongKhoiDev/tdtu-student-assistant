@@ -1067,11 +1067,26 @@ def rag_pipeline(
         }
         contexts.insert(0, rule_context)
 
+    cfg_path = _resolve_config_path(config_path)
+    cfg = load_config(str(cfg_path))
+    model_name = (
+        cfg.get("model", {}).get("ollama_finetuned_model", "qwen2.5-tdtu")
+        if use_finetuned else
+        cfg.get("model", {}).get("ollama_model", "qwen2.5:7b")
+    )
+    effective_use_rag = use_rag or (rule_fact is not None)
+    ai_messages = build_chat_messages(
+        question=question,
+        contexts=contexts if effective_use_rag else None,
+        use_rag=effective_use_rag,
+        history=history,
+    )
+
     # Step 2: Generation (with history)
     answer = generate_answer(
         question=question,
         contexts=contexts,
-        use_rag=use_rag or (rule_fact is not None),  # Bật RAG prompt nếu có rule_fact
+        use_rag=effective_use_rag,
         use_finetuned=use_finetuned,
         temperature=temperature,
         config_path=config_path,
@@ -1104,6 +1119,26 @@ def rag_pipeline(
         })
 
     elapsed_ms = int((time.time() - start) * 1000)
+
+    # Ghi nhận Debug Log toàn bộ Input và Output của AI
+    try:
+        from src.backend.debug_logger import log_interaction
+        log_interaction(
+            question=question,
+            ai_input_messages=ai_messages,
+            ai_output_text=answer,
+            endpoint="/api/ask",
+            config_label=config_label,
+            model_name=model_name,
+            use_rag=use_rag,
+            use_finetuned=use_finetuned,
+            rule_fact=rule_fact,
+            contexts=contexts,
+            history=history,
+            elapsed_ms=elapsed_ms,
+        )
+    except Exception as e_log:
+        logger.warning("Debug logger error: %s", e_log)
 
     result = {
         "answer": answer,
@@ -1257,6 +1292,7 @@ def rag_pipeline_stream(
 
         if _is_ollama_available(ollama_base_url, ollama_model):
             try:
+                streamed_tokens = []
                 for token in _stream_with_ollama(
                     messages=messages,
                     model=ollama_model,
@@ -1266,9 +1302,31 @@ def rag_pipeline_stream(
                     max_new_tokens=512,
                     timeout=ollama_timeout,
                 ):
+                    streamed_tokens.append(token)
                     yield {"type": "delta", "content": token}
 
                 elapsed_ms = int((time.time() - start) * 1000)
+
+                # Ghi nhận Debug Log
+                try:
+                    from src.backend.debug_logger import log_interaction
+                    log_interaction(
+                        question=question,
+                        ai_input_messages=messages,
+                        ai_output_text="".join(streamed_tokens),
+                        endpoint="/api/ask/stream",
+                        config_label=config_label,
+                        model_name=ollama_model,
+                        use_rag=use_rag,
+                        use_finetuned=use_finetuned,
+                        rule_fact=rule_fact,
+                        contexts=contexts,
+                        history=history,
+                        elapsed_ms=elapsed_ms,
+                    )
+                except Exception as e_log:
+                    logger.warning("Debug logger error in stream: %s", e_log)
+
                 yield {"type": "done", "processing_time_ms": elapsed_ms}
                 return
             except Exception as e:
@@ -1278,7 +1336,7 @@ def rag_pipeline_stream(
     static_answer = generate_answer(
         question=question,
         contexts=contexts,
-        use_rag=use_rag,
+        use_rag=effective_use_rag,
         use_finetuned=use_finetuned,
         temperature=temperature,
         config_path=config_path,
@@ -1286,5 +1344,25 @@ def rag_pipeline_stream(
     )
     yield {"type": "delta", "content": static_answer}
     elapsed_ms = int((time.time() - start) * 1000)
+
+    try:
+        from src.backend.debug_logger import log_interaction
+        log_interaction(
+            question=question,
+            ai_input_messages=messages,
+            ai_output_text=static_answer,
+            endpoint="/api/ask/stream (fallback)",
+            config_label=config_label,
+            model_name=provider,
+            use_rag=use_rag,
+            use_finetuned=use_finetuned,
+            rule_fact=rule_fact,
+            contexts=contexts,
+            history=history,
+            elapsed_ms=elapsed_ms,
+        )
+    except Exception as e_log:
+        logger.warning("Debug logger error in stream fallback: %s", e_log)
+
     yield {"type": "done", "processing_time_ms": elapsed_ms}
 
