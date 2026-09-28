@@ -1,0 +1,157 @@
+# =============================================================================
+# Quy tắc học vụ TDTU (Academic Rules)
+# =============================================================================
+# File này chứa các ngưỡng & ma trận tính toán được trích xuất từ quy chế
+# chính thức của TDTU. Khi nhà trường cập nhật quy chế, chỉ cần sửa file này
+# mà không cần sửa code Python.
+#
+# Nguồn tham chiếu:
+#   - 2021_Quy chế tổ chức và quản lý đào tạo.pdf
+#   - Hướng dẫn học bổng, khen thưởng, hỗ trợ người học và hỗ trợ khác.pdf
+#   - Quy chế đánh giá kết quả rèn luyện.pdf
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# 1. HỌC BỔNG KHUYẾN KHÍCH HỌC TẬP
+# -----------------------------------------------------------------------------
+# Ma trận xét cấp học bổng: kết hợp Điểm trung bình tích lũy (GPA hệ 10)
+# và Điểm rèn luyện (DRL, thang 100).
+# Xếp theo thứ tự ưu tiên giảm dần (Xuất sắc → Giỏi → Khá).
+# Engine sẽ duyệt từ trên xuống, trả về tier đầu tiên thỏa mãn.
+scholarship:
+  reference: "Hướng dẫn học bổng, khen thưởng, hỗ trợ người học và hỗ trợ khác.pdf"
+  tiers:
+    - name: "Xuất sắc"
+      conditions:
+        gpa_min: 9.0      # Kết quả học tập: Xuất sắc (≥ 9.0)
+        drl_min: 90        # Kết quả rèn luyện: Xuất sắc (≥ 90)
+      reward: "110% học bổng loại Giỏi"
+      reward_percent: 121  # 110% × 110% = 121% so với mức Khá
+
+    - name: "Giỏi"
+      conditions:
+        gpa_min: 8.0      # Kết quả học tập: Giỏi (≥ 8.0)
+        drl_min: 80        # Kết quả rèn luyện: Tốt (≥ 80)
+      reward: "110% học bổng loại Khá"
+      reward_percent: 110
+
+    - name: "Khá"
+      conditions:
+        gpa_min: 7.0      # Kết quả học tập: Khá (≥ 7.0)
+        drl_min: 65        # Kết quả rèn luyện: Khá (≥ 65)
+      reward: "100% bình quân học phí theo khung chương trình đào tạo tiêu chuẩn"
+      reward_percent: 100
+
+# -----------------------------------------------------------------------------
+# 2. XẾP LOẠI TỐT NGHIỆP & ĐIỀU KIỆN HẠ BẬC
+# -----------------------------------------------------------------------------
+graduation:
+  reference: "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 31"
+  # Bảng xếp loại tốt nghiệp theo GPA tích lũy hệ 4
+  classification:
+    - name: "Xuất sắc"
+      gpa4_min: 3.60
+      gpa4_max: 4.00
+    - name: "Giỏi"
+      gpa4_min: 3.20
+      gpa4_max: 3.59
+    - name: "Khá"
+      gpa4_min: 2.50
+      gpa4_max: 3.19
+    - name: "Trung bình"
+      gpa4_min: 2.00
+      gpa4_max: 2.49
+
+  # Điều kiện bị hạ 1 bậc xếp loại tốt nghiệp
+  downgrade_conditions:
+    max_retake_credit_percent: 5.0   # Số tín chỉ phải học lại > 5% tổng tín chỉ
+    prohibited_penalties:             # Bị kỷ luật từ mức sau trở lên
+      - "khiển trách"
+      - "cảnh cáo"
+      - "đình chỉ"
+
+# -----------------------------------------------------------------------------
+# 3. CẢNH BÁO HỌC VỤ & BUỘC THÔI HỌC
+# -----------------------------------------------------------------------------
+academic_warning:
+  reference: "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 30"
+  # Sinh viên bị cảnh báo khi GPA tích lũy (hệ 4) dưới ngưỡng theo năm học
+  thresholds_by_year:
+    - year: 1
+      gpa4_min: 1.20   # Năm thứ nhất: < 1.20 → Cảnh báo
+    - year: 2
+      gpa4_min: 1.40   # Năm thứ hai: < 1.40
+    - year: 3
+      gpa4_min: 1.60   # Năm thứ ba: < 1.60
+    - year: 4
+      gpa4_min: 1.80   # Từ năm thứ tư trở đi: < 1.80
+  # Buộc thôi học nếu bị cảnh báo liên tiếp
+  max_consecutive_warnings: 2
+
+# -----------------------------------------------------------------------------
+# 4. QUY ĐỔI THANG ĐIỂM (hệ 10 → hệ 4 → Điểm chữ)
+# -----------------------------------------------------------------------------
+grade_conversion:
+  reference: "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 24"
+  scale:
+    - letter: "A+"
+      gpa10_min: 9.0
+      gpa10_max: 10.0
+      gpa4: 4.0
+    - letter: "A"
+      gpa10_min: 8.5
+      gpa10_max: 8.9
+      gpa4: 3.7
+    - letter: "B+"
+      gpa10_min: 8.0
+      gpa10_max: 8.4
+      gpa4: 3.5
+    - letter: "B"
+      gpa10_min: 7.0
+      gpa10_max: 7.9
+      gpa4: 3.0
+    - letter: "C+"
+      gpa10_min: 6.5
+      gpa10_max: 6.9
+      gpa4: 2.5
+    - letter: "C"
+      gpa10_min: 5.5
+      gpa10_max: 6.4
+      gpa4: 2.0
+    - letter: "D+"
+      gpa10_min: 5.0
+      gpa10_max: 5.4
+      gpa4: 1.5
+    - letter: "D"
+      gpa10_min: 4.0
+      gpa10_max: 4.9
+      gpa4: 1.0
+    - letter: "F"
+      gpa10_min: 0.0
+      gpa10_max: 3.9
+      gpa4: 0.0
+
+# -----------------------------------------------------------------------------
+# 5. XẾP LOẠI ĐIỂM RÈN LUYỆN
+# -----------------------------------------------------------------------------
+drl_classification:
+  reference: "Quy chế đánh giá kết quả rèn luyện.pdf"
+  tiers:
+    - name: "Xuất sắc"
+      min: 90
+      max: 100
+    - name: "Tốt"
+      min: 80
+      max: 89
+    - name: "Khá"
+      min: 65
+      max: 79
+    - name: "Trung bình"
+      min: 50
+      max: 64
+    - name: "Yếu"
+      min: 35
+      max: 49
+    - name: "Kém"
+      min: 0
+      max: 34

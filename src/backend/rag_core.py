@@ -1020,6 +1020,22 @@ def rag_pipeline(
             "processing_time_ms": elapsed_ms,
         }
 
+    # Step 0.5: Rule Engine — Tính toán xác định (Deterministic) cho câu hỏi có số liệu
+    rule_fact: Optional[Dict] = None
+    try:
+        from src.backend.rule_engine import detect_calculation_intent, evaluate
+        calc_intent = detect_calculation_intent(question)
+        if calc_intent:
+            rule_fact = evaluate(calc_intent)
+            if rule_fact:
+                logger.info(
+                    "Rule Engine activated: type=%s, result=%s",
+                    calc_intent["rule_type"],
+                    rule_fact.get("explanation", "")[:100],
+                )
+    except Exception as e_rule:
+        logger.warning("Rule Engine error (non-fatal, fallback to RAG): %s", e_rule)
+
     # Step 1: Retrieval (if RAG enabled)
     contexts = []
     if use_rag:
@@ -1030,11 +1046,32 @@ def rag_pipeline(
             config_path=config_path,
         )
 
+    # Step 1.5: Nếu Rule Engine đã tính được kết quả xác định,
+    # chèn kết quả đó làm context ưu tiên cao nhất để LLM chỉ cần diễn đạt lại
+    if rule_fact and rule_fact.get("explanation"):
+        rule_context = {
+            "text": (
+                f"[KẾT QUẢ TÍNH TOÁN CHÍNH XÁC TỪ QUY CHẾ]\n"
+                f"{rule_fact['explanation']}\n"
+                f"(Nguồn: {rule_fact.get('reference', 'Quy chế TDTU')})"
+            ),
+            "metadata": {
+                "source": rule_fact.get("reference", "Academic Rule Engine"),
+                "article": "",
+                "clause": "",
+                "chunk_id": f"rule_engine_{rule_fact.get('rule_type', 'unknown')}",
+                "chunk_type": "rule_engine",
+            },
+            "score": 1.0,  # Ưu tiên cao nhất
+            "chunk_id": f"rule_engine_{rule_fact.get('rule_type', 'unknown')}",
+        }
+        contexts.insert(0, rule_context)
+
     # Step 2: Generation (with history)
     answer = generate_answer(
         question=question,
         contexts=contexts,
-        use_rag=use_rag,
+        use_rag=use_rag or (rule_fact is not None),  # Bật RAG prompt nếu có rule_fact
         use_finetuned=use_finetuned,
         temperature=temperature,
         config_path=config_path,
@@ -1118,6 +1155,18 @@ def rag_pipeline_stream(
         yield {"type": "done", "processing_time_ms": elapsed_ms}
         return
 
+    # Step 0.5: Rule Engine — Tính toán xác định
+    rule_fact: Optional[Dict] = None
+    try:
+        from src.backend.rule_engine import detect_calculation_intent, evaluate
+        calc_intent = detect_calculation_intent(question)
+        if calc_intent:
+            rule_fact = evaluate(calc_intent)
+            if rule_fact:
+                logger.info("Rule Engine (stream): type=%s", calc_intent["rule_type"])
+    except Exception as e_rule:
+        logger.warning("Rule Engine error in stream (non-fatal): %s", e_rule)
+
     # Step 1: Retrieval (if RAG enabled, contextualized with history)
     contexts = []
     if use_rag:
@@ -1127,6 +1176,26 @@ def rag_pipeline_stream(
             top_k=top_k,
             config_path=config_path,
         )
+
+    # Step 1.5: Inject Rule Engine fact as top-priority context
+    if rule_fact and rule_fact.get("explanation"):
+        rule_context = {
+            "text": (
+                f"[KẾT QUẢ TÍNH TOÁN CHÍNH XÁC TỪ QUY CHẾ]\n"
+                f"{rule_fact['explanation']}\n"
+                f"(Nguồn: {rule_fact.get('reference', 'Quy chế TDTU')})"
+            ),
+            "metadata": {
+                "source": rule_fact.get("reference", "Academic Rule Engine"),
+                "article": "",
+                "clause": "",
+                "chunk_id": f"rule_engine_{rule_fact.get('rule_type', 'unknown')}",
+                "chunk_type": "rule_engine",
+            },
+            "score": 1.0,
+            "chunk_id": f"rule_engine_{rule_fact.get('rule_type', 'unknown')}",
+        }
+        contexts.insert(0, rule_context)
 
     # Format sources with page and PDF URL
     sources = []
@@ -1159,10 +1228,11 @@ def rag_pipeline_stream(
     }
 
     # Step 2: Build chat messages (including history)
+    effective_use_rag = use_rag or (rule_fact is not None)
     messages = build_chat_messages(
         question=question,
-        contexts=contexts if use_rag else None,
-        use_rag=use_rag,
+        contexts=contexts if effective_use_rag else None,
+        use_rag=effective_use_rag,
         history=history,
     )
 
