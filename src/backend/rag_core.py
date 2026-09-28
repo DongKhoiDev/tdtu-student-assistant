@@ -33,8 +33,30 @@ _OLLAMA_AVAILABLE = None  # Track whether Ollama is responsive
 _PDF_PAGE_CACHE: dict[str, list[str]] = {}  # Cache page texts: filename -> [clean_text_p1, clean_text_p2...]
 
 
+BOILERPLATE_PATTERNS = (
+    "văn bản lưu hành nội bộ",
+    "trường đại học tôn đức thắng",
+    "cộng hòa xã hội chủ nghĩa việt nam",
+    "độc lập - tự do - hạnh phúc",
+    "độc lập – tự do – hạnh phúc",
+    "phòng đại học",
+    "phòng công tác sinh viên",
+    "bộ giáo dục và đào tạo",
+    "quy định về",
+)
+
+
 def find_page_in_pdf(doc_name: str, snippet: str) -> int:
-    """Xác định số trang (1-based) chứa đoạn trích dẫn snippet trong file PDF gốc."""
+    """Xác định số trang (1-based) chứa đoạn trích dẫn snippet trong file PDF gốc một cách chính xác.
+
+    Thuật toán:
+    1. Lọc bỏ các dòng boilerplate / header lặp lại giữa các trang (như 'văn bản lưu hành nội bộ').
+    2. Trích xuất các cụm từ đặc trưng (candidate phrases 4-8 từ) từ các dòng đầu có ý nghĩa của snippet.
+       Nếu có cụm từ xuất hiện DUY NHẤT ở đúng 1 trang -> trả về ngay trang đó.
+    3. Trích xuất các cụm từ đặc trưng từ phần thân snippet để định vị trang chứa nội dung.
+       Nếu tìm thấy trang duy nhất và chunk bắt đầu từ trang trước đó, ưu tiên trang bắt đầu.
+    4. Dự phòng: Tính điểm trùng khớp từ vựng (Word Overlap Scoring) trên toàn bộ trang.
+    """
     global _PDF_PAGE_CACHE
     if not doc_name or not snippet or doc_name == "N/A":
         return 0
@@ -64,21 +86,76 @@ def find_page_in_pdf(doc_name: str, snippet: str) -> int:
             return 0
 
     pages = _PDF_PAGE_CACHE.get(fname, [])
+    if not pages:
+        return 0
+
     clean_snippet = re.sub(r"\s+", " ", snippet).lower().strip()
-    words = [w for w in clean_snippet.split() if len(w) > 2]
+    raw_lines = [re.sub(r"\s+", " ", l).lower().strip() for l in snippet.split("\n")]
 
-    for n in (5, 4, 3):
-        if len(words) >= n:
-            phrase = " ".join(words[:n])
-            for idx, p_text in enumerate(pages):
-                if phrase in p_text:
-                    return idx + 1
+    # 1. Lọc các dòng boilerplate ngắn hoặc tiêu đề lặp lại giữa các trang
+    meaningful_lines = []
+    for l in raw_lines:
+        if len(l) < 10:
+            continue
+        if any(bp in l for bp in BOILERPLATE_PATTERNS) and len(l) < 55:
+            continue
+        meaningful_lines.append(l)
 
-    if len(words) >= 7:
-        phrase_mid = " ".join(words[2:6])
-        for idx, p_text in enumerate(pages):
-            if phrase_mid in p_text:
-                return idx + 1
+    # 2. Thử các cụm từ 4-8 từ từ những dòng đầu có ý nghĩa (xác định trang bắt đầu của chunk)
+    candidate_phrases = []
+    for line in meaningful_lines[:6]:
+        words = [w for w in line.split() if len(w) > 1]
+        for win_size in (8, 7, 6, 5, 4):
+            if len(words) >= win_size:
+                for i in range(min(3, len(words) - win_size + 1)):
+                    candidate_phrases.append(" ".join(words[i : i + win_size]))
+
+    for phrase in candidate_phrases:
+        matches = [idx + 1 for idx, p_text in enumerate(pages) if phrase in p_text]
+        if len(matches) == 1:
+            return matches[0]
+
+    # 3. Thử các cụm từ từ phần thân của snippet nếu đầu trang bị trôi dạt do định dạng
+    for line in meaningful_lines[6:15]:
+        words = [w for w in line.split() if len(w) > 1]
+        for win_size in (7, 6, 5):
+            if len(words) >= win_size:
+                for i in range(min(2, len(words) - win_size + 1)):
+                    phrase = " ".join(words[i : i + win_size])
+                    matches = [idx + 1 for idx, p_text in enumerate(pages) if phrase in p_text]
+                    if len(matches) == 1:
+                        p = matches[0]
+                        # Nếu chunk bắt đầu ở trang trước đó, kiểm tra cụm từ đầu có thuộc trang trước không
+                        if p > 1:
+                            for ep in candidate_phrases[:3]:
+                                if ep in pages[p - 2]:
+                                    return p - 1
+                        return p
+
+    # 4. Dự phòng: Tính điểm trùng khớp từ vựng (Word overlap)
+    snippet_words = set(re.findall(r"\w+", clean_snippet))
+    snippet_words = {w for w in snippet_words if len(w) > 2}
+    for bp in BOILERPLATE_PATTERNS:
+        for bw in bp.split():
+            snippet_words.discard(bw)
+
+    if not snippet_words:
+        return 1
+
+    page_scores = []
+    for idx, p_text in enumerate(pages):
+        p_words = set(re.findall(r"\w+", p_text))
+        overlap = len(snippet_words.intersection(p_words))
+        page_scores.append((idx + 1, overlap))
+
+    page_scores.sort(key=lambda x: x[1], reverse=True)
+    best_page, best_score = page_scores[0]
+    if best_score > 3:
+        if best_page > 1 and len(candidate_phrases) > 0:
+            for phrase in candidate_phrases[:3]:
+                if phrase in pages[best_page - 2]:
+                    return best_page - 1
+        return best_page
 
     return 0
 

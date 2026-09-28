@@ -53,21 +53,35 @@ scholarship:
 # 2. XẾP LOẠI TỐT NGHIỆP & ĐIỀU KIỆN HẠ BẬC
 # -----------------------------------------------------------------------------
 graduation:
-  reference: "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 31"
-  # Bảng xếp loại tốt nghiệp theo GPA tích lũy hệ 4
+  reference: "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 31 (Bảng 4)"
+  # Bảng xếp loại tốt nghiệp theo Điểm trung bình tích lũy toàn khóa (ĐTBTL) thang 10 (chính thức của TDTU)
+  # Kèm theo thang 4 đối với trường hợp hy hữu sinh viên hỏi theo thang 4.
   classification:
     - name: "Xuất sắc"
+      gpa10_min: 9.00
+      gpa10_max: 10.00
       gpa4_min: 3.60
       gpa4_max: 4.00
     - name: "Giỏi"
+      gpa10_min: 8.00
+      gpa10_max: 8.99
       gpa4_min: 3.20
       gpa4_max: 3.59
     - name: "Khá"
+      gpa10_min: 7.00
+      gpa10_max: 7.99
       gpa4_min: 2.50
       gpa4_max: 3.19
-    - name: "Trung bình"
-      gpa4_min: 2.00
+    - name: "Trung bình khá"
+      gpa10_min: 6.00
+      gpa10_max: 6.99
+      gpa4_min: 2.30
       gpa4_max: 2.49
+    - name: "Trung bình"
+      gpa10_min: 5.00
+      gpa10_max: 5.99
+      gpa4_min: 2.00
+      gpa4_max: 2.29
 
   # Điều kiện bị hạ 1 bậc xếp loại tốt nghiệp (Áp dụng cho loại Giỏi và Xuất sắc)
   downgrade_conditions:
@@ -80,21 +94,16 @@ graduation:
       - "khiển trách"
 
 # -----------------------------------------------------------------------------
-# 3. CẢNH BÁO HỌC VỤ & BUỘC THÔI HỌC
+# 3. CẢNH BÁO KẾT QUẢ HỌC TẬP & BUỘC THÔI HỌC
 # -----------------------------------------------------------------------------
 academic_warning:
-  reference: "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 30"
-  # Sinh viên bị cảnh báo khi GPA tích lũy (hệ 4) dưới ngưỡng theo năm học
-  thresholds_by_year:
-    - year: 1
-      gpa4_min: 1.20   # Năm thứ nhất: < 1.20 → Cảnh báo
-    - year: 2
-      gpa4_min: 1.40   # Năm thứ hai: < 1.40
-    - year: 3
-      gpa4_min: 1.60   # Năm thứ ba: < 1.60
-    - year: 4
-      gpa4_min: 1.80   # Từ năm thứ tư trở đi: < 1.80
-  # Buộc thôi học nếu bị cảnh báo liên tiếp
+  reference: "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 17"
+  # Theo quy chế TDTU, cảnh báo tính theo ĐTB chung học kỳ (ĐTBHK) thang 10:
+  semester_gpa_thresholds:
+    first_semester_min: 2.00         # Học kỳ đầu: < 2.00 → Cảnh báo
+    subsequent_semesters_min: 2.50   # Các học kỳ tiếp theo: < 2.50 → Cảnh báo
+    consecutive_two_semesters_min: 3.00 # Hoặc < 3.00 đối với 2 học kỳ liên tiếp
+  # Buộc thôi học nếu bị cảnh báo liên tiếp 2 lần
   max_consecutive_warnings: 2
 
 # -----------------------------------------------------------------------------

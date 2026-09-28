@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   X, 
   CheckCircle2, 
@@ -9,10 +10,13 @@ import {
   Layers, 
   Clock, 
   Database,
-  Eye
+  Eye,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { cn } from '../utils';
 import { Message, SourceInfo } from '../types';
+import { API_BASE_URL } from '../api';
 
 interface ArtifactPanelProps {
   isOpen: boolean;
@@ -23,6 +27,17 @@ interface ArtifactPanelProps {
 export function ArtifactPanel({ isOpen, onClose, activeMessage }: ArtifactPanelProps) {
   const [copied, setCopied] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<{ url: string; title: string; page: number } | null>(null);
+  const [isMaximized, setIsMaximized] = useState(false);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && previewDoc) {
+        setPreviewDoc(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [previewDoc]);
 
   const sources = activeMessage?.sources || [];
   const config = activeMessage?.config || 'D';
@@ -43,12 +58,13 @@ export function ArtifactPanel({ isOpen, onClose, activeMessage }: ArtifactPanelP
   };
 
   return (
-    <aside
-      className={cn(
-        "fixed inset-y-0 right-0 w-96 bg-panel border-l border-border-subtle shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] z-20 flex flex-col shrink-0 select-none",
-        isOpen ? "translate-x-0" : "translate-x-full"
-      )}
-    >
+    <>
+      <aside
+        className={cn(
+          "fixed inset-y-0 right-0 w-96 bg-panel border-l border-border-subtle shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] z-20 flex flex-col shrink-0 select-none",
+          isOpen ? "translate-x-0" : "translate-x-full"
+        )}
+      >
       {/* Header */}
       <div className="h-14 border-b border-border-subtle flex items-center px-4 justify-between bg-black/5 dark:bg-white/5 shrink-0">
         <div className="flex items-center gap-2">
@@ -173,7 +189,7 @@ export function ArtifactPanel({ isOpen, onClose, activeMessage }: ArtifactPanelP
                           <button
                             type="button"
                             onClick={() => setPreviewDoc({
-                              url: `http://127.0.0.1:8000${src.pdf_url}${src.page ? `#page=${src.page}` : ''}`,
+                              url: `${API_BASE_URL}${src.pdf_url}${src.page ? `#page=${src.page}` : ''}`,
                               title: src.document || 'Văn bản quy chế TDTU',
                               page: src.page || 1,
                             })}
@@ -186,7 +202,7 @@ export function ArtifactPanel({ isOpen, onClose, activeMessage }: ArtifactPanelP
 
                           {/* Open New Tab Button */}
                           <a 
-                            href={`http://127.0.0.1:8000${src.pdf_url}${src.page ? `#page=${src.page}` : ''}`}
+                            href={`${API_BASE_URL}${src.pdf_url}${src.page ? `#page=${src.page}` : ''}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-[10px] font-semibold text-accent-primary hover:text-accent-hover flex items-center gap-1 bg-accent-primary/10 hover:bg-accent-primary/20 px-2 py-1 rounded-md transition-colors"
@@ -223,58 +239,81 @@ export function ArtifactPanel({ isOpen, onClose, activeMessage }: ArtifactPanelP
           Đóng
         </button>
       </div>
+    </aside>
 
-      {/* Embedded In-App PDF Preview Modal */}
-      {previewDoc && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-panel w-full max-w-5xl h-[88vh] rounded-2xl border border-border-subtle shadow-2xl flex flex-col overflow-hidden">
-            {/* Modal Header */}
-            <div className="p-3.5 border-b border-border-subtle flex items-center justify-between bg-canvas shrink-0">
-              <div className="flex items-center gap-2.5 min-w-0 pr-4">
-                <div className="w-7 h-7 rounded-lg bg-accent-primary/10 text-accent-primary flex items-center justify-center shrink-0">
-                  <FileText className="w-4 h-4" />
-                </div>
-                <div className="truncate">
-                  <p className="text-xs font-bold text-content-primary truncate">{previewDoc.title}</p>
-                  <p className="text-[10px] text-content-tertiary">Trình duyệt văn bản quy chế TDTU</p>
-                </div>
-                <span className="text-[11px] bg-accent-primary/15 text-accent-primary px-2.5 py-0.5 rounded-full font-mono font-bold shrink-0">
-                  Đang mở Trang {previewDoc.page}
-                </span>
+    {/* Embedded In-App PDF Preview Modal via React Portal (spans full viewport) */}
+    {previewDoc && typeof document !== 'undefined' && createPortal(
+      <div 
+        className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 md:p-6 animate-in fade-in duration-200"
+        onClick={() => setPreviewDoc(null)}
+      >
+        <div 
+          className={cn(
+            "bg-panel border border-border-subtle shadow-2xl flex flex-col overflow-hidden transition-all duration-200",
+            isMaximized 
+              ? "fixed inset-2 sm:inset-3 rounded-xl z-50" 
+              : "w-full max-w-6xl h-[92vh] rounded-2xl"
+          )}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Modal Header */}
+          <div className="px-4 py-3 border-b border-border-subtle flex items-center justify-between bg-canvas shrink-0">
+            <div className="flex items-center gap-3 min-w-0 pr-4">
+              <div className="w-8 h-8 rounded-lg bg-accent-primary/10 text-accent-primary flex items-center justify-center shrink-0">
+                <FileText className="w-4 h-4" />
               </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <a
-                  href={previewDoc.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs font-semibold text-accent-primary hover:text-accent-hover flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-primary/10 hover:bg-accent-primary/20 transition-colors"
-                >
-                  <span>Mở toàn màn hình</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setPreviewDoc(null)}
-                  className="p-1.5 rounded-lg text-content-tertiary hover:text-content-primary hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
-                  title="Đóng xem trước"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+              <div className="truncate">
+                <p className="text-xs sm:text-sm font-bold text-content-primary truncate">{previewDoc.title}</p>
+                <p className="text-[10px] text-content-tertiary">Trình duyệt văn bản quy chế chính thức TDTU</p>
               </div>
+              <span className="text-[11px] sm:text-xs bg-accent-primary/15 text-accent-primary px-3 py-1 rounded-full font-mono font-bold shrink-0 shadow-xs">
+                Đang mở Trang {previewDoc.page}
+              </span>
             </div>
 
-            {/* Modal PDF Viewer Body */}
-            <div className="flex-1 bg-neutral-900 relative">
-              <iframe
-                src={previewDoc.url}
-                className="w-full h-full border-0"
-                title={`Văn bản gốc: ${previewDoc.title}`}
-              />
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsMaximized(!isMaximized)}
+                className="p-1.5 rounded-lg text-content-tertiary hover:text-content-primary hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                title={isMaximized ? "Thu nhỏ cửa sổ" : "Mở rộng tối đa"}
+              >
+                {isMaximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+              </button>
+              <a
+                href={previewDoc.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-semibold text-accent-primary hover:text-accent-hover flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-primary/10 hover:bg-accent-primary/20 transition-colors"
+                title="Mở tài liệu trong tab mới của trình duyệt"
+              >
+                <span>Mở tab mới</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              <button
+                type="button"
+                onClick={() => setPreviewDoc(null)}
+                className="p-1.5 rounded-lg text-content-tertiary hover:text-content-primary hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                title="Đóng xem trước (Esc)"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
           </div>
+
+          {/* Modal PDF Viewer Body */}
+          <div className="flex-1 bg-neutral-900 relative">
+            <iframe
+              key={previewDoc.url}
+              src={previewDoc.url}
+              className="w-full h-full border-0"
+              title={`Văn bản gốc: ${previewDoc.title}`}
+            />
+          </div>
         </div>
-      )}
-    </aside>
-  );
+      </div>,
+      document.body
+    )}
+  </>
+);
 }
