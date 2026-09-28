@@ -290,3 +290,20 @@ def feedback_endpoint(req: FeedbackRequest):
     except Exception as e:
         logger.error("Error saving feedback: %s", e)
         raise HTTPException(status_code=500, detail=f"Lỗi lưu feedback: {str(e)}")
+
+
+@app.get("/api/debug/last")
+def get_last_debug_log():
+    """Xem toàn bộ thông tin Input và Output thực tế của lượt gọi AI gần nhất."""
+    from src.backend.debug_logger import get_last_interaction
+    data = get_last_interaction()
+    if not data:
+        raise HTTPException(status_code=404, detail="Chưa có dữ liệu tương tác nào được ghi nhận.")
+    return data
+
+
+@app.get("/api/debug/history")
+def get_debug_history(limit: int = 10):
+    """Xem danh sách N lượt tương tác AI gần nhất."""
+    from src.backend.debug_logger import get_interaction_history
+    return get_interaction_history(limit=limit)
