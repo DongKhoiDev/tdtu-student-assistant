@@ -149,12 +149,13 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
                 params["total_credits"] = float(large_nums[0])
 
         # 3. GPA tích lũy
-        gpa_match = re.search(r'(?:gpa|điểm tích lũy|đtb tích lũy|đtb toàn khóa|điểm trung bình tích lũy)[^\d]*(\d+[.,]\d+)', q)
+        gpa_match = re.search(r'(?:gpa|điểm tích lũy|đtbtl|đtb tích lũy|đtb toàn khóa|điểm trung bình tích lũy|điểm trung bình|đtb)[^\d]*(\d+[.,]\d+)', q)
         if gpa_match:
             params["gpa"] = float(gpa_match.group(1).replace(',', '.'))
         elif numbers:
             for n in numbers:
-                if 2.0 <= n <= 4.0 and n != params.get("retake_credits"):
+                # Điểm GPA có thể thuộc thang 10 (5.0 - 10.0) hoặc thang 4 (2.0 - 4.0)
+                if 2.0 <= n <= 10.0 and n != params.get("retake_credits") and n != params.get("total_credits"):
                     params["gpa"] = n
                     break
 
@@ -180,11 +181,13 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
     if any(kw in q for kw in warning_kws) and numbers:
         params = {}
         gpa_match = re.search(r'(?:gpa|điểm trung bình|đtb|tích lũy)[^\d]*(\d+[.,]?\d*)', q)
-        year_match = re.search(r'(?:năm|năm thứ)\s*(\d+)', q)
+        year_match = re.search(r'(?:năm|năm thứ)\s*(\d+|nhất|một|hai|ba|tư|bốn)', q)
         if gpa_match:
             params["gpa4"] = float(gpa_match.group(1).replace(',', '.'))
         if year_match:
-            params["year"] = int(year_match.group(1))
+            y_val = year_match.group(1)
+            word_to_num = {"nhất": 1, "một": 1, "hai": 2, "ba": 3, "tư": 4, "bốn": 4}
+            params["year"] = word_to_num.get(y_val, int(y_val) if y_val.isdigit() else 1)
         # Heuristic: nếu có 1 số < 4.0, coi là GPA hệ 4
         if "gpa4" not in params:
             for n in numbers:
@@ -330,13 +333,23 @@ def _evaluate_graduation_downgrade(params: Dict, rules: Dict) -> Optional[Dict]:
     classification = grad_rules.get("classification", [])
     reference = grad_rules.get("reference", "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 31")
 
-    # 1. Xác định xếp loại tốt nghiệp gốc từ GPA tích lũy hệ 4
+    # 1. Xác định xếp loại tốt nghiệp gốc từ GPA tích lũy
+    # TDTU chính thức sử dụng thang 10 (Điều 31, Bảng 4); thang 4 dùng cho trường hợp hy hữu.
     initial_rank = None
+    scale_type = 10
+    if gpa is not None and gpa <= 4.0:
+        scale_type = 4
+
     if gpa is not None:
         for c in classification:
-            if c.get("gpa4_min", 0.0) <= gpa <= c.get("gpa4_max", 4.0):
-                initial_rank = c.get("name")
-                break
+            if scale_type == 10:
+                if c.get("gpa10_min", 0.0) <= gpa <= c.get("gpa10_max", 10.0):
+                    initial_rank = c.get("name")
+                    break
+            else:
+                if c.get("gpa4_min", 0.0) <= gpa <= c.get("gpa4_max", 4.0):
+                    initial_rank = c.get("name")
+                    break
 
     # 2. Xét điều kiện hạ bậc
     max_pct = downgrade.get("max_retake_credit_percent", 5.0)
@@ -362,7 +375,7 @@ def _evaluate_graduation_downgrade(params: Dict, rules: Dict) -> Optional[Dict]:
     can_be_downgraded = initial_rank in ["Xuất sắc", "Giỏi"] if initial_rank else True
     is_downgraded = (retake_downgrade or penalty_downgrade) and can_be_downgraded
 
-    ranks_order = ["Xuất sắc", "Giỏi", "Khá", "Trung bình"]
+    ranks_order = ["Xuất sắc", "Giỏi", "Khá", "Trung bình khá", "Trung bình"]
     final_rank = initial_rank
     if is_downgraded and initial_rank in ranks_order:
         idx = ranks_order.index(initial_rank)
@@ -373,11 +386,14 @@ def _evaluate_graduation_downgrade(params: Dict, rules: Dict) -> Optional[Dict]:
     lines = []
     if initial_rank and gpa is not None:
         rank_info = next((c for c in classification if c['name'] == initial_rank), {})
+        scale_label = "10" if scale_type == 10 else "4.0 (hy hữu)"
+        min_v = rank_info.get("gpa10_min" if scale_type == 10 else "gpa4_min", "")
+        max_v = rank_info.get("gpa10_max" if scale_type == 10 else "gpa4_max", "")
         lines.append(
-            f"1. **Xếp loại tốt nghiệp ban đầu**: Với GPA tích lũy **{gpa}/4.0**"
+            f"1. **Xếp loại tốt nghiệp ban đầu**: Với ĐTBTL toàn khóa **{gpa}/{scale_label}**"
             + (f" và ĐRL toàn khóa **{drl} điểm**" if drl else "")
             + f", sinh viên đạt hạng tốt nghiệp **{initial_rank}** "
-            f"(tiêu chuẩn hạng {initial_rank}: GPA từ {rank_info.get('gpa4_min', '')} đến {rank_info.get('gpa4_max', '')})."
+            f"(theo Bảng 4 Điều 31 Quy chế đào tạo: ĐTBTL từ {min_v} đến {max_v})."
         )
 
     reasons = []

@@ -12,6 +12,9 @@ import {
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import 'katex/dist/katex.min.css';
 import { Sidebar } from './components/Sidebar';
 import { ChatInput } from './components/ChatInput';
 import { ArtifactPanel } from './components/ArtifactPanel';
@@ -48,6 +51,19 @@ const SAMPLE_PROMPTS = [
     prompt: "Quy định về việc hạ một bậc xếp loại tốt nghiệp của sinh viên TDTU như thế nào?" 
   }
 ];
+
+function formatMathDelimiters(content: string): string {
+  if (!content) return '';
+  return content
+    // Convert \[ ... \] to $$ ... $$
+    .replace(/\\\[([\s\S]*?)\\\]/g, (_, math) => `\n$$\n${math.trim()}\n$$\n`)
+    // Convert \( ... \) to $ ... $
+    .replace(/\\\(([\s\S]*?)\\\)/g, (_, math) => `$${math.trim()}$`)
+    // Convert standalone bracketed LaTeX expressions like [ \frac... ] or [ \boxed... ] to $$ ... $$
+    .replace(/(?:^|\n)\s*\[\s*(\\?(?:frac|sum|boxed|approx|times|[a-zA-Z0-9_]+\s*=)[^\]\n]+)\s*\]\s*(?:\n|$)/g, 
+      (_, math) => `\n$$\n${math.trim()}\n$$\n`
+    );
+}
 
 export default function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -493,8 +509,11 @@ export default function App() {
                         "prose prose-sm md:prose-base dark:prose-invert max-w-none text-content-primary", 
                         "prose-p:leading-relaxed prose-pre:bg-black/5 dark:prose-pre:bg-white/5 prose-pre:text-content-primary prose-a:text-accent-primary"
                       )}>
-                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                          {msg.content}
+                        <ReactMarkdown 
+                          remarkPlugins={[remarkGfm, remarkMath]}
+                          rehypePlugins={[rehypeKatex]}
+                        >
+                          {formatMathDelimiters(msg.content)}
                         </ReactMarkdown>
                         {isGenerating && msg.role === 'assistant' && msg.id === messages[messages.length - 1]?.id && (
                           <span className="inline-block w-1.5 h-4 ml-0.5 align-middle bg-accent-primary animate-pulse" />

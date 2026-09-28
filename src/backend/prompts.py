@@ -26,7 +26,8 @@ TUYỆT ĐỐI KHÔNG đưa các quy định của "Thư khen" hay "Học bổng
 "Xin lỗi, tôi không tìm thấy thông tin này trong quy chế."
 5. Luôn trích dẫn nguồn: Điều, Khoản, tên văn bản quy chế.
 6. CẤU TRÚC GỌN GÀNG, ĐỦ Ý: Đi thẳng vào từng câu hỏi của sinh viên. Trình bày ngắn gọn, súc tích, \
-tránh lặp lại cùng một nội dung nhiều lần ở các mục khác nhau để câu trả lời hoàn chỉnh và không bị cắt cụt."""
+tránh lặp lại cùng một nội dung nhiều lần ở các mục khác nhau để câu trả lời hoàn chỉnh và không bị cắt cụt.
+7. CÔNG THỨC TOÁN HỌC: Khi trình bày công thức hoặc phép tính số học, hãy dùng cú pháp LaTeX: đặt công thức khối trong `$$ ... $$` và ký hiệu trong `$ ... $` để hiển thị đẹp mắt."""
 
 RAG_USER_PROMPT = """NGỮ CẢNH:
 {context}
