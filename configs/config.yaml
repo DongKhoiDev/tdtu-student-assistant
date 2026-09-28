@@ -12,7 +12,8 @@ model:
   ollama_model: "qwen2.5:7b"
   ollama_finetuned_model: "qwen2.5-tdtu"
   ollama_base_url: "http://localhost:11434"
-  ollama_timeout: 180
+  ollama_timeout: 240
+  max_new_tokens: 1024
 
   # HuggingFace fallback / training
   llm_name: "Qwen/Qwen2.5-7B-Instruct"
