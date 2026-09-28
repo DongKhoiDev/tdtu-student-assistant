@@ -85,49 +85,91 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
         "học bổng", "hb ", "hbkkht", "khuyến khích học tập",
         "xét học bổng", "được học bổng", "nhận học bổng",
     ]
-    if any(kw in q for kw in scholarship_kws) and numbers:
+    if any(kw in q for kw in scholarship_kws):
         params: Dict[str, Any] = {}
-        # Heuristic: Phân biệt GPA (thang 10, thường < 10.1) vs DRL (thang 100, thường > 10)
-        for n in numbers:
-            if n <= 10.0 and "gpa" not in params:
-                params["gpa"] = n
-            elif n > 10.0 and "drl" not in params:
-                params["drl"] = n
+        # Tìm GPA và DRL
+        drl_match = re.search(r'(?:rèn luyện|đrl|drl)[^\d]*(\d+(?:[.,]\d+)?)', q)
+        gpa_match = re.search(r'(?:trung bình|đtb|gpa|học tập)[^\d]*(\d+(?:[.,]\d+)?)', q)
+        if drl_match:
+            params["drl"] = float(drl_match.group(1).replace(',', '.'))
+        if gpa_match:
+            params["gpa"] = float(gpa_match.group(1).replace(',', '.'))
 
-        # Nếu có 2 số nhưng chưa phân biệt được, dùng thứ tự xuất hiện
-        if len(numbers) >= 2 and len(params) < 2:
-            # Thử pattern: "điểm rèn luyện X ... điểm trung bình Y"
-            drl_match = re.search(r'(?:rèn luyện|đrl|drl)[^\d]*(\d+(?:[.,]\d+)?)', q)
-            gpa_match = re.search(r'(?:trung bình|đtb|gpa|điểm tích lũy)[^\d]*(\d+(?:[.,]\d+)?)', q)
-            if drl_match:
-                params["drl"] = float(drl_match.group(1).replace(',', '.'))
-            if gpa_match:
-                params["gpa"] = float(gpa_match.group(1).replace(',', '.'))
+        # Heuristic phân biệt nếu regex trên không khớp
+        if "gpa" not in params or "drl" not in params:
+            for n in numbers:
+                if n <= 10.0 and "gpa" not in params:
+                    params["gpa"] = n
+                elif n > 10.0 and "drl" not in params:
+                    params["drl"] = n
 
-        if params:
+        # Tìm số tín chỉ đăng ký trong kỳ (ví dụ: đăng ký 11 tín chỉ)
+        sem_tc = re.search(r'(\d+)\s*(?:tín chỉ|tín|tc)', q)
+        if sem_tc:
+            params["credits"] = float(sem_tc.group(1))
+
+        # Tìm điểm F hoặc rớt môn
+        if re.search(r'(?:điểm f|bị f|rớt môn|học lại|nợ môn)', q):
+            params["has_f"] = True
+
+        # Tìm mức kỷ luật
+        for pen in ["buộc thôi học", "đình chỉ", "cảnh cáo", "khiển trách"]:
+            if pen in q:
+                params["penalty"] = pen
+                break
+
+        if "gpa" in params or "drl" in params:
             return {"rule_type": "scholarship", "params": params, "raw_question": question}
 
-    # --- Nhóm 2: Hạ bậc xếp loại tốt nghiệp ---
+    # --- Nhóm 2: Hạ bậc & Xếp loại tốt nghiệp ---
     grad_kws = [
         "hạ bậc", "hạ 1 bậc", "hạ một bậc", "tốt nghiệp",
-        "xếp loại tốt nghiệp", "tín chỉ học lại", "tín chỉ rớt",
+        "xếp loại tốt nghiệp", "hạng tốt nghiệp", "tín chỉ học lại", "tín chỉ rớt",
+        "loại tốt nghiệp", "xét tốt nghiệp",
     ]
-    if any(kw in q for kw in grad_kws) and numbers:
+    if any(kw in q for kw in grad_kws):
         params = {}
-        # Tìm số tín chỉ học lại / rớt
-        retake_match = re.search(r'(?:học lại|rớt|nợ|không đạt)[^\d]*(\d+)', q)
-        total_match = re.search(r'(?:tổng|tổng cộng|tích lũy)[^\d]*(\d+)', q)
-        if retake_match:
-            params["retake_credits"] = float(retake_match.group(1))
-        if total_match:
-            params["total_credits"] = float(total_match.group(1))
-        # Nếu chỉ có 2 số, giả định: số nhỏ = rớt, số lớn = tổng
-        if len(numbers) >= 2 and len(params) < 2:
-            sorted_nums = sorted(numbers)
-            params.setdefault("retake_credits", sorted_nums[0])
-            params.setdefault("total_credits", sorted_nums[-1])
+        # 1. Tín chỉ học lại / rớt (bắt chính xác số đi liền với tín chỉ, bỏ qua số môn)
+        retake_tc = re.search(r'(?:học lại|rớt|nợ|không đạt|điểm f|thi lại)[^\d.,\n]*?(?:(\d+)\s*môn[^\d.,\n]*)?(\d+)\s*(?:tín chỉ|tín|tc)', q)
+        if retake_tc:
+            params["retake_credits"] = float(retake_tc.group(2))
+        else:
+            retake_rev = re.search(r'(\d+)\s*(?:tín chỉ|tín|tc)[^\d.,\n]*?(?:học lại|rớt|nợ|không đạt|điểm f|thi lại)', q)
+            if retake_rev:
+                params["retake_credits"] = float(retake_rev.group(1))
 
-        if "retake_credits" in params and "total_credits" in params:
+        # 2. Tổng tín chỉ toàn chương trình đào tạo
+        total_tc = re.search(r'(?:tổng cộng|tổng số|toàn chương trình|chương trình đào tạo|ctđt|chương trình|tổng)\s*(?:của em)?\s*(?:có)?[^\d.,\n]*(\d+)\s*(?:tín chỉ|tín|tc)', q)
+        if total_tc:
+            params["total_credits"] = float(total_tc.group(1))
+        else:
+            # Fallback nếu câu có số 3 chữ số (thường là tổng tín chỉ CTĐT 100-200)
+            large_nums = [n for n in numbers if 100 <= n <= 200]
+            if large_nums:
+                params["total_credits"] = float(large_nums[0])
+
+        # 3. GPA tích lũy
+        gpa_match = re.search(r'(?:gpa|điểm tích lũy|đtb tích lũy|đtb toàn khóa|điểm trung bình tích lũy)[^\d]*(\d+[.,]\d+)', q)
+        if gpa_match:
+            params["gpa"] = float(gpa_match.group(1).replace(',', '.'))
+        elif numbers:
+            for n in numbers:
+                if 2.0 <= n <= 4.0 and n != params.get("retake_credits"):
+                    params["gpa"] = n
+                    break
+
+        # 4. ĐRL toàn khóa
+        drl_match = re.search(r'(?:đrl|drl|rèn luyện)[^\d]*(\d+)', q)
+        if drl_match:
+            params["drl"] = float(drl_match.group(1))
+
+        # 5. Kỷ luật
+        for pen in ["buộc thôi học", "đình chỉ", "cảnh cáo", "khiển trách"]:
+            if pen in q:
+                params["penalty"] = pen
+                break
+
+        if "retake_credits" in params or "gpa" in params or "total_credits" in params or "penalty" in params:
             return {"rule_type": "graduation_downgrade", "params": params, "raw_question": question}
 
     # --- Nhóm 3: Cảnh báo học vụ ---
@@ -193,12 +235,43 @@ def _evaluate_scholarship(params: Dict, rules: Dict) -> Optional[Dict]:
     """Xét loại học bổng khuyến khích học tập."""
     gpa = params.get("gpa")
     drl = params.get("drl")
+    credits = params.get("credits")
+    has_f = params.get("has_f", False)
+    penalty = params.get("penalty")
+
     scholarship_rules = rules.get("scholarship", {})
     tiers = scholarship_rules.get("tiers", [])
+    general_conds = scholarship_rules.get("general_conditions", {})
     reference = scholarship_rules.get("reference", "")
 
     if not tiers:
         return None
+
+    # Kiểm tra điều kiện chung trước
+    disqualifications = []
+    min_sem_credits = general_conds.get("min_semester_credits", 14)
+    if credits is not None and credits < min_sem_credits:
+        disqualifications.append(
+            f"Số tín chỉ đăng ký trong kỳ ({int(credits)} tín chỉ) chưa đủ mức tối thiểu "
+            f"theo quy định ({min_sem_credits} tín chỉ trong học kỳ chính)"
+        )
+    if has_f:
+        disqualifications.append("Có học phần bị điểm F trong học kỳ xét")
+    if penalty:
+        disqualifications.append(f"Bị kỷ luật mức '{penalty}' trong học kỳ xét")
+
+    if disqualifications:
+        return {
+            "matched": False,
+            "tier": None,
+            "disqualified": True,
+            "explanation": (
+                f"Với ĐTB {gpa} và ĐRL {drl}, dù điểm số đạt mức xét nhưng sinh viên **KHÔNG ĐỦ ĐIỀU KIỆN** "
+                f"nhận học bổng khuyến khích học tập do vi phạm điều kiện xét:\n"
+                + "\n".join([f"- {d}" for d in disqualifications])
+            ),
+            "reference": reference,
+        }
 
     # Duyệt từ tier cao nhất (Xuất sắc) xuống thấp nhất (Khá)
     for tier in tiers:
@@ -223,7 +296,7 @@ def _evaluate_scholarship(params: Dict, rules: Dict) -> Optional[Dict]:
                 "reference": reference,
             }
 
-    # Không đạt tier nào
+    # Không đạt tier nào do điểm chưa đủ
     lowest = tiers[-1] if tiers else {}
     lowest_conds = lowest.get("conditions", {})
     reasons = []
@@ -245,32 +318,112 @@ def _evaluate_scholarship(params: Dict, rules: Dict) -> Optional[Dict]:
 
 
 def _evaluate_graduation_downgrade(params: Dict, rules: Dict) -> Optional[Dict]:
-    """Kiểm tra có bị hạ 1 bậc xếp loại tốt nghiệp không."""
-    retake = params.get("retake_credits", 0)
-    total = params.get("total_credits", 1)
+    """Kiểm tra xếp loại tốt nghiệp ban đầu và xét điều kiện hạ bậc tốt nghiệp."""
+    retake = params.get("retake_credits", 0.0)
+    total = params.get("total_credits", 0.0)
+    gpa = params.get("gpa")
+    drl = params.get("drl")
+    penalty = params.get("penalty")
+
     grad_rules = rules.get("graduation", {})
     downgrade = grad_rules.get("downgrade_conditions", {})
-    reference = grad_rules.get("reference", "")
+    classification = grad_rules.get("classification", [])
+    reference = grad_rules.get("reference", "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 31")
 
+    # 1. Xác định xếp loại tốt nghiệp gốc từ GPA tích lũy hệ 4
+    initial_rank = None
+    if gpa is not None:
+        for c in classification:
+            if c.get("gpa4_min", 0.0) <= gpa <= c.get("gpa4_max", 4.0):
+                initial_rank = c.get("name")
+                break
+
+    # 2. Xét điều kiện hạ bậc
     max_pct = downgrade.get("max_retake_credit_percent", 5.0)
-    actual_pct = round((retake / total) * 100, 2) if total > 0 else 0
+    actual_pct = round((retake / total) * 100, 2) if total > 0 else 0.0
 
-    is_downgraded = actual_pct > max_pct
+    retake_downgrade = (actual_pct > max_pct) if (retake > 0 and total > 0) else False
+
+    downgrade_pens = downgrade.get("downgrade_penalties", ["cảnh cáo", "đình chỉ", "buộc thôi học"])
+    safe_pens = downgrade.get("safe_penalties", ["khiển trách"])
+
+    penalty_downgrade = False
+    penalty_note = ""
+    if penalty:
+        if any(p in penalty for p in downgrade_pens):
+            penalty_downgrade = True
+            penalty_note = f"Bị kỷ luật mức '{penalty.capitalize()}' (thuộc diện từ Cảnh cáo trở lên) → Vi phạm điều kiện hạ bậc."
+        elif any(p in penalty for p in safe_pens):
+            penalty_note = f"Bị kỷ luật mức '{penalty.capitalize()}' (chưa tới mức Cảnh cáo cấp trường) → **Không vi phạm** (theo Điều 31 Quy chế đào tạo, chỉ kỷ luật từ mức Cảnh cáo cấp trường trở lên mới bị hạ bậc)."
+        else:
+            penalty_note = f"Mức kỷ luật: '{penalty}'."
+
+    # Chỉ hạ bậc nếu xếp loại gốc là Xuất sắc hoặc Giỏi
+    can_be_downgraded = initial_rank in ["Xuất sắc", "Giỏi"] if initial_rank else True
+    is_downgraded = (retake_downgrade or penalty_downgrade) and can_be_downgraded
+
+    ranks_order = ["Xuất sắc", "Giỏi", "Khá", "Trung bình"]
+    final_rank = initial_rank
+    if is_downgraded and initial_rank in ranks_order:
+        idx = ranks_order.index(initial_rank)
+        if idx < len(ranks_order) - 1:
+            final_rank = ranks_order[idx + 1]
+
+    # Xây dựng văn bản giải thích chi tiết, chuẩn xác từng câu hỏi
+    lines = []
+    if initial_rank and gpa is not None:
+        rank_info = next((c for c in classification if c['name'] == initial_rank), {})
+        lines.append(
+            f"1. **Xếp loại tốt nghiệp ban đầu**: Với GPA tích lũy **{gpa}/4.0**"
+            + (f" và ĐRL toàn khóa **{drl} điểm**" if drl else "")
+            + f", sinh viên đạt hạng tốt nghiệp **{initial_rank}** "
+            f"(tiêu chuẩn hạng {initial_rank}: GPA từ {rank_info.get('gpa4_min', '')} đến {rank_info.get('gpa4_max', '')})."
+        )
+
+    reasons = []
+    if total > 0:
+        reasons.append(
+            f"- **Khối lượng học lại**: Sinh viên học lại {retake}/{total} tín chỉ = **{actual_pct}%** "
+            f"(ngưỡng tối đa cho phép: **{max_pct}%**). "
+            + (f"→ **Vượt quá 5%** (Vi phạm điều kiện giữ hạng)." if retake_downgrade else f"→ **Không vượt quá 5%** (Không vi phạm).")
+        )
+    elif retake > 0:
+        reasons.append(f"- **Khối lượng học lại**: {retake} tín chỉ.")
+
+    if penalty_note:
+        reasons.append(f"- **Kỷ luật**: {penalty_note}")
+
+    if reasons:
+        lines.append("2. **Xét các điều kiện hạ bậc (theo Khoản 6 Điều 31 Quy chế đào tạo)**:\n" + "\n".join(reasons))
+
+    if is_downgraded:
+        downgrade_causes = []
+        if retake_downgrade:
+            downgrade_causes.append(f"khối lượng học lại ({actual_pct}%) vượt quá {max_pct}%")
+        if penalty_downgrade:
+            downgrade_causes.append(f"bị kỷ luật mức {penalty}")
+        cause_str = " do " + " và ".join(downgrade_causes)
+        lines.append(f"3. **Kết luận**: Sinh viên **BỊ HẠ 1 BẬC TỐT NGHIỆP**{cause_str}" + (f", từ hạng **{initial_rank}** xuống hạng **{final_rank}**." if final_rank else "."))
+    else:
+        lines.append(f"3. **Kết luận**: Sinh viên **KHÔNG BỊ HẠ BẬC TỐT NGHIỆP**" + (f", vẫn được công nhận và cấp bằng loại **{final_rank}**!" if final_rank else "!"))
+
+    lines.append(
+        "*Lưu ý thêm*: Sinh viên có học lại môn hoặc bị kỷ luật ở mức Khiển trách vẫn được xét và công nhận tốt nghiệp "
+        "bình thường khi hoàn thành đủ chuẩn đầu ra (chỉ những trường hợp bị kỷ luật ở mức đình chỉ học tập hoặc truy cứu trách nhiệm hình sự mới không được xét tốt nghiệp)."
+    )
 
     return {
         "is_downgraded": is_downgraded,
+        "initial_rank": initial_rank,
+        "final_rank": final_rank,
         "retake_credits": retake,
         "total_credits": total,
         "actual_percent": actual_pct,
         "threshold_percent": max_pct,
-        "explanation": (
-            f"Tỷ lệ tín chỉ học lại: {retake}/{total} = **{actual_pct}%** "
-            f"(ngưỡng tối đa: {max_pct}%). "
-            + (f"Vượt ngưỡng → **Bị hạ 1 bậc** xếp loại tốt nghiệp."
-               if is_downgraded else
-               f"Chưa vượt ngưỡng → **Không bị hạ bậc** xếp loại tốt nghiệp.")
-        ),
+        "explanation": "\n\n".join(lines),
         "reference": reference,
+        "rule_type": "graduation_downgrade",
+        "input_params": params,
     }
 
 

@@ -20,6 +20,13 @@
 # Engine sẽ duyệt từ trên xuống, trả về tier đầu tiên thỏa mãn.
 scholarship:
   reference: "Hướng dẫn học bổng, khen thưởng, hỗ trợ người học và hỗ trợ khác.pdf"
+  general_conditions:
+    min_semester_credits: 14         # Số tín chỉ đăng ký tối thiểu trong học kỳ chính (trừ HK cuối)
+    prohibited_penalties:            # Không bị kỷ luật trong học kỳ xét
+      - "khiển trách"
+      - "cảnh cáo"
+      - "đình chỉ"
+    allow_f_grades: false            # Không có học phần nào bị điểm F trong kỳ
   tiers:
     - name: "Xuất sắc"
       conditions:
@@ -62,13 +69,15 @@ graduation:
       gpa4_min: 2.00
       gpa4_max: 2.49
 
-  # Điều kiện bị hạ 1 bậc xếp loại tốt nghiệp
+  # Điều kiện bị hạ 1 bậc xếp loại tốt nghiệp (Áp dụng cho loại Giỏi và Xuất sắc)
   downgrade_conditions:
-    max_retake_credit_percent: 5.0   # Số tín chỉ phải học lại > 5% tổng tín chỉ
-    prohibited_penalties:             # Bị kỷ luật từ mức sau trở lên
-      - "khiển trách"
+    max_retake_credit_percent: 5.0   # Số tín chỉ phải học lại > 5% tổng tín chỉ CTĐT
+    downgrade_penalties:             # Bị kỷ luật từ mức CẢNH CÁO trở lên mới bị hạ bậc
       - "cảnh cáo"
       - "đình chỉ"
+      - "buộc thôi học"
+    safe_penalties:                  # Mức kỷ luật KHÔNG bị hạ bậc
+      - "khiển trách"
 
 # -----------------------------------------------------------------------------
 # 3. CẢNH BÁO HỌC VỤ & BUỘC THÔI HỌC
