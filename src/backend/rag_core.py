@@ -511,8 +511,8 @@ def _generate_with_ollama(
     base_url: str = "http://localhost:11434",
     temperature: float = 0.3,
     top_p: float = 0.9,
-    max_new_tokens: int = 512,
-    timeout: float = 90.0,
+    max_new_tokens: int = 1024,
+    timeout: float = 180.0,
 ) -> str:
     """Sinh câu trả lời qua Ollama API (/api/chat).
 
@@ -577,8 +577,8 @@ def _stream_with_ollama(
     base_url: str = "http://localhost:11434",
     temperature: float = 0.3,
     top_p: float = 0.9,
-    max_new_tokens: int = 512,
-    timeout: float = 180.0,
+    max_new_tokens: int = 1024,
+    timeout: float = 240.0,
 ):
     """Generator sinh câu trả lời qua Ollama API (/api/chat) ở chế độ streaming."""
     import json
@@ -650,7 +650,7 @@ def generate_answer(
     contexts: List[Dict],
     use_rag: bool = True,
     use_finetuned: bool = False,
-    max_new_tokens: int = 512,
+    max_new_tokens: int = 1024,
     temperature: float = 0.3,
     top_p: float = 0.9,
     config_path: str = "configs/config.yaml",
@@ -745,7 +745,7 @@ def _generate_with_llm(
     model,
     tokenizer,
     messages: list[dict],
-    max_new_tokens: int = 512,
+    max_new_tokens: int = 1024,
     temperature: float = 0.3,
     top_p: float = 0.9,
 ) -> str:
@@ -1154,11 +1154,13 @@ def rag_pipeline(
     )
 
     # Step 2: Generation (with history)
+    cfg_max_tokens = int(cfg.get("model", {}).get("max_new_tokens", 1024))
     answer = generate_answer(
         question=question,
         contexts=contexts,
         use_rag=effective_use_rag,
         use_finetuned=use_finetuned,
+        max_new_tokens=cfg_max_tokens,
         temperature=temperature,
         config_path=config_path,
         history=history,
@@ -1372,13 +1374,14 @@ def rag_pipeline_stream(
         if _is_ollama_available(ollama_base_url, ollama_model):
             try:
                 streamed_tokens = []
+                cfg_max_tokens = int(cfg.get("model", {}).get("max_new_tokens", 1024))
                 for token in _stream_with_ollama(
                     messages=messages,
                     model=ollama_model,
                     base_url=ollama_base_url,
                     temperature=temperature,
                     top_p=0.9,
-                    max_new_tokens=512,
+                    max_new_tokens=cfg_max_tokens,
                     timeout=ollama_timeout,
                 ):
                     streamed_tokens.append(token)

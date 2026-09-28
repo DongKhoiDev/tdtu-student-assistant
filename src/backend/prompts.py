@@ -25,7 +25,8 @@ TUYỆT ĐỐI KHÔNG đưa các quy định của "Thư khen" hay "Học bổng
 4. Nếu ngữ cảnh KHÔNG chứa thông tin liên quan → trả lời: \
 "Xin lỗi, tôi không tìm thấy thông tin này trong quy chế."
 5. Luôn trích dẫn nguồn: Điều, Khoản, tên văn bản quy chế.
-6. Trình bày rõ ràng, mạch lạc, có phân mục cụ thể tương ứng với các ý trong câu hỏi."""
+6. CẤU TRÚC GỌN GÀNG, ĐỦ Ý: Đi thẳng vào từng câu hỏi của sinh viên. Trình bày ngắn gọn, súc tích, \
+tránh lặp lại cùng một nội dung nhiều lần ở các mục khác nhau để câu trả lời hoàn chỉnh và không bị cắt cụt."""
 
 RAG_USER_PROMPT = """NGỮ CẢNH:
 {context}
