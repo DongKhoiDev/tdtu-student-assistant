@@ -973,6 +973,69 @@ def contextualize_query(question: str, history: Optional[List[Dict]] = None) -> 
     return contextualized
 
 
+def filter_irrelevant_contexts(
+    question: str,
+    contexts: List[Dict],
+    rule_type: Optional[str] = None,
+    max_retrieved: int = 4,
+) -> List[Dict]:
+    """Lọc bỏ các context rác, chéo chủ đề (cross-domain noise) làm loãng và gây mâu thuẫn cho LLM.
+
+    Ví dụ:
+      - Khi câu hỏi về 'Tốt nghiệp / Hạ bậc tốt nghiệp', các văn bản về 'Thư khen' hoặc 'Học bổng'
+        thường có các điều kiện ngặt nghèo ('không được kỷ luật từ khiển trách trở lên', 'không thi lại lần 2').
+        Nếu đưa vào ngữ cảnh, LLM sẽ bị nhầm lẫn giữa xét Thư khen và xét Tốt nghiệp!
+      - Khi câu hỏi về 'Học bổng', loại trừ các văn bản về hạ bậc tốt nghiệp.
+    """
+    if not contexts:
+        return []
+
+    q_lower = question.lower()
+
+    # 1. Nhận diện miền chủ đề chính
+    is_graduation = (
+        rule_type in ("graduation_downgrade", "graduation_classification")
+        or any(k in q_lower for k in ["tốt nghiệp", "tot nghiep", "hạ bậc", "ha bac", "cấp bằng"])
+    )
+    is_scholarship = (
+        rule_type == "scholarship_qualification"
+        or any(k in q_lower for k in ["học bổng", "hoc bong", "suất học bổng"])
+    )
+    is_commendation = any(k in q_lower for k in ["thư khen", "thu khen", "khen thưởng học tập"])
+
+    # Xác định các từ khóa tên tài liệu cần loại trừ
+    negative_doc_keywords: List[str] = []
+    if is_graduation and not (is_scholarship or is_commendation):
+        # Câu hỏi thuần về tốt nghiệp -> KHÔNG cho các văn bản thư khen, học bổng gây nhiễu
+        negative_doc_keywords = [
+            "thư khen", "thu_khen", "th_khen",
+            "học bổng", "hoc_bong", "h_c_b_ng",
+            "miễn giảm học phí", "hoc_phi",
+        ]
+    elif is_scholarship and not is_graduation:
+        negative_doc_keywords = ["hạ bậc tốt nghiệp", "ha_bac", "tot_nghiep"]
+    elif is_commendation and not is_graduation:
+        negative_doc_keywords = ["hạ bậc tốt nghiệp", "ha_bac", "tot_nghiep"]
+
+    # Lọc bỏ các chunk thuộc tài liệu loại trừ
+    filtered = []
+    for c in contexts:
+        source_name = str(c.get("metadata", {}).get("source", "")).lower()
+        chunk_id = str(c.get("chunk_id", "")).lower()
+
+        is_negative = any(neg in source_name or neg in chunk_id for neg in negative_doc_keywords)
+        if not is_negative:
+            filtered.append(c)
+        else:
+            logger.info("Filtered out cross-domain noise chunk: source='%s', id='%s'", source_name, chunk_id)
+
+    # Nếu lọc quá tay khiến không còn context nào, fallback về danh sách gốc
+    if not filtered:
+        filtered = contexts
+
+    return filtered[:max_retrieved]
+
+
 def rag_pipeline(
     question: str,
     use_rag: bool = True,
@@ -1040,10 +1103,18 @@ def rag_pipeline(
     contexts = []
     if use_rag:
         search_query = contextualize_query(question, history)
-        contexts = retrieve_context(
+        raw_contexts = retrieve_context(
             query=search_query,
             top_k=top_k,
             config_path=config_path,
+        )
+        rule_type_val = calc_intent.get("rule_type") if (rule_fact and calc_intent) else None
+        max_retrieved = 4 if rule_fact else (top_k or 5)
+        contexts = filter_irrelevant_contexts(
+            question=question,
+            contexts=raw_contexts,
+            rule_type=rule_type_val,
+            max_retrieved=max_retrieved,
         )
 
     # Step 1.5: Nếu Rule Engine đã tính được kết quả xác định,
@@ -1206,10 +1277,18 @@ def rag_pipeline_stream(
     contexts = []
     if use_rag:
         search_query = contextualize_query(question, history)
-        contexts = retrieve_context(
+        raw_contexts = retrieve_context(
             query=search_query,
             top_k=top_k,
             config_path=config_path,
+        )
+        rule_type_val = calc_intent.get("rule_type") if (rule_fact and calc_intent) else None
+        max_retrieved = 4 if rule_fact else (top_k or 5)
+        contexts = filter_irrelevant_contexts(
+            question=question,
+            contexts=raw_contexts,
+            rule_type=rule_type_val,
+            max_retrieved=max_retrieved,
         )
 
     # Step 1.5: Inject Rule Engine fact as top-priority context
