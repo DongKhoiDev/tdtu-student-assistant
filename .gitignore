@@ -52,6 +52,7 @@ frontend/.env*
 
 # Logs and databases
 *.log
+logs/
 data/feedback/
 
 # Jupyter Notebook

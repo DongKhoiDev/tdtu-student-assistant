@@ -25,7 +25,7 @@ class QueryRequest(BaseModel):
     question: str = Field(..., description="Câu hỏi của sinh viên")
     use_rag: bool = Field(True, description="Bật/tắt RAG retrieval")
     use_finetuned: bool = Field(False, description="Dùng fine-tuned model")
-    top_k: int = Field(10, ge=1, le=30, description="Số chunks truy xuất")
+    top_k: int = Field(5, ge=1, le=30, description="Số chunks truy xuất")
     temperature: float = Field(0.3, ge=0.0, le=1.5, description="Nhiệt độ generation")
     history: list[ChatMessage] = Field(default_factory=list, description="Lịch sử hội thoại các lượt trước")
 
