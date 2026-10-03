@@ -58,6 +58,9 @@ data/feedback/
 # Jupyter Notebook
 .ipynb_checkpoints/
 
+# Testing
+.pytest_cache/
+
 # IDEs & System
 .vscode/
 .idea/

@@ -1,0 +1,140 @@
+{
+  "Dense-only (Vector)": {
+    "hit_rate": 56.49999999999999,
+    "recall_at_4": 26.727976190476195,
+    "mrr_at_4": 0.43833333333333335,
+    "article_hit_rate": 58.5,
+    "document_hit_rate": 87.5,
+    "avg_latency_ms": 21.192103624343872,
+    "cat_stats": {
+      "hoc_bong": {
+        "hit_rate": 40.909090909090914,
+        "doc_hit_rate": 95.45454545454545,
+        "avg_recall": 11.174242424242426,
+        "total": 44
+      },
+      "hoc_phi": {
+        "hit_rate": 61.904761904761905,
+        "doc_hit_rate": 66.66666666666666,
+        "avg_recall": 26.984126984126984,
+        "total": 21
+      },
+      "hoc_vu": {
+        "hit_rate": 75.43859649122807,
+        "doc_hit_rate": 87.71929824561403,
+        "avg_recall": 51.59983291562239,
+        "total": 57
+      },
+      "ky_luat": {
+        "hit_rate": 53.57142857142857,
+        "doc_hit_rate": 100.0,
+        "avg_recall": 15.654761904761907,
+        "total": 28
+      },
+      "ren_luyen": {
+        "hit_rate": 53.57142857142857,
+        "doc_hit_rate": 89.28571428571429,
+        "avg_recall": 18.303571428571427,
+        "total": 28
+      },
+      "tot_nghiep": {
+        "hit_rate": 40.909090909090914,
+        "doc_hit_rate": 72.72727272727273,
+        "avg_recall": 17.965367965367964,
+        "total": 22
+      }
+    }
+  },
+  "Sparse-only (BM25)": {
+    "hit_rate": 70.0,
+    "recall_at_4": 35.26130952380952,
+    "mrr_at_4": 0.5045833333333334,
+    "article_hit_rate": 75.0,
+    "document_hit_rate": 95.0,
+    "avg_latency_ms": 5.277220010757446,
+    "cat_stats": {
+      "hoc_bong": {
+        "hit_rate": 50.0,
+        "doc_hit_rate": 93.18181818181817,
+        "avg_recall": 21.96969696969697,
+        "total": 44
+      },
+      "hoc_phi": {
+        "hit_rate": 80.95238095238095,
+        "doc_hit_rate": 100.0,
+        "avg_recall": 50.0,
+        "total": 21
+      },
+      "hoc_vu": {
+        "hit_rate": 89.47368421052632,
+        "doc_hit_rate": 100.0,
+        "avg_recall": 52.324561403508774,
+        "total": 57
+      },
+      "ky_luat": {
+        "hit_rate": 75.0,
+        "doc_hit_rate": 85.71428571428571,
+        "avg_recall": 23.154761904761905,
+        "total": 28
+      },
+      "ren_luyen": {
+        "hit_rate": 67.85714285714286,
+        "doc_hit_rate": 96.42857142857143,
+        "avg_recall": 29.761904761904763,
+        "total": 28
+      },
+      "tot_nghiep": {
+        "hit_rate": 45.45454545454545,
+        "doc_hit_rate": 90.9090909090909,
+        "avg_recall": 25.974025974025977,
+        "total": 22
+      }
+    }
+  },
+  "Hybrid RRF (Dense + BM25)": {
+    "hit_rate": 69.0,
+    "recall_at_4": 34.98869047619048,
+    "mrr_at_4": 0.5541666666666667,
+    "article_hit_rate": 73.0,
+    "document_hit_rate": 95.5,
+    "avg_latency_ms": 29.280322790145874,
+    "cat_stats": {
+      "hoc_bong": {
+        "hit_rate": 47.72727272727273,
+        "doc_hit_rate": 100.0,
+        "avg_recall": 14.015151515151517,
+        "total": 44
+      },
+      "hoc_phi": {
+        "hit_rate": 76.19047619047619,
+        "doc_hit_rate": 90.47619047619048,
+        "avg_recall": 42.06349206349206,
+        "total": 21
+      },
+      "hoc_vu": {
+        "hit_rate": 92.98245614035088,
+        "doc_hit_rate": 96.49122807017544,
+        "avg_recall": 62.99916457811195,
+        "total": 57
+      },
+      "ky_luat": {
+        "hit_rate": 67.85714285714286,
+        "doc_hit_rate": 96.42857142857143,
+        "avg_recall": 22.79761904761905,
+        "total": 28
+      },
+      "ren_luyen": {
+        "hit_rate": 67.85714285714286,
+        "doc_hit_rate": 92.85714285714286,
+        "avg_recall": 25.744047619047617,
+        "total": 28
+      },
+      "tot_nghiep": {
+        "hit_rate": 45.45454545454545,
+        "doc_hit_rate": 90.9090909090909,
+        "avg_recall": 24.891774891774894,
+        "total": 22
+      }
+    }
+  }
+}
