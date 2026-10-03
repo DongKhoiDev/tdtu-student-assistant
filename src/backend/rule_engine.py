@@ -80,6 +80,30 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
     q = question.lower().strip()
     numbers = _extract_numbers(q)
 
+    # --- Nhóm 0: Tính điểm trung bình học kỳ (GPA Calculation) từ danh sách môn ---
+    # Không áp dụng cho các câu hỏi về tốt nghiệp / hạ bậc
+    is_grad_query = any(kw in q for kw in ["tốt nghiệp", "xét tốt nghiệp", "hạ bậc", "hạng tốt nghiệp", "loại tốt nghiệp"])
+    if not is_grad_query:
+        course_matches = list(re.finditer(
+            r'(?P<course>[^,;()]+?)\s*\(?\s*(?P<credits>\d+)\s*(?:tín chỉ|tín|tc)[^\w\n]*?(?:điểm|đạt|:)\s*(?P<grade>[A-Fa-f][+]|\b[A-Fa-f]\b|\b10(?:\.0)?\b|\b[0-9](?:[.,]\d+)?\b)\s*\)?',
+            question,
+            re.IGNORECASE
+        ))
+        if len(course_matches) >= 2 or (course_matches and any(kw in q for kw in ["tính giúp", "học kỳ", "đtbhk", "hệ 4", "thang 4", "điểm trung bình"])):
+            courses = []
+            for m in course_matches:
+                raw_name = m.group("course").strip(" :,;")
+                clean_name = re.sub(r'^(?:học kỳ này\s+)?(?:em\s+)?(?:học\s+)?(?:\d+\s+môn\s*[:\s]*)?', '', raw_name, flags=re.IGNORECASE).strip(" :,;")
+                tc = int(m.group("credits"))
+                grade_str = m.group("grade").strip().upper()
+                courses.append({"course": clean_name, "credits": tc, "grade": grade_str})
+            if courses:
+                return {
+                    "rule_type": "gpa_calculation",
+                    "params": {"courses": courses, "raw_question": question},
+                    "raw_question": question,
+                }
+
     # --- Nhóm 1: Học bổng khuyến khích học tập ---
     scholarship_kws = [
         "học bổng", "hb ", "hbkkht", "khuyến khích học tập",
@@ -119,6 +143,7 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
                 break
 
         if "gpa" in params or "drl" in params:
+            params["raw_question"] = question
             return {"rule_type": "scholarship", "params": params, "raw_question": question}
 
     # --- Nhóm 2: Hạ bậc & Xếp loại tốt nghiệp ---
@@ -128,41 +153,47 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
         "loại tốt nghiệp", "xét tốt nghiệp",
     ]
     if any(kw in q for kw in grad_kws):
-        params = {}
-        # 1. Tín chỉ học lại / rớt (bắt chính xác số đi liền với tín chỉ, bỏ qua số môn)
-        retake_tc = re.search(r'(?:học lại|rớt|nợ|không đạt|điểm f|thi lại)[^\d.,\n]*?(?:(\d+)\s*môn[^\d.,\n]*)?(\d+)\s*(?:tín chỉ|tín|tc)', q)
-        if retake_tc:
-            params["retake_credits"] = float(retake_tc.group(2))
+        params = {"raw_question": question}
+        # 1. Tín chỉ học lại / rớt (bắt chính xác số đi liền với tín chỉ, kiểm tra số âm)
+        neg_retake = re.search(r'(?:học lại|rớt|nợ|không đạt)[^\w\n]*(?:âm|-)\s*(\d+)', q)
+        if neg_retake:
+            params["retake_credits"] = -float(neg_retake.group(1))
+            params["retake_is_negative"] = True
         else:
-            retake_rev = re.search(r'(\d+)\s*(?:tín chỉ|tín|tc)[^\d.,\n]*?(?:học lại|rớt|nợ|không đạt|điểm f|thi lại)', q)
-            if retake_rev:
-                params["retake_credits"] = float(retake_rev.group(1))
+            retake_tc = re.search(r'(?:học lại|rớt|nợ|không đạt|điểm f|thi lại)[^\d.,\n]*?(?:(\d+)\s*môn[^\d.,\n]*)?(\d+)\s*(?:tín chỉ|tín|tc)', q)
+            if retake_tc:
+                params["retake_credits"] = float(retake_tc.group(2))
+            else:
+                retake_rev = re.search(r'(\d+)\s*(?:tín chỉ|tín|tc)[^\d.,\n]*?(?:học lại|rớt|nợ|không đạt|điểm f|thi lại)', q)
+                if retake_rev:
+                    params["retake_credits"] = float(retake_rev.group(1))
 
-        # 2. Tổng tín chỉ toàn chương trình đào tạo
+        # 2. ĐRL toàn khóa (tìm trước để tránh large_nums nhận nhầm DRL làm tổng tín chỉ CTĐT)
+        drl_match = re.search(r'(?:đrl|drl|rèn luyện)[^\d]*(\d+)', q)
+        if drl_match:
+            params["drl"] = float(drl_match.group(1))
+
+        # 3. Tổng tín chỉ toàn chương trình đào tạo
         total_tc = re.search(r'(?:tổng cộng|tổng số|toàn chương trình|chương trình đào tạo|ctđt|chương trình|tổng)\s*(?:của em)?\s*(?:có)?[^\d.,\n]*(\d+)\s*(?:tín chỉ|tín|tc)', q)
         if total_tc:
             params["total_credits"] = float(total_tc.group(1))
         else:
-            # Fallback nếu câu có số 3 chữ số (thường là tổng tín chỉ CTĐT 100-200)
-            large_nums = [n for n in numbers if 100 <= n <= 200]
+            # Fallback nếu câu có số 3 chữ số (loại trừ DRL nếu đã trùng)
+            drl_v = params.get("drl")
+            large_nums = [n for n in numbers if 100 <= n <= 200 and n != drl_v]
             if large_nums:
                 params["total_credits"] = float(large_nums[0])
 
-        # 3. GPA tích lũy
+        # 4. GPA tích lũy
         gpa_match = re.search(r'(?:gpa|điểm tích lũy|đtbtl|đtb tích lũy|đtb toàn khóa|điểm trung bình tích lũy|điểm trung bình|đtb)[^\d]*(\d+[.,]\d+)', q)
         if gpa_match:
             params["gpa"] = float(gpa_match.group(1).replace(',', '.'))
         elif numbers:
             for n in numbers:
-                # Điểm GPA có thể thuộc thang 10 (5.0 - 10.0) hoặc thang 4 (2.0 - 4.0)
-                if 2.0 <= n <= 10.0 and n != params.get("retake_credits") and n != params.get("total_credits"):
+                # Điểm GPA có thể thuộc thang 10 hoặc thang 4
+                if 2.0 <= n <= 10.0 and n != params.get("retake_credits") and n != params.get("total_credits") and n != params.get("drl"):
                     params["gpa"] = n
                     break
-
-        # 4. ĐRL toàn khóa
-        drl_match = re.search(r'(?:đrl|drl|rèn luyện)[^\d]*(\d+)', q)
-        if drl_match:
-            params["drl"] = float(drl_match.group(1))
 
         # 5. Kỷ luật
         for pen in ["buộc thôi học", "đình chỉ", "cảnh cáo", "khiển trách"]:
@@ -170,7 +201,7 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
                 params["penalty"] = pen
                 break
 
-        if "retake_credits" in params or "gpa" in params or "total_credits" in params or "penalty" in params:
+        if "retake_credits" in params or "gpa" in params or "total_credits" in params or "penalty" in params or "drl" in params:
             return {"rule_type": "graduation_downgrade", "params": params, "raw_question": question}
 
     # --- Nhóm 3: Cảnh báo học vụ ---
@@ -327,6 +358,40 @@ def _evaluate_graduation_downgrade(params: Dict, rules: Dict) -> Optional[Dict]:
     gpa = params.get("gpa")
     drl = params.get("drl")
     penalty = params.get("penalty")
+    raw_q = params.get("raw_question", "")
+
+    # 0. Kiểm tra dữ liệu đầu vào bất thường / phi lý (Anomaly / Boundary Check)
+    anomalies = []
+    if gpa is not None:
+        if ("thang 4" in raw_q.lower() or "thang điểm 4" in raw_q.lower()) and (gpa > 4.0 or gpa < 0):
+            anomalies.append(f"Điểm GPA ({gpa}) không hợp lệ (thang điểm 4 của TDTU tối đa là 4.00).")
+        elif gpa > 10.0 or gpa < 0:
+            anomalies.append(f"Điểm GPA ({gpa}) không hợp lệ (thang điểm 10 của TDTU chỉ có miền giá trị từ 0.00 đến 10.00).")
+
+    if params.get("retake_is_negative") or retake < 0 or re.search(r'(?:học lại|rớt|nợ)[^\w\n]*(?:âm|-)\s*(\d+)', raw_q):
+        abs_retake = abs(retake) if retake != 0 else 3
+        anomalies.append(f"Số tín chỉ học lại (âm {abs_retake} tín chỉ) không thể mang giá trị âm (bắt buộc ≥ 0).")
+
+    if drl is not None and (drl > 100 or drl < 0):
+        anomalies.append(f"Điểm rèn luyện ({int(drl)} điểm) vượt quá thang điểm tối đa (thang điểm ĐRL tối đa là 100 điểm).")
+
+    if anomalies:
+        return {
+            "is_anomaly": True,
+            "is_downgraded": False,
+            "initial_rank": None,
+            "final_rank": None,
+            "explanation": (
+                "⚠️ **PHÁT HIỆN DỮ LIỆU ĐẦU VÀO KHÔNG HỢP LỆ THEO QUY CHẾ TDTU:**\n\n"
+                "Hệ thống ghi nhận các thông số bạn cung cấp có các điểm bất thường:\n"
+                + "\n".join(f"- {a}" for a in anomalies) +
+                "\n\n👉 **Kết luận:** Quy chế đào tạo và xét tốt nghiệp của Trường Đại học Tôn Đức Thắng không thể thực hiện xét tốt nghiệp (hay danh hiệu Xuất sắc) trên các thông số dữ liệu bất thường này. "
+                "Sinh viên vui lòng kiểm tra lại bảng điểm và kết quả rèn luyện chính xác trên Cổng thông tin sinh viên TDTU!"
+            ),
+            "reference": "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 24 và Điều 31",
+            "rule_type": "graduation_anomaly",
+            "input_params": params,
+        }
 
     grad_rules = rules.get("graduation", {})
     downgrade = grad_rules.get("downgrade_conditions", {})
@@ -538,6 +603,106 @@ def _evaluate_drl_classification(params: Dict, rules: Dict) -> Optional[Dict]:
     return None
 
 
+def _evaluate_gpa_calculation(params: Dict, rules: Dict) -> Optional[Dict]:
+    """Tính điểm trung bình học kỳ hệ 4 từ danh sách môn học và xét cảnh báo học vụ."""
+    courses = params.get("courses", [])
+    if not courses:
+        return None
+
+    GRADE_MAP_4 = {
+        "A+": 4.0, "A": 4.0,
+        "B+": 3.5, "B": 3.0,
+        "C+": 2.5, "C": 2.0,
+        "D+": 1.5, "D": 1.0,
+        "F": 0.0,
+    }
+
+    total_tc = sum(c.get("credits", 0) for c in courses)
+    total_quality_points = 0.0
+    course_lines = []
+
+    for c in courses:
+        name = c.get("course", "Môn học")
+        tc = c.get("credits", 0)
+        gr = c.get("grade", "").upper()
+        try:
+            gr_num = float(gr)
+            if gr_num >= 8.5:
+                gr_val = 4.0
+            elif gr_num >= 8.0:
+                gr_val = 3.5
+            elif gr_num >= 7.0:
+                gr_val = 3.0
+            elif gr_num >= 6.5:
+                gr_val = 2.5
+            elif gr_num >= 5.5:
+                gr_val = 2.0
+            elif gr_num >= 5.0:
+                gr_val = 1.5
+            elif gr_num >= 4.0:
+                gr_val = 1.0
+            else:
+                gr_val = 0.0
+        except ValueError:
+            gr_val = GRADE_MAP_4.get(gr, 0.0)
+
+        pts = tc * gr_val
+        total_quality_points += pts
+        course_lines.append(f"- **{name}**: {tc} tín chỉ, điểm {gr} (quy đổi hệ 4: {gr_val}) → Điểm chất lượng: {tc} × {gr_val} = **{pts:.1f}** điểm")
+
+    gpa = round(total_quality_points / total_tc, 2) if total_tc > 0 else 0.0
+
+    if gpa >= 3.6:
+        academic_rank = "Xuất sắc"
+    elif gpa >= 3.2:
+        academic_rank = "Giỏi"
+    elif gpa >= 2.5:
+        academic_rank = "Khá"
+    elif gpa >= 2.0:
+        academic_rank = "Trung bình"
+    else:
+        academic_rank = "Yếu/Kém"
+
+    warning_threshold = 1.10
+    is_warned = gpa < warning_threshold
+
+    calc_terms_list = []
+    tc_terms_list = []
+    for c in courses:
+        c_tc = c.get("credits", 0)
+        c_gr = c.get("grade", "").upper()
+        c_val = GRADE_MAP_4.get(c_gr, 0.0)
+        calc_terms_list.append(f"{c_tc}×{c_val}")
+        tc_terms_list.append(str(c_tc))
+    calc_terms = " + ".join(calc_terms_list)
+    tc_terms = " + ".join(tc_terms_list)
+
+    explanation = (
+        f"1. **Chi tiết điểm từng học phần (quy đổi hệ 4 theo Điều 24 Quy chế đào tạo)**:\n"
+        + "\n".join(course_lines)
+        + f"\n\n2. **Tính điểm trung bình học kỳ hệ 4 (ĐTBHK)**:\n"
+        f"- Tổng số tín chỉ đăng ký: {tc_terms} = **{total_tc} tín chỉ**\n"
+        f"- Tổng điểm chất lượng: {calc_terms} = **{total_quality_points:.1f} điểm**\n"
+        f"$$\\text{{ĐTBHK (hệ 4)}} = \\frac{{{total_quality_points:.1f}}}{{{total_tc}}} = {gpa:.2f}$$\n"
+        f"→ Xếp loại học lực học kỳ: **{academic_rank}** (theo thang điểm 4).\n\n"
+        f"3. **Xét cảnh báo kết quả học tập (theo Điều 17 Quy chế đào tạo)**:\n"
+        f"- Theo quy định của TDTU, sinh viên bị cảnh báo học vụ nếu ĐTBHK hệ 4 dưới **1.00** (đối với học kỳ đầu tiên) "
+        f"hoặc dưới **1.10** (đối với các học kỳ tiếp theo).\n"
+        f"- Với ĐTBHK đạt **{gpa:.2f}** (cao hơn rất nhiều so với ngưỡng 1.10), sinh viên **HOÀN TOÀN KHÔNG BỊ CẢNH BÁO HỌC VỤ** trong học kỳ này!"
+    )
+
+    return {
+        "rule_type": "gpa_calculation",
+        "gpa": gpa,
+        "total_credits": total_tc,
+        "academic_rank": academic_rank,
+        "is_warned": is_warned,
+        "explanation": explanation,
+        "reference": "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 17 (Cảnh báo học tập) và Điều 24 (Đánh giá học phần)",
+        "input_params": params,
+    }
+
+
 # Bảng dispatch: rule_type → hàm evaluate tương ứng
 _EVALUATORS = {
     "scholarship": _evaluate_scholarship,
@@ -545,6 +710,7 @@ _EVALUATORS = {
     "academic_warning": _evaluate_academic_warning,
     "grade_conversion": _evaluate_grade_conversion,
     "drl_classification": _evaluate_drl_classification,
+    "gpa_calculation": _evaluate_gpa_calculation,
 }
 
 

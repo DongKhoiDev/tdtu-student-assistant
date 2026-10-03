@@ -47,6 +47,13 @@ TARGET_COUNTS = {
 with open(CHUNKS_FILE, "r", encoding="utf-8") as f:
     ALL_CHUNKS = json.load(f)
 
+# Import GOLD_MAP chuẩn hóa từ update_benchmark_labels
+sys.path.append(str(Path(__file__).resolve().parent))
+try:
+    from update_benchmark_labels import GOLD_MAP
+except ImportError:
+    GOLD_MAP = {}
+
 # Tạo chỉ mục tìm chunk_id theo từ khoá/nguồn
 CHUNK_INDEX = {}
 for c in ALL_CHUNKS:
@@ -55,15 +62,15 @@ for c in ALL_CHUNKS:
     cid = c.get("chunk_id", "")
     CHUNK_INDEX.setdefault(s, []).append((cid, t))
 
-def find_chunk_id(source_name, keywords):
-    """Tìm chunk_id phù hợp nhất trong văn bản nguồn."""
+def find_chunk_ids(topic, source_name, keywords):
+    """Tìm danh sách gold_chunk_ids chuẩn xác cho chủ đề."""
+    if topic in GOLD_MAP:
+        return GOLD_MAP[topic]["chunks"]
     candidates = CHUNK_INDEX.get(source_name, [])
     for cid, text in candidates:
         if all(kw.lower() in text.lower() for kw in keywords):
-            return cid
-    if candidates:
-        return candidates[0][0]
-    return ""
+            return [cid]
+    return []
 
 def generate_dataset():
     records = []
@@ -154,7 +161,7 @@ def generate_dataset():
             q_text = f"Quy định của TDTU đối với {topic} có những điểm gì quan trọng sinh viên cần biết?"
 
         a_text = f"Căn cứ theo {art} của văn bản '{src}', quy định về {topic} được nêu rõ: {rule} Sinh viên cần liên hệ Phòng Đại học hoặc cổng thông tin trực tuyến để thực hiện đúng thủ tục."
-        cid = find_chunk_id(src, kws)
+        cids = find_chunk_ids(topic, src, kws)
 
         records.append({
             "id": f"qa_{len(records)+1:04d}",
@@ -163,7 +170,7 @@ def generate_dataset():
             "answer": a_text,
             "source": src,
             "article": art,
-            "gold_chunk_ids": [cid] if cid else []
+            "gold_chunk_ids": cids
         })
         hv_count += 1
 
@@ -215,7 +222,7 @@ def generate_dataset():
         tmpl = q_templates_hb[(hb_count // len(hb_topics)) % len(q_templates_hb)]
         q_text = tmpl.format(topic=topic)
         a_text = f"Theo {art} văn bản '{src}', quy định về {topic} cụ thể như sau: {rule} Mọi thắc mắc sinh viên liên hệ Phòng Công tác sinh viên để được hướng dẫn chi tiết."
-        cid = find_chunk_id(src, kws)
+        cids = find_chunk_ids(topic, src, kws)
 
         records.append({
             "id": f"qa_{len(records)+1:04d}",
@@ -224,7 +231,7 @@ def generate_dataset():
             "answer": a_text,
             "source": src,
             "article": art,
-            "gold_chunk_ids": [cid] if cid else []
+            "gold_chunk_ids": cids
         })
         hb_count += 1
 
@@ -275,7 +282,7 @@ def generate_dataset():
         tmpl = q_templates_rl[(rl_count // len(rl_topics)) % len(q_templates_rl)]
         q_text = tmpl.format(topic=topic)
         a_text = f"Căn cứ theo {art} của '{src}': {rule} Điểm rèn luyện ảnh hưởng trực tiếp đến xét học bổng, khen thưởng và tốt nghiệp."
-        cid = find_chunk_id(src, kws)
+        cids = find_chunk_ids(topic, src, kws)
 
         records.append({
             "id": f"qa_{len(records)+1:04d}",
@@ -284,7 +291,7 @@ def generate_dataset():
             "answer": a_text,
             "source": src,
             "article": art,
-            "gold_chunk_ids": [cid] if cid else []
+            "gold_chunk_ids": cids
         })
         rl_count += 1
 
@@ -329,7 +336,7 @@ def generate_dataset():
         tmpl = q_templates_kl[(kl_count // len(kl_topics)) % len(q_templates_kl)]
         q_text = tmpl.format(topic=topic)
         a_text = f"Theo {art} văn bản '{src}': {rule} Sinh viên cần tuyệt đối tuân thủ để tránh những hệ quả kỷ luật đáng tiếc."
-        cid = find_chunk_id(src, kws)
+        cids = find_chunk_ids(topic, src, kws)
 
         records.append({
             "id": f"qa_{len(records)+1:04d}",
@@ -338,7 +345,7 @@ def generate_dataset():
             "answer": a_text,
             "source": src,
             "article": art,
-            "gold_chunk_ids": [cid] if cid else []
+            "gold_chunk_ids": cids
         })
         kl_count += 1
 
@@ -376,7 +383,7 @@ def generate_dataset():
         tmpl = q_templates_hp[(hp_count // len(hp_topics)) % len(q_templates_hp)]
         q_text = tmpl.format(topic=topic)
         a_text = f"Căn cứ theo {art} của '{src}': {rule} Sinh viên liên hệ Phòng Tài chính hoặc Phòng CTSV để được giải đáp cụ thể."
-        cid = find_chunk_id(src, kws)
+        cids = find_chunk_ids(topic, src, kws)
 
         records.append({
             "id": f"qa_{len(records)+1:04d}",
@@ -385,7 +392,7 @@ def generate_dataset():
             "answer": a_text,
             "source": src,
             "article": art,
-            "gold_chunk_ids": [cid] if cid else []
+            "gold_chunk_ids": cids
         })
         hp_count += 1
 
@@ -426,7 +433,7 @@ def generate_dataset():
         tmpl = q_templates_tn[(tn_count // len(tn_topics)) % len(q_templates_tn)]
         q_text = tmpl.format(topic=topic)
         a_text = f"Theo {art} văn bản '{src}': {rule} Sinh viên cần chủ động hoàn thiện các điều kiện trước các đợt xét tốt nghiệp chính thức của Trường."
-        cid = find_chunk_id(src, kws)
+        cids = find_chunk_ids(topic, src, kws)
 
         records.append({
             "id": f"qa_{len(records)+1:04d}",
@@ -435,7 +442,7 @@ def generate_dataset():
             "answer": a_text,
             "source": src,
             "article": art,
-            "gold_chunk_ids": [cid] if cid else []
+            "gold_chunk_ids": cids
         })
         tn_count += 1
 

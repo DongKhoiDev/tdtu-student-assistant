@@ -623,6 +623,10 @@ def _generate_with_ollama(
                 data = resp.json()
                 return data.get("message", {}).get("content", "").strip()
         except Exception as e_httpx:
+            # Nếu Ollama đã trả về mã lỗi HTTP (như 500 OOM hoặc 404), urllib cũng sẽ bị lỗi y hệt.
+            # Ném lỗi ngay để vòng lặp fallback chuyển sang model khác lập tức.
+            if hasattr(e_httpx, "response") and e_httpx.response is not None and e_httpx.response.status_code >= 400:
+                raise e_httpx
             logger.warning("httpx request to Ollama failed (%s), trying urllib fallback...", e_httpx)
             import json
             import urllib.request
@@ -638,13 +642,13 @@ def _generate_with_ollama(
     try:
         return _call_model(model)
     except Exception as e_orig:
-        if model != "qwen2.5:7b":
-            logger.warning("Ollama error with '%s': %s. Retrying with fallback 'qwen2.5:7b'...", model, e_orig)
+        fallbacks = [m for m in ["qwen2.5:1.5b", "qwen2.5:7b", "qwen2.5-tdtu", "qwen:latest"] if m != model]
+        for fb_model in fallbacks:
+            logger.warning("Ollama error with '%s': %s. Retrying with fallback '%s'...", model, e_orig, fb_model)
             try:
-                return _call_model("qwen2.5:7b")
+                return _call_model(fb_model)
             except Exception as e_fallback:
-                logger.error("Fallback to 'qwen2.5:7b' also failed: %s", e_fallback)
-                raise e_fallback
+                logger.error("Fallback to '%s' failed: %s", fb_model, e_fallback)
         raise e_orig
 
 
@@ -690,10 +694,17 @@ def _stream_with_ollama(
     try:
         yield from _stream_target(model)
     except Exception as e_stream:
-        if model != "qwen2.5:7b":
-            logger.warning("Stream error with '%s': %s. Retrying with fallback 'qwen2.5:7b'...", model, e_stream)
-            yield from _stream_target("qwen2.5:7b")
-        else:
+        fallbacks = [m for m in ["qwen2.5:1.5b", "qwen2.5:7b", "qwen2.5-tdtu", "qwen:latest"] if m != model]
+        success = False
+        for fb_model in fallbacks:
+            logger.warning("Stream error with '%s': %s. Retrying with fallback '%s'...", model, e_stream, fb_model)
+            try:
+                yield from _stream_target(fb_model)
+                success = True
+                break
+            except Exception as e_fb:
+                logger.error("Stream fallback to '%s' failed: %s", fb_model, e_fb)
+        if not success:
             raise e_stream
 
 
@@ -868,23 +879,14 @@ def _generate_with_llm(
 
 
 def _generate_stub(contexts: List[Dict]) -> str:
-    """Extractive stub — fallback khi LLM không khả dụng.
-
-    Trích câu đầu tiên từ top-3 contexts và nối lại.
-    """
-    sentences = []
-    for c in contexts[:3]:
-        text = c["text"].strip().replace("\n", " ")
-        parts = [s.strip() for s in text.split(".") if s.strip()]
-        if parts:
-            sentences.append(parts[0] + ".")
-        if len(sentences) >= 3:
-            break
-
-    if not sentences:
-        return "Xin lỗi, tôi không tìm thấy thông tin phù hợp trong tài liệu."
-
-    return " ".join(sentences)
+    """Fallback thông báo lỗi khi LLM không khả dụng (thay vì in thô chunk văn bản)."""
+    return (
+        "⚠️ **Không thể kết nối đến mô hình ngôn ngữ (Ollama/LLM).**\n\n"
+        "Mô hình đang không thể phản hồi (có thể do dịch vụ Ollama chưa được bật, hoặc máy tính bị đầy bộ nhớ RAM/VRAM khi nạp mô hình 7B).\n\n"
+        "**Cách khắc phục:**\n"
+        "1. Đảm bảo dịch vụ Ollama đang chạy (`ollama serve` trong terminal).\n"
+        "2. Sử dụng mô hình nhẹ hơn `qwen2.5:1.5b` trong `configs/config.yaml` để phù hợp với card đồ họa 4GB."
+    )
 
 
 # ============================================================
@@ -929,10 +931,100 @@ def check_conversational_intent(question: str) -> Optional[str]:
     if re.match(r"^(tạm biệt|bye|bye bye|gbye)(\s*|\W*)$", q, re.IGNORECASE):
         return "Tạm biệt bạn! Chúc bạn học tập tốt. Nếu có thắc mắc về quy chế học vụ TDTU, hãy quay lại hỏi tôi nhé!"
 
+    # 5. Ngoài phạm vi học vụ TDTU (Thuế TNCN, tiền lương, BHXH, tài chính ngoài trường)
+    tax_salary_kws = [
+        "thuế thu nhập", "thuế tncn", "tính thuế", "thuế cá nhân",
+        "người phụ thuộc", "giảm trừ gia cảnh", "lương của em",
+        "tiền lương", "tính lương", "bảo hiểm xã hội", "bhxh",
+        "hoàn thuế", "quyết toán thuế", "mã số thuế", "thuế phải nộp",
+    ]
+    if any(kw in q for kw in tax_salary_kws):
+        return (
+            "Xin lỗi bạn, tôi là trợ lý ảo AI chuyên hỗ trợ tra cứu **Quy chế Đào tạo & Học vụ của Trường Đại học Tôn Đức Thắng (TDTU)**.\n\n"
+            "Câu hỏi của bạn về **thuế thu nhập cá nhân (TNCN) / tiền lương** nằm ngoài phạm vi học vụ của Nhà trường. "
+            "Bạn vui lòng tham khảo các văn bản pháp luật về Thuế của Bộ Tài chính hoặc liên hệ cơ quan Thuế / bộ phận nhân sự, kế toán nơi làm việc để được hướng dẫn chi tiết nhé!"
+        )
+
+    # 6. Các chủ đề ngoài luồng khác (Crypto, chứng khoán, bất động sản, nấu ăn, cá cược)
+    other_ood_kws = [
+        "chứng khoán", "cổ phiếu", "tiền ảo", "bitcoin", "crypto",
+        "bất động sản", "nhà đất", "công thức nấu", "cách nấu món",
+        "kèo bóng đá", "tỷ số bóng đá"
+    ]
+    if any(kw in q for kw in other_ood_kws):
+        return (
+            "Xin lỗi bạn, tôi là trợ lý ảo chuyên hỗ trợ tra cứu **Quy chế Đào tạo & Học vụ của Trường Đại học Tôn Đức Thắng (TDTU)**. "
+            "Câu hỏi này nằm ngoài phạm vi học vụ nhà trường nên tôi không thể hỗ trợ bạn được. "
+            "Nếu bạn có thắc mắc về đăng ký môn học, điểm số, học bổng, tốt nghiệp hay học phí tại TDTU, hãy đặt câu hỏi cho tôi nhé!"
+        )
+
+    # 7. Thủ tục hành chính công / Pháp luật ngoài trường (CCCD, tạm trú, bằng lái, luật giao thông)
+    civic_ood_kws = [
+        "căn cước công dân", "làm cccd", "đăng ký tạm trú", "hộ chiếu",
+        "bằng lái xe", "thi bằng lái", "phạt giao thông", "luật giao thông", "nồng độ cồn"
+    ]
+    if any(kw in q for kw in civic_ood_kws):
+        return (
+            "Xin lỗi bạn, tôi là trợ lý ảo AI chuyên hỗ trợ tra cứu **Quy chế Đào tạo & Học vụ của Trường Đại học Tôn Đức Thắng (TDTU)**.\n\n"
+            "Câu hỏi của bạn thuộc về **thủ tục hành chính công / pháp luật ngoài trường**. "
+            "Bạn vui lòng liên hệ cơ quan Công an địa phương, Cổng Dịch vụ công Quốc gia hoặc tra cứu các văn bản Luật liên quan để được giải đáp chính xác nhất nhé!"
+        )
+
+    # 8. Yêu cầu lập trình / Giải bài tập học phần cụ thể
+    code_ood_kws = [
+        "viết code", "viết chương trình", "code python", "code java", "code c++",
+        "giải bài tập", "giải giúp bài", "bài tập về nhà"
+    ]
+    if any(kw in q for kw in code_ood_kws):
+        return (
+            "Xin lỗi bạn, tôi là trợ lý chuyên giải đáp và tra cứu **Văn bản Quy chế - Quy định Đào tạo của TDTU**, "
+            "không hỗ trợ làm bài tập về nhà hoặc viết mã nguồn lập trình cho môn học cụ thể. "
+            "Nếu bạn cần giải đáp về quy chế thi cử, điều kiện bảo lưu, cách tính điểm hay học bổng tại TDTU, hãy đặt câu hỏi cho tôi nhé!"
+        )
+
     return None
 
 
-def is_followup_query(q: str) -> bool:
+def _build_rule_engine_sources(rule_fact: Dict) -> List[Dict]:
+    """Tạo metadata nguồn trích dẫn quy chế chuẩn xác cho từng loại Rule Engine."""
+    rule_t = rule_fact.get("rule_type", "")
+    if rule_t == "gpa_calculation":
+        doc = "2021_Quy chế tổ chức và quản lý đào tạo.pdf"
+        art = "Điều 17, Điều 24"
+        cls_desc = "Quy định quy đổi điểm hệ 4 và xét cảnh báo học tập"
+        url = "/api/documents/raw/2021_Quy%20ch%E1%BA%BF%20t%E1%BB%95%20ch%E1%BB%A9c%20v%C3%A0%20qu%E1%BA%A3n%20l%C3%BD%20%C4%91%C3%A0o%20t%E1%BA%A1o.pdf"
+    elif "graduation" in rule_t or rule_t == "graduation_downgrade":
+        doc = "2021_Quy chế tổ chức và quản lý đào tạo.pdf"
+        art = "Điều 31 (Bảng 4 và Khoản 6)"
+        cls_desc = "Quy định xếp loại tốt nghiệp & điều kiện hạ bậc tốt nghiệp"
+        url = "/api/documents/raw/2021_Quy%20ch%E1%BA%BF%20t%E1%BB%95%20ch%E1%BB%A9c%20v%C3%A0%20qu%E1%BA%A3n%20l%C3%BD%20%C4%91%C3%A0o%20t%E1%BA%A1o.pdf"
+    elif "scholarship" in rule_t:
+        doc = "Hướng dẫn học bổng, khen thưởng, hỗ trợ người học_ học bổng hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025 - 2026.pdf"
+        art = "Tiêu chuẩn và điều kiện xét cấp học bổng khuyến khích học tập"
+        cls_desc = "Điều kiện ĐTB, ĐRL, số tín chỉ tối thiểu và không bị điểm F"
+        url = "/api/documents/raw/H%C6%B0%E1%BB%9Bng%20d%E1%BA%ABn%20h%E1%BB%8Dc%20b%E1%BB%95ng%2C%20khen%20th%C6%B0%E1%BB%9Fng%2C%20h%E1%BB%97%20tr%E1%BB%A3%20ng%C6%B0%E1%BB%9Di%20h%E1%BB%8Dc_%20h%E1%BB%8Dc%20b%E1%BB%95ng%20h%E1%BB%97%20tr%E1%BB%A3%20cho%20c%E1%BB%99ng%20%C4%91%E1%BB%93ng%20v%C3%A0%20h%E1%BB%97%20tr%E1%BB%A3%20kh%C3%A1c%20n%C4%83m%20h%E1%BB%8Dc%202025%20-%202026.pdf"
+    elif "warning" in rule_t or rule_t == "academic_warning":
+        doc = "2021_Quy chế tổ chức và quản lý đào tạo.pdf"
+        art = "Điều 17 (Cảnh báo kết quả học tập)"
+        cls_desc = "Khung ngưỡng cảnh báo học tập theo năm học"
+        url = "/api/documents/raw/2021_Quy%20ch%E1%BA%BF%20t%E1%BB%95%20ch%E1%BB%A9c%20v%C3%A0%20qu%E1%BA%A3n%20l%C3%BD%20%C4%91%C3%A0o%20t%E1%BA%A1o.pdf"
+    else:
+        doc = "2021_Quy chế tổ chức và quản lý đào tạo.pdf"
+        art = "Điều 17, Điều 24, Điều 31"
+        cls_desc = "Quy định quy chế đào tạo & học vụ TDTU"
+        url = "/api/documents/raw/2021_Quy%20ch%E1%BA%BF%20t%E1%BB%95%20ch%E1%BB%A9c%20v%C3%A0%20qu%E1%BA%A3n%20l%C3%BD%20%C4%91%C3%A0o%20t%E1%BA%A1o.pdf"
+
+    return [{
+        "document": doc,
+        "article": art,
+        "clause": cls_desc,
+        "chunk_id": f"rule_engine_{rule_t}",
+        "relevance_score": 1.0,
+        "text": rule_fact.get("explanation", "")[:300],
+        "page": 1,
+        "pdf_url": url,
+    }]
+
     """Kiểm tra câu hỏi có phải là câu hỏi nối tiếp (follow-up) cần ngữ cảnh trước không."""
     q_lower = q.lower().strip()
     words = q.split()
@@ -1074,6 +1166,10 @@ def filter_irrelevant_contexts(
         rule_type in ("graduation_downgrade", "graduation_classification")
         or any(k in q_lower for k in ["tốt nghiệp", "tot nghiep", "hạ bậc", "ha bac", "cấp bằng"])
     )
+    is_academic_warning_or_gpa = (
+        rule_type in ("academic_warning", "gpa_calculation")
+        or any(k in q_lower for k in ["cảnh báo học vụ", "buộc thôi học", "điểm trung bình học kỳ", "đtbhk", "gpa", "tính gpa", "tính điểm", "hệ 4", "thang 4"])
+    )
     is_scholarship = (
         rule_type == "scholarship_qualification"
         or any(k in q_lower for k in ["học bổng", "hoc bong", "suất học bổng"])
@@ -1082,16 +1178,16 @@ def filter_irrelevant_contexts(
 
     # Xác định các từ khóa tên tài liệu cần loại trừ
     negative_doc_keywords: List[str] = []
-    if is_graduation and not (is_scholarship or is_commendation):
-        # Câu hỏi thuần về tốt nghiệp -> KHÔNG cho các văn bản thư khen, học bổng gây nhiễu
+    if (is_graduation or is_academic_warning_or_gpa) and not (is_scholarship or is_commendation):
+        # Câu hỏi thuần về tốt nghiệp hoặc cảnh báo học vụ/GPA -> KHÔNG cho các văn bản thư khen, học bổng gây nhiễu
         negative_doc_keywords = [
             "thư khen", "thu_khen", "th_khen",
             "học bổng", "hoc_bong", "h_c_b_ng",
             "miễn giảm học phí", "hoc_phi",
         ]
-    elif is_scholarship and not is_graduation:
+    elif is_scholarship and not (is_graduation or is_academic_warning_or_gpa):
         negative_doc_keywords = ["hạ bậc tốt nghiệp", "ha_bac", "tot_nghiep"]
-    elif is_commendation and not is_graduation:
+    elif is_commendation and not (is_graduation or is_academic_warning_or_gpa):
         negative_doc_keywords = ["hạ bậc tốt nghiệp", "ha_bac", "tot_nghiep"]
 
     # Lọc bỏ các chunk thuộc tài liệu loại trừ
@@ -1195,12 +1291,15 @@ def rag_pipeline(
         )
 
     # Step 1.5: Nếu Rule Engine đã tính được kết quả xác định,
-    # chèn kết quả đó làm context ưu tiên cao nhất để LLM chỉ cần diễn đạt lại
+    # trả về ngay kết quả chuẩn xác 100% kèm nguồn trích dẫn quy chế tương ứng
     if rule_fact and rule_fact.get("explanation"):
+        rule_answer = rule_fact["explanation"]
+        rule_sources = _build_rule_engine_sources(rule_fact)
+        elapsed_ms = int((time.time() - start) * 1000)
         rule_context = {
             "text": (
                 f"[KẾT QUẢ TÍNH TOÁN CHÍNH XÁC TỪ QUY CHẾ]\n"
-                f"{rule_fact['explanation']}\n"
+                f"{rule_answer}\n"
                 f"(Nguồn: {rule_fact.get('reference', 'Quy chế TDTU')})"
             ),
             "metadata": {
@@ -1210,10 +1309,37 @@ def rag_pipeline(
                 "chunk_id": f"rule_engine_{rule_fact.get('rule_type', 'unknown')}",
                 "chunk_type": "rule_engine",
             },
-            "score": 1.0,  # Ưu tiên cao nhất
+            "score": 1.0,
             "chunk_id": f"rule_engine_{rule_fact.get('rule_type', 'unknown')}",
         }
-        contexts.insert(0, rule_context)
+        try:
+            from src.backend.debug_logger import log_interaction
+            log_interaction(
+                question=question,
+                ai_input_messages=[{"role": "user", "content": question}],
+                ai_output_text=rule_answer,
+                endpoint="/api/ask",
+                config_label=config_label,
+                model_name="rule_engine",
+                use_rag=use_rag,
+                use_finetuned=use_finetuned,
+                rule_fact=rule_fact,
+                contexts=[rule_context],
+                history=history,
+                elapsed_ms=elapsed_ms,
+            )
+        except Exception as e_log:
+            logger.warning("Debug logger error: %s", e_log)
+
+        return {
+            "answer": rule_answer,
+            "sources": rule_sources,
+            "contexts": [rule_context],
+            "config": config_label,
+            "use_rag": use_rag,
+            "use_finetuned": use_finetuned,
+            "processing_time_ms": elapsed_ms,
+        }
 
     cfg_path = _resolve_config_path(config_path)
     cfg = load_config(str(cfg_path))
@@ -1251,6 +1377,29 @@ def rag_pipeline(
         meta = c.get("metadata", {})
         doc_name = meta.get("source", "N/A")
         text = c.get("text", "")
+        if meta.get("chunk_type") == "rule_engine":
+            rule_t = meta.get("chunk_id", "").replace("rule_engine_", "")
+            if rule_t == "gpa_calculation":
+                art = "Điều 17, Điều 24"
+                cls_desc = "Quy định quy đổi điểm hệ 4 và xét cảnh báo học tập"
+            elif "graduation" in rule_t:
+                art = "Điều 31"
+                cls_desc = "Quy định xét tốt nghiệp & hạ bậc tốt nghiệp"
+            else:
+                art = "Điều 17, Điều 24, Điều 31"
+                cls_desc = "Quy định tính điểm học vụ & xét tốt nghiệp"
+            sources.append({
+                "document": "2021_Quy chế tổ chức và quản lý đào tạo.pdf",
+                "article": art,
+                "clause": cls_desc,
+                "chunk_id": meta.get("chunk_id", ""),
+                "relevance_score": 1.0,
+                "text": text[:300],
+                "page": 1,
+                "pdf_url": "/api/documents/raw/2021_Quy%20ch%E1%BA%BF%20t%E1%BB%95%20ch%E1%BB%A9c%20v%C3%A0%20qu%E1%BA%A3n%20l%C3%BD%20%C4%91%C3%A0o%20t%E1%BA%A1o.pdf",
+            })
+            continue
+
         page = meta.get("page", 0)
         if not page and doc_name != "N/A":
             page = find_page_in_pdf(doc_name, text)
@@ -1370,12 +1519,19 @@ def rag_pipeline_stream(
             max_retrieved=max_retrieved,
         )
 
-    # Step 1.5: Inject Rule Engine fact as top-priority context
+    # Step 1.5: Inject Rule Engine fact — stream ngay kết quả chuẩn xác 100% kèm citation
     if rule_fact and rule_fact.get("explanation"):
+        rule_answer = rule_fact["explanation"]
+        rule_sources = _build_rule_engine_sources(rule_fact)
+        yield {"type": "meta", "config": config_label, "sources": rule_sources}
+        for word in rule_answer.split(" "):
+            yield {"type": "delta", "content": word + " "}
+            time.sleep(0.012)
+        elapsed_ms = int((time.time() - start) * 1000)
         rule_context = {
             "text": (
                 f"[KẾT QUẢ TÍNH TOÁN CHÍNH XÁC TỪ QUY CHẾ]\n"
-                f"{rule_fact['explanation']}\n"
+                f"{rule_answer}\n"
                 f"(Nguồn: {rule_fact.get('reference', 'Quy chế TDTU')})"
             ),
             "metadata": {
@@ -1388,7 +1544,27 @@ def rag_pipeline_stream(
             "score": 1.0,
             "chunk_id": f"rule_engine_{rule_fact.get('rule_type', 'unknown')}",
         }
-        contexts.insert(0, rule_context)
+        try:
+            from src.backend.debug_logger import log_interaction
+            log_interaction(
+                question=question,
+                ai_input_messages=[{"role": "user", "content": question}],
+                ai_output_text=rule_answer,
+                endpoint="/api/ask/stream",
+                config_label=config_label,
+                model_name="rule_engine",
+                use_rag=use_rag,
+                use_finetuned=use_finetuned,
+                rule_fact=rule_fact,
+                contexts=[rule_context],
+                history=history,
+                elapsed_ms=elapsed_ms,
+            )
+        except Exception as e_log:
+            logger.warning("Debug logger error in stream: %s", e_log)
+
+        yield {"type": "done", "processing_time_ms": elapsed_ms}
+        return
 
     # Format sources with page and PDF URL
     sources = []
@@ -1396,6 +1572,29 @@ def rag_pipeline_stream(
         meta = c.get("metadata", {})
         doc_name = meta.get("source", "N/A")
         text = c.get("text", "")
+        if meta.get("chunk_type") == "rule_engine":
+            rule_t = meta.get("chunk_id", "").replace("rule_engine_", "")
+            if rule_t == "gpa_calculation":
+                art = "Điều 17, Điều 24"
+                cls_desc = "Quy định quy đổi điểm hệ 4 và xét cảnh báo học tập"
+            elif "graduation" in rule_t:
+                art = "Điều 31"
+                cls_desc = "Quy định xét tốt nghiệp & hạ bậc tốt nghiệp"
+            else:
+                art = "Điều 17, Điều 24, Điều 31"
+                cls_desc = "Quy định tính điểm học vụ & xét tốt nghiệp"
+            sources.append({
+                "document": "2021_Quy chế tổ chức và quản lý đào tạo.pdf",
+                "article": art,
+                "clause": cls_desc,
+                "chunk_id": meta.get("chunk_id", ""),
+                "relevance_score": 1.0,
+                "text": text[:300],
+                "page": 1,
+                "pdf_url": "/api/documents/raw/2021_Quy%20ch%E1%BA%BF%20t%E1%BB%95%20ch%E1%BB%A9c%20v%C3%A0%20qu%E1%BA%A3n%20l%C3%BD%20%C4%91%C3%A0o%20t%E1%BA%A1o.pdf",
+            })
+            continue
+
         page = meta.get("page", 0)
         if not page and doc_name != "N/A":
             page = find_page_in_pdf(doc_name, text)
