@@ -52,7 +52,32 @@ def single(df, col, title, ylabel, fname, scale=1.0, fmt="{:.3f}"):
 
 
 def plot_configs():
-    df = pd.read_csv(EVAL / "metrics_by_config.csv")
+    colab_file = EVAL / "metrics_by_config_colab.csv"
+    std_file = EVAL / "metrics_by_config.csv"
+
+    if std_file.exists():
+        df = pd.read_csv(std_file)
+    elif colab_file.exists():
+        df = pd.read_csv(colab_file)
+    else:
+        raise FileNotFoundError("Không tìm thấy metrics_by_config.csv hoặc metrics_by_config_colab.csv")
+
+    # Tự động đồng bộ các cột nếu file là colab_csv
+    if "bleu4" in df.columns and "avg_bleu4" not in df.columns:
+        df["avg_bleu4"] = df["bleu4"]
+    if "rougeL_f1" in df.columns and "avg_rougeL_f1" not in df.columns:
+        df["avg_rougeL_f1"] = df["rougeL_f1"]
+    if "bertscore_f1" in df.columns and "avg_bertscore_f1" not in df.columns:
+        df["avg_bertscore_f1"] = df["bertscore_f1"]
+    if "keyword_coverage_pct" in df.columns and "avg_keyword_coverage" not in df.columns:
+        df["avg_keyword_coverage"] = pd.to_numeric(df["keyword_coverage_pct"], errors="coerce") / 100.0
+    if "recall_at_4_pct" in df.columns and "avg_recall_at_k" not in df.columns:
+        df["avg_recall_at_k"] = pd.to_numeric(df["recall_at_4_pct"], errors="coerce") / 100.0
+    if "avg_latency_ms" in df.columns:
+        df["avg_latency_a100_ms"] = pd.to_numeric(df["avg_latency_ms"], errors="coerce")
+        if "avg_processing_time_ms" not in df.columns:
+            df["avg_processing_time_ms"] = df["avg_latency_a100_ms"]
+
     single(df, "avg_bleu4", "BLEU-4 theo cấu hình", "BLEU-4", "bleu4_comparison.png")
     single(df, "avg_rougeL_f1", "ROUGE-L F1 theo cấu hình", "ROUGE-L", "rougeL_comparison.png")
     single(df, "avg_bertscore_f1", "BERTScore F1 theo cấu hình", "BERTScore F1", "bertscore_comparison.png")
