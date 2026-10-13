@@ -61,7 +61,14 @@ def run_benchmark():
         {"name": "Dense-only (Vector)", "hybrid": False, "bm25_only": False},
         {"name": "Sparse-only (BM25)", "hybrid": False, "bm25_only": True},
         {"name": "Hybrid RRF (Dense + BM25)", "hybrid": True, "bm25_only": False},
+        {"name": "Hybrid RRF + Rerank (bge-m3)", "hybrid": True, "bm25_only": False,
+         "rerank": "BAAI/bge-reranker-v2-m3"},
+        {"name": "Hybrid RRF + Rerank (PhoRanker)", "hybrid": True, "bm25_only": False,
+         "rerank": "itdainb/PhoRanker"},
     ]
+    only = [a for a in sys.argv[1:] if not a.startswith("-")]
+    if only:  # ví dụ: python benchmark_retrieval_comparison.py bge Dense
+        MODES = [m for m in MODES if any(o.lower() in m["name"].lower() for o in only)]
 
     all_results = []
     summary_metrics = {}
@@ -86,7 +93,11 @@ def run_benchmark():
             if mode["bm25_only"]:
                 retrieved = bm25.retrieve(query, top_k=4)
             else:
-                retrieved = retrieve_context(query, top_k=4, use_hybrid=mode["hybrid"])
+                retrieved = retrieve_context(
+                    query, top_k=4, use_hybrid=mode["hybrid"],
+                    use_rerank=bool(mode.get("rerank")),
+                    reranker_name=mode.get("rerank"),
+                )
 
             ret_ids = [c["chunk_id"] for c in retrieved]
 
@@ -198,7 +209,7 @@ def run_benchmark():
     # Print Category comparison
     print("\n📊 SO SÁNH CHUNK HIT RATE THEO TỪNG CATEGORY:")
     print("-" * 90)
-    categories = sorted(list(summary_metrics["Dense-only (Vector)"]["cat_stats"].keys()))
+    categories = sorted(list(next(iter(summary_metrics.values()))["cat_stats"].keys()))
     header = f"{'Category':<15} | " + " | ".join(f"{m[:18]:<18}" for m in summary_metrics)
     print(header)
     print("-" * 90)

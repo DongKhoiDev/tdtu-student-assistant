@@ -33,3 +33,6 @@ rag:
   rrf_k: 60                  # Hằng số chuẩn Reciprocal Rank Fusion
   hybrid_weight_dense: 0.5   # Trọng số cho Dense vector retrieval
   hybrid_weight_sparse: 0.5  # Trọng số cho BM25 sparse retrieval
+  rerank: false              # Bật Cross-Encoder Reranker sau bước RRF
+  reranker_name: "BAAI/bge-reranker-v2-m3"
+  rerank_candidates: 20      # Số ứng viên RRF đưa vào reranker

@@ -382,10 +382,10 @@ def _evaluate_graduation_downgrade(params: Dict, rules: Dict) -> Optional[Dict]:
             "initial_rank": None,
             "final_rank": None,
             "explanation": (
-                "⚠️ **PHÁT HIỆN DỮ LIỆU ĐẦU VÀO KHÔNG HỢP LỆ THEO QUY CHẾ TDTU:**\n\n"
+                "**CẢNH BÁO: PHÁT HIỆN DỮ LIỆU ĐẦU VÀO KHÔNG HỢP LỆ THEO QUY CHẾ TDTU:**\n\n"
                 "Hệ thống ghi nhận các thông số bạn cung cấp có các điểm bất thường:\n"
                 + "\n".join(f"- {a}" for a in anomalies) +
-                "\n\n👉 **Kết luận:** Quy chế đào tạo và xét tốt nghiệp của Trường Đại học Tôn Đức Thắng không thể thực hiện xét tốt nghiệp (hay danh hiệu Xuất sắc) trên các thông số dữ liệu bất thường này. "
+                "\n\n**Kết luận:** Quy chế đào tạo và xét tốt nghiệp của Trường Đại học Tôn Đức Thắng không thể thực hiện xét tốt nghiệp (hay danh hiệu Xuất sắc) trên các thông số dữ liệu bất thường này. "
                 "Sinh viên vui lòng kiểm tra lại bảng điểm và kết quả rèn luyện chính xác trên Cổng thông tin sinh viên TDTU!"
             ),
             "reference": "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 24 và Điều 31",
