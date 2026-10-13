@@ -430,7 +430,66 @@ for i, p in enumerate(doc.paragraphs):
         print("  -> Latency discussion paragraphs updated with A100 GPU speedup.")
         break
 
-# ==============================================================================
+def add_word_figure_caption(target_p, chapter_num, seq_num, title):
+    p = target_p.insert_paragraph_before("", style='Caption')
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r1 = p.add_run("Hình ")
+    r1.font.name = "Times New Roman"
+    
+    fld1 = parse_xml(r'<w:fldSimple %s w:instr=" STYLEREF 1 \s "><w:r><w:rPr><w:noProof/></w:rPr><w:t>%d</w:t></w:r></w:fldSimple>' % (nsdecls('w'), chapter_num))
+    p._p.append(fld1)
+    
+    r2 = p.add_run(".")
+    r2.font.name = "Times New Roman"
+    
+    fld2 = parse_xml(r'<w:fldSimple %s w:instr=" SEQ Hình \* ARABIC \s 1 "><w:r><w:rPr><w:noProof/></w:rPr><w:t>%d</w:t></w:r></w:fldSimple>' % (nsdecls('w'), seq_num))
+    p._p.append(fld2)
+    
+    r3 = p.add_run(f": {title}")
+    r3.font.name = "Times New Roman"
+    return p
+
+# Insert Figure 4.9 (Recall@4 Comparison) right after Figure 4.8
+for i, p in enumerate(doc.paragraphs):
+    if i > 200 and 'Biểu đồ độ bao phủ từ khóa quan trọng' in p.text:
+        p_target_fig = doc.paragraphs[i + 2] if i + 2 < len(doc.paragraphs) else doc.paragraphs[i + 1]
+        
+        p_img_recall = p_target_fig.insert_paragraph_before()
+        p_img_recall.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        run = p_img_recall.add_run()
+        run.add_picture('docs/evaluation/figures/recall_at_4_comparison.png', width=Inches(5.5))
+        
+        add_word_figure_caption(p_target_fig, 4, 9, "Biểu đồ tỷ lệ bao phủ đoạn văn bản chuẩn (Recall@4) giữa các cấu hình có RAG")
+        
+        p_desc_recall = p_target_fig.insert_paragraph_before(
+            "Đánh giá năng lực bao phủ ngữ cảnh quy chế (Recall@4): Hình 4.9 thể hiện chỉ số Recall@4 của hai cấu hình có tích hợp RAG (Config B và Config D) đạt mức 34,74% (với Chunk Hit Rate đạt 68,50%). Kết quả này phản ánh hệ thống truy xuất Top-4 đã bao phủ hiệu quả các đoạn văn bản pháp lý then chốt phục vụ quá trình sinh câu trả lời có bằng chứng xác thực.",
+            style='Nội dung văn bản'
+        )
+        p_desc_recall.paragraph_format.line_spacing = 1.5
+        add_p_before(p_target_fig, "", style_name='Nội dung văn bản')
+        print("  -> Inserted Figure 4.9 (Recall@4 Comparison).")
+        break
+
+# Insert Figure 4.10 (Retrieval Comparison) in Section 4.5.3
+for i, p in enumerate(doc.paragraphs):
+    if i > 300 and 'Đánh giá Thực nghiệm Hiệu quả của Kỹ thuật Tìm kiếm Lai' in p.text:
+        p_target_ret = doc.paragraphs[i + 2] if i + 2 < len(doc.paragraphs) else doc.paragraphs[i + 1]
+        
+        p_img_ret = p_target_ret.insert_paragraph_before()
+        p_img_ret.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        run = p_img_ret.add_run()
+        run.add_picture('docs/evaluation/figures/retrieval_comparison.png', width=Inches(6.0))
+        
+        add_word_figure_caption(p_target_ret, 4, 10, "Biểu đồ đối sánh hiệu năng các phương pháp truy xuất trên 200 câu hỏi in-domain")
+        
+        p_desc_ret = p_target_ret.insert_paragraph_before(
+            "Hình 4.10 trực quan hóa sự vượt trội toàn diện của phương pháp Tìm kiếm lai Hybrid Search RRF so với Dense thuần và BM25 thuần trên 3 phương diện then chốt: Chunk Hit Rate, MRR@4 và Độ trễ truy xuất trung bình.",
+            style='Nội dung văn bản'
+        )
+        p_desc_ret.paragraph_format.line_spacing = 1.5
+        add_p_before(p_target_ret, "", style_name='Nội dung văn bản')
+        print("  -> Inserted Figure 4.10 (Retrieval Comparison).")
+        break
 
 def add_word_table_caption(target_p, seq_num, title):
     p = target_p.insert_paragraph_before("", style='Caption')
@@ -727,6 +786,22 @@ if idx_p130 is not None and idx_p142 is not None:
             r.font.name = 'Times New Roman'
 
 
+# Update DANH MỤC HÌNH VẼ
+idx_fig_h126 = None
+for i, p in enumerate(doc.paragraphs[:250]):
+    if 'Hình 4.8: Biểu đồ độ bao phủ từ khóa quan trọng' in p.text:
+        idx_fig_h126 = i
+        break
+
+if idx_fig_h126 is not None:
+    p_target = doc.paragraphs[idx_fig_h126 + 1]
+    p_h49 = p_target.insert_paragraph_before("Hình 4.9: Biểu đồ tỷ lệ bao phủ đoạn văn bản chuẩn (Recall@4) giữa các cấu hình có RAG\t31", style='table of figures')
+    for r in p_h49.runs: r.font.name = 'Times New Roman'
+    
+    p_h410 = p_target.insert_paragraph_before("Hình 4.10: Biểu đồ đối sánh hiệu năng các phương pháp truy xuất trên 200 câu hỏi in-domain\t33", style='table of figures')
+    for r in p_h410.runs: r.font.name = 'Times New Roman'
+    print("  -> Inserted Figures 4.9 and 4.10 into DANH MỤC HÌNH VẼ.")
+
 print("  -> Step 9 completed successfully.")
 
 # ==============================================================================
@@ -743,11 +818,16 @@ except Exception as e:
     print(f"TARGET_MAIN is locked: {e}")
     print(f"Saved copy available at: {TARGET_ALT}")
 
-# Also save updated copy to workspace docs directory
-for repo_doc in [r"docs/ĐỒ ÁN TỐT NGHIỆP FILE CHÍNH.docx"]:
+# Also save updated copy to workspace docs directory and Google Drive
+save_targets = [
+    r"docs/ĐỒ ÁN TỐT NGHIỆP FILE CHÍNH.docx",
+    r"G:/My Drive/DATN_TDTU_NhomKeoCon/02_Bao_Cao_Va_Thuyet_Minh/Thuyet_minh_chinh_thuc/ĐỒ ÁN TỐT NGHIỆP FILE CHÍNH.docx"
+]
+for repo_doc in save_targets:
     try:
+        os.makedirs(os.path.dirname(repo_doc), exist_ok=True)
         doc.save(repo_doc)
-        print(f"Saved copy to workspace: {repo_doc}")
+        print(f"Saved copy to: {repo_doc}")
     except Exception as e:
         print(f"Could not save to {repo_doc}: {e}")
 

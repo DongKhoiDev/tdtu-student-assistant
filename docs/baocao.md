@@ -157,6 +157,8 @@ This graduation thesis researches, designs, and implements the **TDTU Student As
 - **Hình 4.6:** Biểu đồ đối sánh chỉ số BLEU-4 giữa 4 cấu hình
 - **Hình 4.7:** Biểu đồ đối sánh chỉ số ROUGE-L giữa 4 cấu hình
 - **Hình 4.8:** Biểu đồ độ bao phủ từ khóa quan trọng (Keyword Coverage)
+- **Hình 4.9:** Biểu đồ tỷ lệ bao phủ đoạn văn bản chuẩn (Recall@4) giữa các cấu hình có RAG
+- **Hình 4.10:** Biểu đồ đối sánh hiệu năng các phương pháp truy xuất trên 200 câu hỏi in-domain
 
 ---
 
@@ -701,6 +703,11 @@ Dưới đây là chuỗi biểu đồ đối sánh trực quan được kết x
 ![Hình 4.8: Biểu đồ độ bao phủ từ khóa quan trọng (Keyword Coverage)](figures/hinh_4_8.png)  
 *Hình 4.8: Biểu đồ độ bao phủ từ khóa quan trọng (Keyword Coverage)*
 
+![Hình 4.9: Biểu đồ tỷ lệ bao phủ đoạn văn bản chuẩn (Recall@4) giữa các cấu hình có RAG](figures/hinh_4_9.png)  
+*Hình 4.9: Biểu đồ tỷ lệ bao phủ đoạn văn bản chuẩn (Recall@4) giữa các cấu hình có RAG*
+
+Đánh giá năng lực bao phủ ngữ cảnh quy chế (Recall@4): Hình 4.9 thể hiện chỉ số Recall@4 của hai cấu hình có tích hợp RAG (Config B và Config D) đạt mức 34,74% (với Chunk Hit Rate đạt 68,50%). Kết quả này phản ánh hệ thống truy xuất Top-4 đã bao phủ hiệu quả các đoạn văn bản pháp lý then chốt phục vụ quá trình sinh câu trả lời có bằng chứng xác thực.
+
 Nhằm đánh giá tính ổn định của hệ thống trên từng mảng quy định cụ thể, kết quả được phân tách chi tiết theo 7 nhóm chủ đề được thể hiện trong Bảng:
 
 | Chuyên đề nghiệp vụ | Số mẫu (N) | Chỉ số đo lường | Config A (Base) | Config B (Base+RAG) | Config C (FT) | Config D (FT+RAG - Đề xuất) |
@@ -880,6 +887,11 @@ Nhằm đánh giá toàn diện năng lực của phương pháp tìm kiếm k�
 1. **Dense-only (ChromaDB Vector Search):** Tìm kiếm vector tương đồng dựa trên mô hình `bkai-foundation-models/vietnamese-bi-encoder`.
 2. **Sparse-only (BM25Okapi):** Tìm kiếm đối sánh từ khóa chính xác dựa trên tần suất từ.
 3. **Hybrid Search (Dense + BM25 qua RRF):** Hợp nhất kết quả bằng thuật toán Reciprocal Rank Fusion ($k=60$).
+
+![Hình 4.10: Biểu đồ đối sánh hiệu năng các phương pháp truy xuất trên 200 câu hỏi in-domain](figures/hinh_4_10.png)  
+*Hình 4.10: Biểu đồ đối sánh hiệu năng các phương pháp truy xuất trên 200 câu hỏi in-domain*
+
+Hình 4.10 trực quan hóa sự vượt trội toàn diện của phương pháp Tìm kiếm lai Hybrid Search RRF so với Dense thuần và BM25 thuần trên 3 phương diện then chốt: Chunk Hit Rate, MRR@4 và Độ trễ truy xuất trung bình.
 
 #### Bảng đối sánh hiệu năng định lượng tổng thể
 
