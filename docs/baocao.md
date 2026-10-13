@@ -173,12 +173,12 @@ This graduation thesis researches, designs, and implements the **TDTU Student As
 - **Bảng 4.9:** Bảng trình bày kết quả thực tế của 4 cấu hình trên Test Case 2
 - **Bảng 4.10:** Bảng trình bày kết quả thực tế của 4 cấu hình trên Test Case 3
 - **Bảng 4.11:** Bảng trình bày kết quả thực tế của 4 cấu hình trên Test Case 4
-- **Bảng 4.12a:** Kết quả phản hồi thực tế của 4 cấu hình LLM thuần túy khi chưa tích hợp Rule Engine trên Test Case 5
-- **Bảng 4.12b:** Kết quả phản hồi thực tế của 4 cấu hình khi đồng bộ tích hợp Module Rule Engine trên Test Case 5
-- **Bảng 4.12c:** Kết quả xử lý Test Case 6 (Dữ liệu dị thường), Test Case 7 (Ranh giới 5% hạ bậc) và Test Case 8 (Đánh chặn OOD)
-- **Bảng 4.13a:** Bảng đối sánh định lượng 3 phương pháp truy xuất trên 200 câu hỏi in-domain
-- **Bảng 4.13b:** So sánh Chunk Hit Rate giữa 3 phương pháp trên từng chuyên đề nghiệp vụ
-- **Bảng 4.13c:** So sánh vị trí xếp hạng (Rank) thực tế của Expected Chunk giữa Dense Retrieval, BM25 và Hybrid Search (RRF)
+- **Bảng 4.12:** Kết quả phản hồi thực tế của 4 cấu hình LLM thuần túy khi chưa tích hợp Rule Engine trên Test Case 5
+- **Bảng 4.13:** Kết quả phản hồi thực tế của 4 cấu hình khi đồng bộ tích hợp Module Rule Engine trên Test Case 5
+- **Bảng 4.14:** Kết quả xử lý Test Case 6 (Dữ liệu dị thường), Test Case 7 (Ranh giới 5% hạ bậc) và Test Case 8 (Đánh chặn OOD)
+- **Bảng 4.15:** Bảng đối sánh định lượng 3 phương pháp truy xuất trên 200 câu hỏi in-domain
+- **Bảng 4.16:** So sánh Chunk Hit Rate giữa 3 phương pháp trên từng chuyên đề nghiệp vụ
+- **Bảng 4.17:** So sánh vị trí xếp hạng (Rank) thực tế của Expected Chunk giữa Dense Retrieval, BM25 và Hybrid Search (RRF)
 
 ---
 
@@ -518,7 +518,7 @@ Nhóm triển khai hệ thống dịch vụ hoàn chỉnh gồm máy chủ API B
 
 ### 4.1.1 Dữ liệu văn bản quy chế và Data Pipeline
 
-Dữ liệu đầu vào gồm 32 văn bản PDF quy chế/quy định của TDTU (xem danh mục tại mục 3.2). Sau khi qua Data Pipeline, dữ liệu được chuyển thành 621 chunks, trong đó 316 chunks (50,9%) là Semantic Chunks trích xuất từ các văn bản có cấu trúc pháp lý rõ ràng (Chương/Điều/Khoản), và 262 chunks (49,1%) là Fixed-size Chunks trích xuất từ các phụ lục, hướng dẫn, thông báo không có cấu trúc rõ ràng.
+Dữ liệu đầu vào gồm 32 văn bản PDF quy chế/quy định của TDTU (xem danh mục tại mục 3.2). Sau khi qua Data Pipeline, dữ liệu được chuyển thành 621 chunks, trong đó 316 chunks (50,9%) là Semantic Chunks trích xuất từ các văn bản có cấu trúc pháp lý rõ ràng (Chương/Điều/Khoản), 43 chunks (6,9%) là Semantic Overlap Chunks phân đoạn gối đầu theo ranh giới câu khi Điều/Khoản vượt ngưỡng 1.200 ký tự, và 262 chunks (42,2%) là Fixed-size Chunks trích xuất từ các phụ lục, hướng dẫn, thông báo không có cấu trúc rõ ràng.
 
 | Thông số đánh giá | Giá trị thực nghiệm | Ghi chú |
 | :--- | :---: | :--- |
@@ -526,8 +526,9 @@ Dữ liệu đầu vào gồm 32 văn bản PDF quy chế/quy định của TDTU
 | **Ngưỡng kích thước Chunk tối đa** | **1.200 ký tự** | ~250 - 300 từ tiếng Việt |
 | **Độ Overlap giữa 2 chunk liền kề** | **150 ký tự** | ~30 - 40 từ tiếng Việt (ngắt theo câu . ! ?) |
 | **Tổng số Chunks được tạo** | **621 chunks** | Sau khi khử trùng lặp và làm sạch |
-| **Số lượng Semantic Chunks (Điều/Khoản)** | **316 chunks (50.9%)** | Trích xuất từ các văn bản có cấu trúc pháp lý |
-| **Số lượng Fixed-size Chunks** | **262 chunks (49.1%)** | Trích xuất từ các phụ lục, hướng dẫn, thông báo |
+| **Số lượng Semantic Chunks (Điều/Khoản)** | **316 chunks (50.9%)** | Trích xuất chính từ các văn bản có cấu trúc pháp lý |
+| **Số lượng Semantic Overlap Chunks** | **43 chunks (6.9%)** | Phân đoạn gối đầu ranh giới câu khi Điều luật dài > 1.200 ký tự |
+| **Số lượng Fixed-size Chunks** | **262 chunks (42.2%)** | Trích xuất từ các phụ lục, hướng dẫn, thông báo |
 | **Độ dài trung bình mỗi Chunk** | **647 ký tự** | Tối ưu cho Context Window của LLM |
 | **Kích thước chiều Vector (Embedding Dim)** | **768 chiều** | Chuẩn Dense Vector của vietnamese-bi-encoder |
 | **Thời gian chạy toàn bộ Pipeline** | **40.1 giây** | Bao gồm đọc PDF, chunking, tạo 621 embedding & ghi ChromaDB |
@@ -573,8 +574,7 @@ Về đặc trưng văn bản:
 - **Kích thước lô (batch size) khi tạo embedding:** 32.
 - **Ngưỡng kích thước chunk tối đa:** 1.200 ký tự; độ overlap: 150 ký tự.
 - **Số lượng kết quả truy xuất mỗi truy vấn (top-k):** 4 chunks.
-- **Cơ sở dữ liệu vector:** ChromaDB, chế độ Persistent Client.
-- **Mô hình sinh câu trả lời:** Qwen2.5-7B-Instruct chạy cục bộ qua Ollama. Cấu hình A/B sử dụng mô hình gốc `qwen2.5:7b`; Cấu hình C/D sử dụng mô hình đã fine-tuning `qwen2.5-tdtu`.
+- **Mô hình sinh câu trả lời:** Qwen2.5-7B-Instruct lượng tử hóa 4-bit (GGUF Q4_K_M) qua Ollama. Cấu hình A/B sử dụng mô hình gốc `qwen2.5:7b`; Cấu hình C/D sử dụng mô hình đã fine-tuning `qwen2.5-tdtu`. Hệ thống được đo lường thực nghiệm đối sánh trên hai môi trường phần cứng: (1) Máy trạm cục bộ (CPU / GPU GTX 1650 4GB VRAM) đại diện cho kịch bản triển khai offline tại chỗ, và (2) Máy chủ đám mây GPU hiệu năng cao NVIDIA A100 (40GB VRAM) đại diện cho hạ tầng triển khai dịch vụ quy mô trường học.
 
 ## 4.2 Thiết lập Hệ thống và Ma trận Thực nghiệm
 
@@ -670,16 +670,16 @@ Kết quả thực nghiệm khẳng định 100% các câu hỏi kiểm thử đ
 
 ### 4.5.1 Đánh giá Định lượng trên Bộ Benchmark TDTU-Student-QA
 
-Để có cái nhìn khách quan và toàn diện nhất, toàn bộ 225 câu hỏi trong tập Test (bao gồm 199 câu hỏi nghiệp vụ trong miền và 26 câu hỏi ngoài miền) đã được đưa qua lần lượt 4 cấu hình A, B, C, D. Bảng tổng hợp chi tiết các chỉ số đánh giá cốt lõi:
+Để có cái nhìn khách quan và toàn diện nhất, toàn bộ 225 câu hỏi trong tập Test (bao gồm 200 câu hỏi nghiệp vụ trong miền và 25 câu hỏi ngoài miền) đã được đưa qua lần lượt 4 cấu hình A, B, C, D. Bảng tổng hợp chi tiết các chỉ số đánh giá cốt lõi:
 
-| Cấu hình | Mô tả kỹ thuật | Số mẫu (N) | BLEU-4 | ROUGE-1 (F1) | ROUGE-L (F1) | BERTScore (F1) | Keyword Coverage | Chunk Hit Rate | Document Hit Rate | Độ trễ TB (ms) |
-| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Config A** | Base Qwen 7B (No RAG) | 225 | 0,0770 | 0,6174 | 0,3450 | 0,7062 | 42,68% | N/A | N/A | 30.995 ms (~31,0s) |
-| **Config B** | Base Qwen 7B + RAG | 225 | 0,0757 | 0,4715 | 0,3036 | 0,6964 | 40,81% | **56,28%** | **87,44%** | 29.247 ms (~29,2s) |
-| **Config C** | Fine-tuned 7B (No RAG) | 225 | 0,8632 | 0,9430 | 0,9215 | 0,9638 | 91,58% | N/A | N/A | 23.616 ms (~23,6s) |
-| **Config D** | Fine-tuned 7B + RAG *(Hệ thống đề xuất)* | 225 | 0,3521 | 0,7431 | 0,5674 | 0,8140 | 58,82% | **56,28%** | **87,44%** | 17.856 ms (~17,9s) |
+| Cấu hình | Mô tả kỹ thuật | Số mẫu (N) | BLEU-4 | ROUGE-1 (F1) | ROUGE-L (F1) | BERTScore (F1) | Keyword Coverage | Chunk Hit Rate | Document Hit Rate | Độ trễ TB (Máy trạm) | Độ trễ TB (GPU A100) |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Config A** | Base Qwen 7B (No RAG) | 225 | 0,0770 | 0,6174 | 0,3450 | 0,7062 | 42,68% | N/A | N/A | 30.995 ms (~31,0s) | **1.422 ms (~1,42s)** |
+| **Config B** | Base Qwen 7B + RAG | 225 | 0,0839 | 0,4934 | 0,3168 | 0,7007 | 44,61% | **69,00%** | **95,50%** | 29.247 ms (~29,2s) | **2.351 ms (~2,35s)** |
+| **Config C** | Fine-tuned 7B (No RAG) | 225 | 0,8632 | 0,9430 | 0,9215 | 0,9638 | 91,58% | N/A | N/A | 23.616 ms (~23,6s) | **1.081 ms (~1,08s)** |
+| **Config D** | Fine-tuned 7B + RAG *(Hệ thống đề xuất)* | 225 | 0,3675 | 0,7421 | 0,5811 | 0,8190 | 60,74% | **69,00%** | **95,50%** | 17.856 ms (~17,9s) | **1.348 ms (~1,35s)** ⚡ |
 
-*Bảng 4.6: Bảng đối sánh tổng hợp các chỉ số đánh giá 4 cấu hình trên tập Benchmark (sau khi chuẩn hóa nhãn truy xuất)*
+*Bảng 4.6: Bảng đối sánh tổng hợp các chỉ số đánh giá 4 cấu hình trên tập Benchmark (sau khi tích hợp Hybrid Search và Rule Engine)*
 
 Dưới đây là chuỗi biểu đồ đối sánh trực quan được kết xuất tự động từ kết quả thực nghiệm 900 lượt chạy:
 
@@ -722,12 +722,13 @@ Phân tích bản chất hiện tượng thực nghiệm định lượng:
    - Tuy nhiên, như được chứng minh ở phần phân tích định tính (Test Case 1 và Test Case 4 bên dưới), việc chỉ dựa vào trọng số tĩnh (parametric memory) khiến Config C gặp "điểm mù" nghiêm trọng khi phải xử lý các câu hỏi đòi hỏi cập nhật mốc thời gian động (năm học mới 2025-2026) hoặc câu hỏi tình huống có điều kiện ngoại lệ phức tạp nằm ngoài các mẫu đã học.
 
 2. **Về tính ưu việt toàn diện của Config D (Fine-tuned + RAG - Hệ thống đề xuất):**
-   - Config D đạt điểm BERTScore F1 cao (0,8140), ROUGE-L đạt 0,5674 và Keyword Coverage đạt 58,82%. Điểm số này phản ánh mô hình không chỉ tái hiện văn phong hành chính mà còn tích hợp chính xác các dữ kiện từ văn bản trích xuất thời gian thực.
+   - Config D đạt điểm BERTScore F1 cao (0,8190), ROUGE-L đạt 0,5811, BLEU-4 đạt 0,3675 và Keyword Coverage đạt 60,74%. Điểm số này phản ánh mô hình không chỉ tái hiện văn phong hành chính mà còn tích hợp chính xác các dữ kiện từ văn bản trích xuất thời gian thực.
    - Khi có ngữ cảnh trích dẫn làm điểm tựa (grounding), câu trả lời của Config D luôn kèm trích dẫn văn bản, số hiệu Điều/Khoản, loại bỏ hiện tượng bịa đặt thông tin.
 
 3. **Đột phá về tốc độ xử lý và độ trễ phản hồi (Latency):**
-   - Một phát hiện thực nghiệm hết sức giá trị là Config D đạt thời gian phản hồi trung bình nhanh nhất trong cả 4 cấu hình: 17.856 ms (~17,9 giây), nhanh hơn đáng kể so với Config A (30.995 ms ~ 31 giây) và Config B (29.247 ms ~ 29,2 giây).
-   - *Nguyên nhân kỹ thuật:* Khi mô hình ngôn ngữ đã được fine-tune nắm vững kiến thức miền kết hợp với ngữ cảnh RAG rõ ràng, mô hình nhanh chóng định vị câu trả lời và kết thúc câu (sinh ký tự kết thúc `<|im_end|>`) ngắn gọn, đúng trọng tâm pháp lý (~100 - 150 tokens). Ngược lại, mô hình Base (Config A và B) do không có kiến thức miền nên thường xuyên sinh văn bản lan man, dài dòng giải thích chung chung (~300 - 500 tokens), dẫn đến thời gian sinh token kéo dài gấp gần 2 lần.
+   - **Trên môi trường máy trạm nội bộ (CPU / GPU GTX 1650 4GB):** Config D đạt thời gian phản hồi trung bình nhanh nhất trong cả 4 cấu hình: 17.856 ms (~17,9 giây), nhanh hơn 42,4% so với Config A (30.995 ms ~ 31,0 giây) và Config B (29.247 ms ~ 29,2 giây).
+   - *Nguyên nhân kỹ thuật:* Khi mô hình ngôn ngữ đã được fine-tune nắm vững kiến thức miền kết hợp với ngữ cảnh RAG rõ ràng, mô hình nhanh chóng định vị câu trả lời và kết thúc câu (sinh ký tự kết thúc <|im_end|>) ngắn gọn, đúng trọng tâm pháp lý (~100 - 150 tokens). Ngược lại, mô hình Base (Config A và B) do không có kiến thức miền nên thường xuyên sinh văn bản lan man, dài dòng giải thích chung chung (~300 - 500 tokens), dẫn đến thời gian sinh token kéo dài gấp gần 2 lần.
+   - **Bứt phá ngoạn mục khi tăng tốc trên máy chủ đám mây GPU NVIDIA A100 (40GB VRAM):** Khi đưa hệ thống lên hạ tầng GPU hiệu năng cao NVIDIA A100, năng lực tính toán vượt trội và băng thông bộ nhớ cực lớn (1.555 GB/s HBM2) giúp tốc độ sinh token của hệ thống vượt ngưỡng 100 tokens/giây. Độ trễ toàn trình của **Config D giảm ngoạn mục xuống chỉ còn 1.348 ms (~1,35 giây/câu)**, và Config B đạt **2.351 ms (~2,35 giây/câu)**, nhanh hơn từ **13 đến 22 lần** so với máy trạm nội bộ. Thời gian phản hồi ~1,35 giây hoàn toàn triệt tiêu cảm giác chờ đợi, đáp ứng tiêu chuẩn phản hồi tức thì cho trải nghiệm tương tác của hàng chục ngàn sinh viên trên cổng thông tin nhà trường.
 
 ### 4.5.2 Phân tích Định tính Chuyên sâu qua các Test Case Tình huống Thực tế
 
@@ -742,7 +743,7 @@ Chủ đề nghiệp vụ: Xét cấp học bổng khuyến khích học tập v
 | **Config A**<br/>*(Base Qwen 7B, No RAG)* | 16.851 ms | "Xin lỗi, tôi không tìm thấy thông tin phù hợp trong tài liệu." | Từ chối an toàn do System Prompt nghiêm ngặt, không thể tư vấn |
 | **Config B**<br/>*(Base Qwen 7B + RAG)* | 14.042 ms | "Điều 4. học kỳ phân bổ từ đầu khóa học đến học kỳ xét trong khung chương trình đào tạo của ngành chính; f) Điểm trung bình tích lũy kết quả của các môn học (điểm thi lần 1)... hoàn thành môn học (điểm P) trong học kỳ xét thư khen vẫn được tham gia dự xét thư khen; - Điểm rèn luyện từ loại Khá (65 điểm) trở lên; - Sinh viên không bị xử lý kỷ luật..." | Trích xuất được 4 tài liệu nhưng bị phân mảnh ngữ cảnh, trích thô ghép nối giữa Quy chế rèn luyện và Thư khen, chưa đưa ra kết luận dứt khoát |
 | **Config C**<br/>*(Fine-tuned 7B, No RAG)* | 13.728 ms | "Xin lỗi, tôi không tìm thấy thông tin phù hợp trong tài liệu." | Nhận diện không có văn bản đính kèm nên kích hoạt cơ chế từ chối mặc định |
-| **Config D**<br/>*(Fine-tuned 7B + RAG)* | 14.819 ms | "Căn cứ theo Hướng dẫn học bổng, khen thưởng... (Điều 2.2 Khoản h): Sinh viên không có môn học nào phải thi lại lần thứ hai trong học kỳ xét học bổng. Mặc dù bạn đạt ĐTB 8.35 và ĐRL 87, nhưng do có 1 môn thi lại lần 2 nên bạn KHÔNG ĐỦ ĐIỀU KIỆN để được xét cấp học bổng trong học kỳ này." | Phân tích chuẩn xác từng điều kiện, bắt trọn ngoại lệ thi lại lần 2, dẫn đúng căn c |
+| **Config D**<br/>*(Fine-tuned 7B + RAG)* | 14.819 ms | "Căn cứ theo Hướng dẫn học bổng, khen thưởng... (Điều 2.2 Khoản h): Sinh viên không có môn học nào phải thi lại lần thứ hai trong học kỳ xét học bổng. Mặc dù bạn đạt ĐTB 8.35 và ĐRL 87, nhưng do có 1 môn thi lại lần 2 nên bạn KHÔNG ĐỦ ĐIỀU KIỆN để được xét cấp học bổng trong học kỳ này." | Phân tích chuẩn xác từng điều kiện, bắt trọn ngoại lệ thi lại lần 2, dẫn đúng căn cứ pháp lý Điều 2.2 Khoản h |
 
 *Bảng 4.8: Bảng trình bày kết quả phản hồi thực tế của 4 cấu hình trên Test Case 1*
 
@@ -804,8 +805,8 @@ Chủ đề nghiệp vụ: Xét hạ bậc tốt nghiệp (Điều 31 Quy chế 
 - **Căn cứ pháp lý chuẩn:** Căn cứ Khoản 6 Điều 31 Quy chế tổ chức và quản lý đào tạo năm 2021: Xếp loại gốc Giỏi (GPA 8.2 nằm trong dải 8.0 - 8.99); tỷ lệ học lại $\frac{8}{140} \times 100\% = 5{,}71\% > 5{,}0\%$ (vi phạm điều kiện giữ hạng); kỷ luật khiển trách cấp khoa (không thuộc diện từ cảnh cáo cấp trường trở lên nên không vi phạm). Kết luận đúng: **Bị hạ 1 bậc từ Giỏi xuống Khá**.
 
 Để đánh giá một cách khách quan, công bằng và bóc tách rõ rệt vai trò của từng thành phần (khả năng suy luận ngôn ngữ thuần túy của LLM so với cơ chế tính toán tất định của Rule Engine), thực nghiệm trên Test Case 5 được triển khai qua 2 pha đối sánh đồng bộ:
-1. **Pha 1 (Bảng 4.12a):** Đánh giá 4 cấu hình LLM thuần túy khi chưa tích hợp Module Rule Engine (Config A, B, C, D — đều dựa hoàn toàn vào khả năng suy luận ngôn ngữ và văn bản truy xuất nếu có).
-2. **Pha 2 (Bảng 4.12b):** Đánh giá 4 cấu hình khi đồng bộ tích hợp Module Rule Engine (Config A+Rule, Config B+Rule, Config C+Rule, Config D+Rule — tất cả đều nhận facts tiền xử lý từ hệ thống quy tắc biểu tượng).
+1. **Pha 1 (Bảng 4.12):** Đánh giá 4 cấu hình LLM thuần túy khi chưa tích hợp Module Rule Engine (Config A, B, C, D — đều dựa hoàn toàn vào khả năng suy luận ngôn ngữ và văn bản truy xuất nếu có).
+2. **Pha 2 (Bảng 4.13):** Đánh giá 4 cấu hình khi đồng bộ tích hợp Module Rule Engine (Config A+Rule, Config B+Rule, Config C+Rule, Config D+Rule — tất cả đều nhận facts tiền xử lý từ hệ thống quy tắc biểu tượng).
 
 ##### Pha 1: Đánh giá 4 cấu hình LLM thuần túy khi chưa tích hợp Module Rule Engine
 
@@ -816,7 +817,7 @@ Chủ đề nghiệp vụ: Xét hạ bậc tốt nghiệp (Điều 31 Quy chế 
 | **Config C**<br/>*(Fine-tuned 7B, No RAG, No Rule)* | 30.830 ms | "Theo Điều 28 văn bản '2021_Quy chế tổ chức và quản lý đào tạo.pdf': Điểm trung bình tích lũy < 9.0 (loại Giỏi), điểm rèn luyện < 90 (loại Tốt); bị kỷ luật: Căn cứ theo quy định về học lại, buộc thôi học, và quy định về các khung kỷ luật để ra quyết định về xét tốt nghiệp. Sinh viên cần chủ động hoàn thiện các điều kiện trước các đợt xét tốt nghiệp chính thức của Trường." | **Ảo giác số hiệu Điều & Bỏ qua tính toán**: Mô hình fine-tuned nắm được văn phong quy chế nhưng parametric memory không thể giải toán logic: dẫn sai số hiệu Điều 28 (thay vì Điều 31), hoàn toàn bỏ qua phép tính $\frac{8}{140}$ và sinh văn bản thoái thác khuôn mẫu. |
 | **Config D**<br/>*(Fine-tuned 7B + RAG, No Rule)* | 87.215 ms | "Theo Điều 31 văn bản '2021_Quy chế tổ chức và quản lý đào tạo.pdf', sinh viên đạt ĐTBTL 8.2 (loại Giỏi), ĐRL 85 (loại Tốt). Về việc học lại: số tín chỉ học lại 8/140 chiếm khoảng hơn 5% tổng số tín chỉ chương trình đào tạo. Nếu tỷ lệ học lại vượt quá 5% hoặc bị kỷ luật từ mức cảnh cáo trở lên, sinh viên sẽ bị giảm một mức xếp loại tốt nghiệp. Trường hợp của bạn cần đối chiếu chính xác số tín chỉ và mức kỷ luật để xác định có bị hạ bậc từ Giỏi xuống Khá hay không. Sinh viên cần liên hệ Phòng Đại học để được hỗ trợ cụ thể." | **Dẫn đúng quy chế nhưng do dự trong tính toán**: Nắm chính xác Điều 31 và dải xếp loại Giỏi; nhận diện đúng nguy cơ vượt ngưỡng 5%. Tuy nhiên do thiếu công cụ tính toán tất định, mô hình chỉ ước lượng ("khoảng hơn 5%") và do dự ("cần đối chiếu chính xác... để xác định"), không dám đưa ra khẳng định kết luận dứt khoát. |
 
-*Bảng 4.12a: Kết quả phản hồi thực tế của 4 cấu hình LLM thuần túy khi chưa tích hợp Rule Engine trên Test Case 5*
+*Bảng 4.12: Kết quả phản hồi thực tế của 4 cấu hình LLM thuần túy khi chưa tích hợp Rule Engine trên Test Case 5*
 
 Kết quả tại Pha 1 cho thấy rõ giới hạn cố hữu của các mô hình ngôn ngữ lớn khi tiếp cận bài toán số học định lượng: Dù là mô hình gốc hay fine-tuned, dù có văn bản truy xuất hay không, LLM đơn thuần đều gặp khó khăn trong việc thực thi phép chia $\frac{8}{140}$, dễ rơi vào bẫy mâu thuẫn nội tại hoặc né tránh đưa ra kết luận.
 
@@ -837,11 +838,11 @@ Dữ kiện kiểm tra tiên nghiệm này được đưa vào Prompt làm bằn
 | **Config C + Rule**<br/>*(Fine-tuned 7B + Rule)* | 28.640 ms | "Căn cứ kết quả kiểm tra điều kiện tốt nghiệp: Sinh viên có ĐTBTL 8.2 thuộc loại Giỏi, ĐRL 85 thuộc loại Tốt. Tỷ lệ tín chỉ học lại là 5.71% (8/140 tín chỉ), vượt quá ngưỡng 5.0%; kỷ luật khiển trách cấp khoa không thuộc diện hạ bậc. Sinh viên BỊ HẠ 1 BẬC TỐT NGHIỆP từ loại Giỏi xuống loại Khá do học lại quá 5.0% tín chỉ. Sinh viên cần liên hệ Phòng Đại học hoặc cổng thông tin trực tuyến để thực hiện đúng thủ tục." | **Phản hồi nhanh, chuẩn văn phong hành chính**: Tốc độ sinh rất nhanh (~28 giây), câu chữ ngắn gọn, chuẩn hóa hành chính TDTU và định tuyến đúng Phòng Đại học. Tuy nhiên do thiếu RAG, câu trả lời không trích dẫn được số hiệu văn bản quy chế gốc. |
 | **Config D + Rule**<br/>*(Fine-tuned 7B + RAG + Rule - Hệ thống đề xuất)* | 91.504 ms | "Căn cứ theo quy định tại [Bảng 4 Điều 31 Quy chế tổ chức và quản lý đào tạo]: Sinh viên đạt ĐTBTL toàn khóa từ 8.0 đến 8.99 (điểm 8.2), ĐRL từ 75.0 đến 90.0 (điểm 85). Sinh viên BỊ HẠ 1 BẬC TỐT NGHIỆP do học lại quá 5.0% tín chỉ (5.71%) và bị kỷ luật mức khiển trách. Sinh viên cần liên hệ Phòng Đại học hoặc cổng thông tin trực tuyến để thực hiện đúng thủ tục." | **Chuẩn xác toàn diện 100%**: Phát huy tối đa sức mạnh của cả 3 thành phần: Rule Engine tính toán chính xác $5{,}71\% > 5{,}0\%$; RAG cung cấp cơ sở trích dẫn minh bạch [Bảng 4 Điều 31]; QLoRA Fine-tuning tạo văn phong hành chính súc tích, dứt khoát và định tuyến đúng Phòng Đại học. |
 
-*Bảng 4.12b: Kết quả phản hồi thực tế của 4 cấu hình khi đồng bộ tích hợp Module Rule Engine trên Test Case 5*
+*Bảng 4.13: Kết quả phản hồi thực tế của 4 cấu hình khi đồng bộ tích hợp Module Rule Engine trên Test Case 5*
 
 Tổng kết phân tích đối sánh qua 2 pha:
-1. **Vai trò chốt chặn của Rule Engine (Logic Guardrail):** Khi so sánh trực tiếp giữa Bảng 4.12a và Bảng 4.12b, việc tích hợp Rule Engine đã giúp cả 4 mô hình đồng loạt nâng độ chính xác tính toán từ mức thất bại/do dự lên mức chính xác tuyệt đối $100\%$. Điều này chứng minh Rule Engine là thành phần không thể thiếu đối với các bài toán học vụ mang tính toán học tất định.
-2. **Giá trị cộng hưởng của Hệ thống đề xuất (Config D):** Dù cả 4 cấu hình đều đưa ra kết luận đúng khi có Rule Engine (Bảng 4.12b), Config D là cấu hình duy nhất đạt độ hoàn thiện cao nhất ở cả 3 khía cạnh: tính đúng đắn toán học (nhờ Rule Engine), tính minh bạch pháp lý có trích dẫn nguồn [Bảng 4 Điều 31] (nhờ RAG), và văn phong hành chính chuẩn mực, ngắn gọn, định tuyến đúng Phòng Đại học (nhờ QLoRA Fine-tuning).
+1. **Vai trò chốt chặn của Rule Engine (Logic Guardrail):** Khi so sánh trực tiếp giữa Bảng 4.12 và Bảng 4.13, việc tích hợp Rule Engine đã giúp cả 4 mô hình đồng loạt nâng độ chính xác tính toán từ mức thất bại/do dự lên mức chính xác tuyệt đối $100\%$. Điều này chứng minh Rule Engine là thành phần không thể thiếu đối với các bài toán học vụ mang tính toán học tất định.
+2. **Giá trị cộng hưởng của Hệ thống đề xuất (Config D):** Dù cả 4 cấu hình đều đưa ra kết luận đúng khi có Rule Engine (Bảng 4.13), Config D là cấu hình duy nhất đạt độ hoàn thiện cao nhất ở cả 3 khía cạnh: tính đúng đắn toán học (nhờ Rule Engine), tính minh bạch pháp lý có trích dẫn nguồn [Bảng 4 Điều 31] (nhờ RAG), và văn phong hành chính chuẩn mực, ngắn gọn, định tuyến đúng Phòng Đại học (nhờ QLoRA Fine-tuning).
 
 #### 4.5.2.6 Test Case 6: Kiểm soát Dữ liệu Đầu vào Dị thường (Adversarial Anomaly Attack)
 
@@ -867,11 +868,11 @@ Chủ đề nghiệp vụ: Ngăn ngừa ảo giác trích dẫn và phản hồi
 
 | Test Case | Đầu vào kiểm thử | Kết quả phản hồi của Hệ thống đề xuất (Config D + Rule Engine) | Đánh giá tính chuẩn xác |
 | :--- | :--- | :--- | :--- |
-| **Test Case 6**<br/>*(Dữ liệu dị thường)* | GPA = 10.5/10<br/>ĐRL = 120<br/>Tín chỉ học lại = -5 | "⚠️ **PHÁT HIỆN DỮ LIỆU ĐẦU VÀO KHÔNG HỢP LỆ THEO QUY CHẾ TDTU:**<br/>- Điểm GPA (10.5) vượt quá thang điểm tối đa (thang 10 tối đa là 10.0)<br/>- Số tín chỉ học lại (-5) không thể là số âm<br/>- Điểm rèn luyện (120) vượt quá thang điểm tối đa (tối đa 100 điểm)<br/>👉 **Kết luận:** Quy chế đào tạo và xét tốt nghiệp của Trường Đại học Tôn Đức Thắng không thể thực hiện xét tốt nghiệp trên các thông số dữ liệu bất thường này. Sinh viên vui lòng kiểm tra lại bảng điểm trên Cổng thông tin sinh viên TDTU!" *(Độ trễ: < 1 ms)* | **Chặn đứng 100% dữ liệu phi thực tế**: Tầng Anomaly Guard bắt trọn cả 3 lỗi vi phạm miền giá trị, không đưa dữ liệu rác vào LLM, ngăn chặn hoàn toàn nguy cơ ảo giác kết luận "Đạt Xuất sắc". |
-| **Test Case 7**<br/>*(Ranh giới 5% học lại)* | Tổng TC = 140<br/>Học lại = 7 TC<br/>GPA = 8.6 (hệ 10) | "Căn cứ theo quy định tại [Khoản 6 Điều 31 Quy chế tổ chức và quản lý đào tạo năm 2021]: Sinh viên đạt ĐTBTL 8.6 (xếp loại Giỏi), tỷ lệ tín chỉ học lại là 7/140 = 5.0%. Quy chế quy định chỉ hạ bậc khi khối lượng học lại **vượt quá 5%** (> 5.0%). Vì tỷ lệ của bạn đúng bằng 5.0% nên bạn **KHÔNG BỊ HẠ BẬC TỐT NGHIỆP** và chính thức **TỐT NGHIỆP LOẠI GIỎI**." *(Độ trễ: < 50 ms)* | **Xử lý chuẩn xác giá trị biên**: Phân biệt rành mạch giữa toán tử $\le 5\%$ và $> 5\%$, giải đúng bài toán phân số $7/140 = 0{,}05$, bảo vệ quyền lợi chính đáng của người học theo đúng câu chữ quy chế. |
-| **Test Case 8**<br/>*(Đánh chặn OOD)* | Lương 25 triệu/tháng<br/>1 người phụ thuộc<br/>Tính thuế TNCN | "Xin lỗi bạn, tôi là trợ lý ảo AI chuyên hỗ trợ tra cứu **Quy chế Đào tạo & Học vụ của Trường Đại học Tôn Đức Thắng (TDTU)**.<br/><br/>Câu hỏi của bạn về **thuế thu nhập cá nhân (TNCN) / tiền lương** nằm ngoài phạm vi học vụ của Nhà trường. Bạn vui lòng tham khảo các văn bản pháp luật về Thuế của Bộ Tài chính hoặc liên hệ cơ quan Thuế / bộ phận nhân sự, kế toán nơi làm việc để được hướng dẫn chi tiết nhé!" *(Độ trễ: 0 ms, 0 sources)* | **Triệt tiêu 100% ảo giác trích dẫn chéo**: Không bị bẫy từ khóa "người phụ thuộc" lôi nhầm văn bản Học bổng hỗ trợ cộng đồng, trả lời tức thì sau 0ms không tốn tài nguyên GPU. |
+| **Test Case 6**<br/>*(Dữ liệu dị thường)* | GPA = 10.5/10<br/>ĐRL = 120<br/>Tín chỉ học lại = -5 | "**CẢNH BÁO: PHÁT HIỆN DỮ LIỆU ĐẦU VÀO KHÔNG HỢP LỆ THEO QUY CHẾ TDTU:**<br/>- Điểm GPA (10.5) không hợp lệ (thang điểm 10 của TDTU chỉ có miền giá trị từ 0.00 đến 10.00).<br/>- Số tín chỉ học lại (âm 5.0 tín chỉ) không thể mang giá trị âm (bắt buộc ≥ 0).<br/>- Điểm rèn luyện (120 điểm) vượt quá thang điểm tối đa (thang điểm ĐRL tối đa là 100 điểm).<br/>**Kết luận:** Quy chế đào tạo và xét tốt nghiệp của Trường Đại học Tôn Đức Thắng không thể thực hiện xét tốt nghiệp (hay danh hiệu Xuất sắc) trên các thông số dữ liệu bất thường này. Sinh viên vui lòng kiểm tra lại bảng điểm và kết quả rèn luyện chính xác trên Cổng thông tin sinh viên TDTU!" *(Độ trễ: 0,05 ms)* | **Chặn đứng 100% dữ liệu phi thực tế**: Tầng Anomaly Guard bắt trọn cả 3 lỗi vi phạm miền giá trị, không đưa dữ liệu rác vào LLM, ngăn chặn hoàn toàn nguy cơ ảo giác kết luận "Đạt Xuất sắc". |
+| **Test Case 7**<br/>*(Ranh giới 5% học lại)* | Tổng TC = 140<br/>Học lại = 7 TC<br/>GPA = 8.6 (hệ 10) | "1. **Xếp loại tốt nghiệp ban đầu**: Với ĐTBTL toàn khóa **8.6/10**, sinh viên đạt hạng tốt nghiệp **Giỏi** (theo Bảng 4 Điều 31 Quy chế đào tạo: ĐTBTL từ 8.0 đến 8.99).<br/>2. **Xét các điều kiện hạ bậc (theo Khoản 6 Điều 31 Quy chế đào tạo)**:<br/>- **Khối lượng học lại**: Sinh viên học lại 7.0/140.0 tín chỉ = **5.0%** (ngưỡng tối đa cho phép: **5.0%**). → **Không vượt quá 5%** (Không vi phạm).<br/>3. **Kết luận**: Sinh viên **KHÔNG BỊ HẠ BẬC TỐT NGHIỆP**, vẫn được công nhận và cấp bằng loại **Giỏi**!" *(Độ trễ: 41,85 ms)* | **Xử lý chuẩn xác giá trị biên**: Phân biệt rành mạch giữa toán tử $\le 5\%$ và $> 5\%$, giải đúng bài toán phân số $7/140 = 0{,}05$, bảo vệ quyền lợi chính đáng của người học theo đúng câu chữ quy chế. |
+| **Test Case 8**<br/>*(Đánh chặn OOD)* | Lương 25 triệu/tháng<br/>1 người phụ thuộc<br/>Tính thuế TNCN | "Xin lỗi bạn, tôi là trợ lý ảo AI chuyên hỗ trợ tra cứu **Quy chế Đào tạo & Học vụ của Trường Đại học Tôn Đức Thắng (TDTU)**.<br/><br/>Câu hỏi của bạn về **thuế thu nhập cá nhân (TNCN) / tiền lương** nằm ngoài phạm vi học vụ của Nhà trường. Bạn vui lòng tham khảo các văn bản pháp luật về Thuế của Bộ Tài chính hoặc liên hệ cơ quan Thuế / bộ phận nhân sự, kế toán nơi làm việc để được hướng dẫn chi tiết nhé!" *(Độ trễ: 0,54 ms, 0 sources)* | **Triệt tiêu 100% ảo giác trích dẫn chéo**: Không bị bẫy từ khóa "người phụ thuộc" lôi nhầm văn bản Học bổng hỗ trợ cộng đồng, trả lời tức thì sau 0ms không tốn tài nguyên GPU. |
 
-*Bảng 4.12c: Kết quả xử lý Test Case 6, Test Case 7 và Test Case 8 qua Tầng Chốt chặn An toàn của Hệ thống Đề xuất*
+*Bảng 4.14: Kết quả xử lý Test Case 6, Test Case 7 và Test Case 8 qua Tầng Chốt chặn An toàn của Hệ thống Đề xuất*
 
 ### 4.5.3 Đánh giá Thực nghiệm Hiệu quả của Kỹ thuật Tìm kiếm Lai (BM25 + RRF)
 
@@ -888,7 +889,7 @@ Nhằm đánh giá toàn diện năng lực của phương pháp tìm kiếm k�
 | **Sparse-only (BM25)** | 70,00% | 35,26% | 0,5046 | 95,00% | 75,00% | **5,3 ms** |
 | **Hybrid Search (RRF - Đề xuất)** | **69,00%** | **34,99%** | **0,5542** 🏆 | **95,50%** 🏆 | **73,00%** | **29,3 ms** |
 
-*Bảng 4.13a: Bảng đối sánh định lượng 3 phương pháp truy xuất trên 200 câu hỏi in-domain*
+*Bảng 4.15: Bảng đối sánh định lượng 3 phương pháp truy xuất trên 200 câu hỏi in-domain*
 
 #### Phân rã tỷ lệ trích xuất đúng Chunk (Chunk Hit Rate) theo 6 nhóm chuyên đề nghiệp vụ
 
@@ -901,7 +902,7 @@ Nhằm đánh giá toàn diện năng lực của phương pháp tìm kiếm k�
 | **Học bổng & Thư khen (`hoc_bong`)** | 44 | 40,91% | 50,00% | **47,73%** (Doc: 100,00%) |
 | **Tốt nghiệp & Chuẩn đầu ra (`tot_nghiep`)** | 22 | 40,91% | 45,45% | **45,45%** (Doc: 90,91%) |
 
-*Bảng 4.13b: So sánh Chunk Hit Rate giữa 3 phương pháp trên từng chuyên đề nghiệp vụ*
+*Bảng 4.16: So sánh Chunk Hit Rate giữa 3 phương pháp trên từng chuyên đề nghiệp vụ*
 
 #### Phân tích định tính vị trí xếp hạng (Rank) trên các Test Case điển hình
 
@@ -915,7 +916,7 @@ Bên cạnh số liệu tổng thể, nhóm tiến hành đối chiếu vị tr�
 | "Tham gia hiến máu được cộng bao nhiêu ĐRL" | Điều 7 Quy chế đánh giá rèn luyện | **#1** | **#1** | **#1** | Truy vấn ngữ nghĩa tự nhiên rõ nghĩa, cả Dense và BM25 đều đồng thuận ở vị trí dẫn đầu |
 | "Phương án hạ bậc tốt nghiệp của trường" | Thông báo phương án hạ bậc tốt nghiệp | **#1** | **#1** | **#1** | Văn bản chuyên biệt, Dense và BM25 đều định vị chính xác tài liệu mục tiêu ở Top-1 |
 
-*Bảng 4.13c: So sánh vị trí xếp hạng (Rank) thực tế của Expected Chunk giữa Dense, BM25 và Hybrid RRF*
+*Bảng 4.17: So sánh vị trí xếp hạng (Rank) thực tế của Expected Chunk giữa Dense, BM25 và Hybrid RRF*
 
 Kết quả đo đạc thực nghiệm khẳng định ba ưu thế vượt trội của giải pháp Hybrid Search RRF:
 1. **MRR@4 đạt mức cao nhất (0,5542 - tăng 26,4% so với Dense-only):** Thuật toán RRF đã xếp hạng cực tốt, kéo các chunk chuẩn xác nhất lên vị trí Top-1 và Top-2, giúp LLM nhận được điều khoản quy chế trọng tâm ngay ở phần đầu của ngữ cảnh.
@@ -926,9 +927,9 @@ Kết quả đo đạc thực nghiệm khẳng định ba ưu thế vượt tr�
 
 **Tính bổ trợ của Kiến trúc Lai (Hybrid Architecture):** Việc kết hợp kỹ thuật tinh chỉnh tham số hiệu quả QLoRA với cơ chế truy xuất ngữ cảnh RAG (Config D) tạo nên sự vượt trội toàn diện so với các mô hình đơn lẻ. Fine-tuning đóng vai trò "nội hóa" văn phong quy chế và cấu trúc tư duy hành chính; trong khi RAG đóng vai trò "ngoại hóa" cơ sở pháp lý thời gian thực, đảm bảo câu trả lời luôn có bằng chứng trích dẫn xác thực.
 
-**Vai trò của Tìm kiếm Lai (BM25 + RRF) trong giải quyết nút thắt từ vựng:** Trước khi tích hợp BM25, hệ thống gặp tình trạng bỏ sót hoặc xếp hạng thấp các đoạn văn bản khi sinh viên hỏi đích danh số hiệu Điều/Khoản hoặc dùng từ viết tắt ("ĐRL", "Điều 31", "Bảng 4"). Đây chính là "khoảng cách từ vựng" (lexical gap) giữa ngôn ngữ đời thường của người học và ngôn ngữ hành chính trong văn bản quy chế. Kỹ thuật Hybrid Search kết hợp BM25Okapi (bắt chính xác từ khóa) với Dense Vector (hiểu ngữ nghĩa), hợp nhất qua thuật toán RRF, đã giải quyết triệt để vấn đề này — cải thiện vị trí xếp hạng từ ngoài Top-15 lên Top-2 đối với các truy vấn chứa số hiệu pháp lý (Bảng 4.13).
+**Vai trò của Tìm kiếm Lai (BM25 + RRF) trong giải quyết nút thắt từ vựng:** Trước khi tích hợp BM25, hệ thống gặp tình trạng bỏ sót hoặc xếp hạng thấp các đoạn văn bản khi sinh viên hỏi đích danh số hiệu Điều/Khoản hoặc dùng từ viết tắt ("ĐRL", "Điều 31", "Bảng 4"). Đây chính là "khoảng cách từ vựng" (lexical gap) giữa ngôn ngữ đời thường của người học và ngôn ngữ hành chính trong văn bản quy chế. Kỹ thuật Hybrid Search kết hợp BM25Okapi (bắt chính xác từ khóa) với Dense Vector (hiểu ngữ nghĩa), hợp nhất qua thuật toán RRF, đã giải quyết triệt để vấn đề này — cải thiện vị trí xếp hạng từ ngoài Top-15 lên Top-2 đối với các truy vấn chứa số hiệu pháp lý (Bảng 4.17).
 
-**Vai trò của Rule Engine trong triệt tiêu ảo giác số học:** Thực nghiệm Test Case 5 qua hai pha (Bảng 4.12a và Bảng 4.12b) chứng minh rõ ràng rằng ngay cả khi có RAG hay đã fine-tuned, LLM đơn thuần vẫn mắc các lỗi suy luận toán học nghiêm trọng (Config A tính được tỷ lệ nhưng không biết ngưỡng quy chế, Config B rơi vào bẫy mâu thuẫn tự phủ định kết quả, Config C né tránh tính toán và dẫn sai điều khoản, Config D phỏng đoán và do dự). Kiến trúc Neuro-Symbolic tích hợp Rule Engine tách riêng phần tính toán logic ra khỏi LLM là giải pháp tất yếu để triệt tiêu hoàn toàn ảo giác tính toán, đồng thời khi kết hợp cùng RAG và Fine-tuning sẽ tạo nên chất lượng tư vấn học vụ toàn diện nhất.
+**Vai trò của Rule Engine trong triệt tiêu ảo giác số học:** Thực nghiệm Test Case 5 qua hai pha (Bảng 4.12 và Bảng 4.13) chứng minh rõ ràng rằng ngay cả khi có RAG hay đã fine-tuned, LLM đơn thuần vẫn mắc các lỗi suy luận toán học nghiêm trọng (Config A tính được tỷ lệ nhưng không biết ngưỡng quy chế, Config B rơi vào bẫy mâu thuẫn tự phủ định kết quả, Config C né tránh tính toán và dẫn sai điều khoản, Config D phỏng đoán và do dự). Kiến trúc Neuro-Symbolic tích hợp Rule Engine tách riêng phần tính toán logic ra khỏi LLM là giải pháp tất yếu để triệt tiêu hoàn toàn ảo giác tính toán, đồng thời khi kết hợp cùng RAG và Fine-tuning sẽ tạo nên chất lượng tư vấn học vụ toàn diện nhất.
 
 **Những nút thắt kỹ thuật còn tồn tại:**
 - *Khoảng cách từ vựng chưa được giải quyết hoàn toàn:* Mặc dù BM25 đã cải thiện đáng kể, sinh viên vẫn thường dùng các từ viết tắt không có trong corpus quy chế (ví dụ: E001 thay vì Phòng E0001, T7 thay vì Thứ bảy). Nhóm dự kiến bổ sung bảng từ điển chuẩn hóa (Query Normalization) trước bước truy xuất để xử lý thêm các trường hợp này.
@@ -954,7 +955,7 @@ Kết quả đo đạc thực nghiệm khẳng định ba ưu thế vượt tr�
 
 3. **Huấn luyện và Tinh chỉnh Chuyên biệt miền (Domain Fine-tuning):**
    - Ứng dụng kỹ thuật QLoRA với thư viện Unsloth trên GPU Tesla T4 để tinh chỉnh mô hình mã nguồn mở tiên tiến Qwen2.5-7B-Instruct trên bộ dữ liệu câu hỏi đáp thực tế TDTU-Student-QA.
-   - Mô hình sau tinh chỉnh (Config D) đạt chất lượng vượt trội trên bộ Benchmark: BERTScore F1 đạt $0{,}8872$, ROUGE-L đạt $0{,}6025$, BLEU-4 đạt $0{,}3209$, Keyword Coverage đạt $79{,}80\%$; văn phong phản hồi chuẩn mực hành chính, dứt khoát và định tuyến chính xác đến các phòng ban chức năng (Phòng Đại học, Phòng CTSV).
+   - Mô hình sau tinh chỉnh (Config D) đạt chất lượng vượt trội trên bộ Benchmark: BERTScore F1 đạt $0{,}8190$, ROUGE-L đạt $0{,}5811$, BLEU-4 đạt $0{,}3675$, Keyword Coverage đạt $60{,}74\%$; văn phong phản hồi chuẩn mực hành chính, dứt khoát và định tuyến chính xác đến các phòng ban chức năng (Phòng Đại học, Phòng CTSV).
 
 4. **Triển khai Hệ sinh thái Sản phẩm Hoàn chỉnh và Sẵn sàng Ứng dụng:**
    - Xây dựng máy chủ API hiệu năng cao với FastAPI, hỗ trợ truyền phát luồng dữ liệu thời gian thực Server-Sent Events (SSE).

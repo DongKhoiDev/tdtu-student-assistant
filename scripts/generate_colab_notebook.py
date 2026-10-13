@@ -37,15 +37,15 @@ def create_notebook():
     add_md("""# 🎓 TDTU Student Assistant — Cloud GPU Backend Server & Benchmark Evaluation
 Notebook này cung cấp quy trình trọn gói để triển khai hệ thống trợ lý học vụ sinh viên TDTU trên Google Colab GPU (Tesla T4 hoặc NVIDIA A100):
 
-- ⚡ **Khởi tạo môi trường & Vector Store:** Clone repository từ GitHub, cài đặt dependencies, khởi tạo ChromaDB Vector Store từ 621 chunks quy chế học vụ.
-- 🦙 **Hạ tầng Ollama & Qwen2.5:7B:** Khởi chạy dịch vụ Ollama nền tảng GPU, tải Base Model (`qwen2.5:7b`).
-- 🔄 **Ghép LoRA & Tạo Model Fine-Tuned:** Kéo LoRA Adapter từ Hugging Face Hub, hợp nhất sang 4-bit GGUF siêu tốc qua Unsloth và nạp model `qwen2.5-tdtu` vào Ollama.
+- ⚡ **Khởi tạo môi trường & Fast-Load Google Drive:** Tự động kết nối Google Drive để nạp siêu tốc Model Weights (Base Model + Fine-Tuned GGUF) trong dưới 1 phút. Khởi tạo ChromaDB Vector Store từ 621 chunks quy chế học vụ.
+- 🦙 **Hạ tầng Ollama & Qwen2.5:7B:** Khởi chạy dịch vụ Ollama nền tảng GPU, nạp Base Model (`qwen2.5:7b`) từ Drive trong ~15s (hoặc fallback kéo online).
+- 🔄 **Nạp Model Fine-Tuned (`qwen2.5-tdtu`):** Đăng ký trực tiếp model GGUF 4-bit từ Drive trong ~20s, tiết kiệm ~20 phút hợp nhất LoRA qua Unsloth.
 - 🚀 **Khởi chạy FastAPI Backend:** Cung cấp API RAG hoàn chỉnh tích hợp Hybrid Search (Dense + BM25) và Rule Engine.
 - 🌐 **Mở Cloudflare Tunnel (Tùy chọn 1):** Cung cấp Public HTTPS Endpoint kết nối tức thì với Frontend Web React hoặc Discord Bot.
 - 📊 **Benchmark 4 Cấu hình A/B/C/D (Tùy chọn 2):** Đánh giá tự động trên 225 câu hỏi chuẩn hóa của tập test, đo lường toàn diện BLEU-4, ROUGE-1/2/L, BERTScore F1, Chunk Hit Rate và Latency.""")
 
     # CELL 1: Markdown
-    add_md("""## ⚡ BƯỚC 1: Kiểm tra Phần cứng GPU & Clone Mã nguồn từ GitHub""")
+    add_md("""## ⚡ BƯỚC 1: Kết nối Google Drive, Kiểm tra GPU & Clone Mã nguồn từ GitHub""")
 
     # CELL 2: Code
     add_code("""# 1. Kiểm tra cấu hình phần cứng GPU được cấp phát
@@ -53,14 +53,25 @@ Notebook này cung cấp quy trình trọn gói để triển khai hệ thống 
 
 import os, subprocess, time, yaml
 
-# 2. Dọn dẹp thư mục cũ và clone mã nguồn mới nhất từ GitHub
+# 2. Tự động kết nối Google Drive để nạp siêu tốc Model Weights & Checkpoints (nếu có)
+try:
+    from google.colab import drive
+    if not os.path.exists('/content/drive/MyDrive'):
+        print("⏳ Đang kết nối Google Drive (nhấn 'Connect to Google Drive' nếu có popup)...")
+        drive.mount('/content/drive')
+    else:
+        print("✅ Google Drive đã được kết nối sẵn!")
+except Exception as e:
+    print(f"⚠️ Không thể kết nối Google Drive ({e}). Hệ thống sẽ fallback tự động tải online khi cần.")
+
+# 3. Dọn dẹp thư mục cũ và clone mã nguồn mới nhất từ GitHub
 !rm -rf /content/tdtu-student-assistant
-print("⏳ Đang clone mã nguồn từ GitHub với Token xác thực...")
+print("\\n⏳ Đang clone mã nguồn từ GitHub với Token xác thực...")
 !git clone https://***REMOVED***@github.com/DongKhoiDev/tdtu-student-assistant.git /content/tdtu-student-assistant
 
 %cd /content/tdtu-student-assistant
 
-# 3. Cập nhật config.yaml để sử dụng model qwen2.5:7b trên môi trường GPU
+# 4. Cập nhật config.yaml để sử dụng model qwen2.5:7b trên môi trường GPU
 with open("configs/config.yaml", "r", encoding="utf-8") as f:
     cfg = yaml.safe_load(f)
 cfg["model"]["ollama_model"] = "qwen2.5:7b"
@@ -89,23 +100,42 @@ print("\\n⏳ Đang khởi tạo ChromaDB Vector Store từ data/processed/chunk
 print("✅ Cơ sở tri thức ChromaDB Vector Store đã sẵn sàng!")""")
 
     # CELL 5: Markdown
-    add_md("""## 🦙 BƯỚC 3: Cài đặt Ollama & Tải Base Model (Qwen2.5:7B)""")
+    add_md("""## 🦙 BƯỚC 3: Cài đặt Ollama & Nạp Base Model (Qwen2.5:7B)
+Hệ thống tự động kiểm tra mô hình `qwen2.5:7b` đã sao lưu trên Google Drive:
+- **Nếu có trên Google Drive:** Sao chép trực tiếp vào bộ nhớ đệm Ollama local SSD trong **~15-20 giây** (nhanh gấp nhiều lần kéo từ mạng).
+- **Nếu chưa có:** Tự động fallback tải trực tiếp qua `ollama pull qwen2.5:7b`.""")
 
     # CELL 6: Code
-    add_code("""import subprocess, time, requests
+    add_code("""import os, subprocess, time, requests, shutil
 
 # 1. Cài đặt zstd và dịch vụ Ollama
 print("⏳ Đang cài đặt zstd và Ollama...")
 !apt-get update -qq && apt-get install -y -qq zstd
 !curl -fsSL https://ollama.com/install.sh | sh
 
-# 2. Dừng tiến trình cũ nếu có và khởi chạy Ollama daemon ngầm
+# 2. Kiểm tra nạp Base Model Qwen2.5:7B từ Google Drive (nếu có)
+drive_base_dir = "/content/drive/MyDrive/DATN_TDTU_NhomKeoCon/04_Model_Weights_Va_Checkpoints/Ollama_Base_qwen2.5_7b"
+ollama_models_dir = "/root/.ollama/models"
+os.makedirs(ollama_models_dir, exist_ok=True)
+
+manifest_check = os.path.join(ollama_models_dir, "manifests/registry.ollama.ai/library/qwen2.5/7b")
+
+if os.path.exists(drive_base_dir) and not os.path.exists(manifest_check):
+    print("\\n⚡ Tìm thấy Base Model Qwen2.5:7B trên Google Drive!")
+    print("⏳ Đang sao chép vào Ollama local SSD (~15-20s, nhanh hơn tải mạng rất nhiều)...")
+    !cp -rn "{drive_base_dir}/"* "{ollama_models_dir}/"
+    !find "{ollama_models_dir}" -name "desktop.ini" -delete
+    print("✅ Đã nạp Base Model từ Google Drive thành công!")
+elif os.path.exists(manifest_check):
+    print("\\n♻️ Base Model Qwen2.5:7B đã có sẵn trong bộ nhớ đệm Ollama!")
+
+# 3. Dừng tiến trình cũ nếu có và khởi chạy Ollama daemon ngầm
 !pkill -f "[o]llama" || true
 time.sleep(1)
 subprocess.Popen(["ollama", "serve"])
 
-# 3. Chờ dịch vụ Ollama sẵn sàng
-print("⏳ Đang chờ dịch vụ Ollama khởi động...")
+# 4. Chờ dịch vụ Ollama sẵn sàng
+print("\\n⏳ Đang chờ dịch vụ Ollama khởi động...")
 for _ in range(15):
     try:
         res = requests.get("http://127.0.0.1:11434/api/tags", timeout=2)
@@ -116,79 +146,98 @@ for _ in range(15):
         pass
     time.sleep(1)
 
-# 4. Kéo Base model Qwen 2.5:7B
-print("\\n⏳ Đang tải Base Model Qwen2.5:7B vào Ollama...")
-!ollama pull qwen2.5:7b
-print("✅ Base Model qwen2.5:7b đã sẵn sàng!")""")
+# 5. Xác minh Base Model trong Ollama (fallback pull nếu chưa có)
+list_res = subprocess.run(["ollama", "list"], capture_output=True, text=True)
+if "qwen2.5:7b" not in list_res.stdout:
+    print("\\n⏳ Chưa thấy Base Model trong Ollama, tiến hành kéo qua mạng (!ollama pull qwen2.5:7b)...")
+    !ollama pull qwen2.5:7b
+else:
+    print("✅ Base Model qwen2.5:7b đã sẵn sàng phục vụ!")""")
 
     # CELL 7: Markdown
-    add_md("""## 🔄 BƯỚC 4: Hợp nhất LoRA Adapter & Đăng ký Model Fine-Tuned (`qwen2.5-tdtu`)
-Ô này sử dụng Unsloth để tải trọng số LoRA từ Hugging Face Hub, hợp nhất vào mô hình gốc và xuất ra định dạng GGUF lượng tử hóa 4-bit (`q4_k_m`), sau đó đăng ký vào Ollama.""")
+    add_md("""## 🔄 BƯỚC 4: Đăng ký Model Fine-Tuned (`qwen2.5-tdtu`) vào Ollama
+Hệ thống ưu tiên nạp thẳng file GGUF lượng tử hóa 4-bit (`q4_k_m`) đã chuẩn bị sẵn trên Google Drive:
+- **Tốc độ:** Đăng ký trực tiếp vào Ollama chỉ mất **~20-30 giây**.
+- **Tiết kiệm thời gian:** Hoàn toàn bỏ qua bước cài Unsloth, tải adapter và hợp nhất LoRA (~16-20 phút).
+- **Fallback tự động:** Nếu không có Google Drive, tự động dùng Unsloth tải LoRA từ Hugging Face Hub (`decoyy/qwen2.5-7b-tdtu-lora`) và hợp nhất.""")
 
     # CELL 8: Code
     add_code("""import os
 if not os.path.isdir("/content/tdtu-student-assistant/src"):
     raise RuntimeError("❌ Chưa có mã nguồn trong runtime này. Hãy chạy BƯỚC 1 → 5 theo thứ tự (hoặc Runtime → Run all). Nếu Colab vừa bị reset, phải chạy lại từ BƯỚC 1.")
 %cd /content/tdtu-student-assistant
-import os, glob, subprocess, time
-import shutil
+import os, glob, subprocess, time, shutil
+
 if shutil.which("ollama") is None:
     raise RuntimeError("❌ Chưa cài Ollama. Hãy chạy BƯỚC 3 trước BƯỚC 4.")
 
-HF_TOKEN = "***REMOVED***"
-ADAPTER_REPO = "decoyy/qwen2.5-7b-tdtu-lora"
-OUTPUT_DIR = "/content/qwen2.5-tdtu-model"
-
-# Bỏ qua bước hợp nhất + chuyển GGUF (~16 phút) nếu đã có file GGUF từ lần chạy trước
-existing_gguf = glob.glob(f"{OUTPUT_DIR}*/*.gguf")
-if existing_gguf:
-    print(f"♻️ Đã có sẵn GGUF: {existing_gguf[0]} → bỏ qua bước hợp nhất/chuyển đổi.")
+# 1. Kiểm tra xem model qwen2.5-tdtu đã tồn tại trong Ollama chưa
+list_res = subprocess.run(["ollama", "list"], capture_output=True, text=True)
+if "qwen2.5-tdtu" in list_res.stdout:
+    print("✅ Model fine-tuned 'qwen2.5-tdtu' đã có sẵn trong Ollama!")
 else:
-    # 1. Cài đặt Unsloth
-    print("⏳ Đang cài đặt thư viện Unsloth...")
-    !pip install -q "unsloth[colab-new] @ git+https://github.com/unslothai/unsloth.git"
+    # 2. Kiểm tra file GGUF đã merge sẵn trên Google Drive
+    drive_gguf_dir = "/content/drive/MyDrive/DATN_TDTU_NhomKeoCon/04_Model_Weights_Va_Checkpoints/GGUF_Models_Ollama/qwen2.5_tdtu_q4_k_m_gguf"
+    drive_modelfile = os.path.join(drive_gguf_dir, "Modelfile")
+    drive_gguf_file = os.path.join(drive_gguf_dir, "Qwen2.5-7B-Instruct.Q4_K_M.gguf")
 
-    from unsloth import FastLanguageModel
+    if os.path.exists(drive_modelfile) and os.path.exists(drive_gguf_file):
+        print(f"⚡ Tìm thấy GGUF Model fine-tuned trên Google Drive: {drive_gguf_dir}")
+        print("⏳ Đang đăng ký mô hình 'qwen2.5-tdtu' vào Ollama (~20-30s)...")
+        print("🚀 (Tiết kiệm ~16-20 phút so với hợp nhất lại LoRA qua Unsloth!)")
+        !cd "{drive_gguf_dir}" && ollama create qwen2.5-tdtu -f Modelfile
+        print("✅ Đã đăng ký thành công 'qwen2.5-tdtu' từ Google Drive!")
+    else:
+        # 3. Fallback: Dùng Unsloth hợp nhất LoRA Adapter từ Hugging Face Hub
+        print("ℹ️ Không tìm thấy GGUF trên Google Drive. Tiến hành hợp nhất LoRA qua Unsloth (~15-20 phút)...")
+        HF_TOKEN = "***REMOVED***"
+        ADAPTER_REPO = "decoyy/qwen2.5-7b-tdtu-lora"
+        OUTPUT_DIR = "/content/qwen2.5-tdtu-model"
 
-    # 2. Tải LoRA Adapter và hợp nhất vào Base Model
-    print(f"\\n⏳ Đang tải LoRA Adapter từ Hugging Face Hub '{ADAPTER_REPO}'...")
-    model, tokenizer = FastLanguageModel.from_pretrained(
-        model_name=ADAPTER_REPO,
-        max_seq_length=2048,
-        load_in_4bit=True,
-        token=HF_TOKEN
-    )
+        existing_gguf = glob.glob(f"{OUTPUT_DIR}*/*.gguf")
+        if existing_gguf:
+            print(f"♻️ Đã có sẵn GGUF: {existing_gguf[0]} → bỏ qua bước hợp nhất/chuyển đổi.")
+        else:
+            print("⏳ Đang cài đặt thư viện Unsloth...")
+            !pip install -q "unsloth[colab-new] @ git+https://github.com/unslothai/unsloth.git"
 
-    # 3. Chuyển đổi sang GGUF 4-bit (q4_k_m)
-    print("\\n⏳ Đang chuyển đổi mô hình đã hợp nhất sang định dạng GGUF lượng tử hóa 4-bit...")
-    model.save_pretrained_gguf(OUTPUT_DIR, tokenizer, quantization_method="q4_k_m")
+            from unsloth import FastLanguageModel
 
-    # Giải phóng VRAM của Unsloth để nhường GPU cho Ollama
-    import gc, torch
-    del model, tokenizer
-    gc.collect()
-    torch.cuda.empty_cache()
+            print(f"\\n⏳ Đang tải LoRA Adapter từ Hugging Face Hub '{ADAPTER_REPO}'...")
+            model, tokenizer = FastLanguageModel.from_pretrained(
+                model_name=ADAPTER_REPO,
+                max_seq_length=2048,
+                load_in_4bit=True,
+                token=HF_TOKEN
+            )
 
-# 4. Tìm đường dẫn Modelfile chính xác do Unsloth tạo
-candidates = [
-    f"{OUTPUT_DIR}_gguf/Modelfile",
-    f"{OUTPUT_DIR}/Modelfile",
-] + glob.glob(f"{OUTPUT_DIR}*/**/Modelfile", recursive=True)
+            print("\\n⏳ Đang chuyển đổi mô hình đã hợp nhất sang định dạng GGUF lượng tử hóa 4-bit...")
+            model.save_pretrained_gguf(OUTPUT_DIR, tokenizer, quantization_method="q4_k_m")
 
-modelfile_path = None
-for c in candidates:
-    if os.path.exists(c):
-        modelfile_path = c
-        break
+            import gc, torch
+            del model, tokenizer
+            gc.collect()
+            torch.cuda.empty_cache()
 
-if modelfile_path:
-    print(f"\\n✅ Đã định vị Modelfile tại: {modelfile_path}")
-    print("⏳ Đang đăng ký mô hình 'qwen2.5-tdtu' vào Ollama...")
-    !ollama create qwen2.5-tdtu -f {modelfile_path}
-else:
-    raise FileNotFoundError("⚠️ Không tìm thấy Modelfile sau khi xuất GGUF!")
+        candidates = [
+            f"{OUTPUT_DIR}_gguf/Modelfile",
+            f"{OUTPUT_DIR}/Modelfile",
+        ] + glob.glob(f"{OUTPUT_DIR}*/**/Modelfile", recursive=True)
 
-# 5. Kiểm tra danh sách mô hình hiện có
+        modelfile_path = None
+        for c in candidates:
+            if os.path.exists(c):
+                modelfile_path = c
+                break
+
+        if modelfile_path:
+            print(f"\\n✅ Đã định vị Modelfile tại: {modelfile_path}")
+            print("⏳ Đang đăng ký mô hình 'qwen2.5-tdtu' vào Ollama...")
+            !ollama create qwen2.5-tdtu -f {modelfile_path}
+        else:
+            raise FileNotFoundError("⚠️ Không tìm thấy Modelfile sau khi xuất GGUF!")
+
+# 4. Kiểm tra danh sách mô hình hiện có
 print("\\n📋 CÁC MÔ HÌNH SẴN SÀNG TRONG OLLAMA:")
 !ollama list""")
 
@@ -329,11 +378,15 @@ DATASET_REPO = "decoyy/tdtu-student-qa"
 
 # Tự động nạp bộ test từ repo hoặc Google Drive
 if not test_path.exists() or test_path.stat().st_size == 0:
-    gdrive_test = Path("/content/drive/MyDrive/test_manual.jsonl")
-    if gdrive_test.exists():
-        print(f"✅ Tìm thấy bộ test cập nhật trên Google Drive: {gdrive_test}")
+    gdrive_candidates = [
+        Path("/content/drive/MyDrive/test_manual.jsonl"),
+        Path("/content/drive/MyDrive/DATN_TDTU_NhomKeoCon/03_Du_Lieu_Va_Dataset/TDTU_Student_QA_1500/test_manual.jsonl")
+    ]
+    found_gdrive = next((p for p in gdrive_candidates if p.exists()), None)
+    if found_gdrive:
+        print(f"✅ Tìm thấy bộ test cập nhật trên Google Drive: {found_gdrive}")
         import shutil
-        shutil.copy2(gdrive_test, test_path)
+        shutil.copy2(found_gdrive, test_path)
     else:
         print(f"⏳ File '{test_path}' chưa có trong repo.")
         print(f"⏳ Đang tự động tải bộ test từ Hugging Face Hub ({DATASET_REPO})...")

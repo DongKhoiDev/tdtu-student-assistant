@@ -378,6 +378,8 @@ def retrieve_context(
     top_k: Optional[int] = None,
     config_path: str = "configs/config.yaml",
     use_hybrid: Optional[bool] = None,
+    use_rerank: Optional[bool] = None,
+    reranker_name: Optional[str] = None,
 ) -> List[Dict]:
     """Truy xuất top-k passages liên quan nhất từ ChromaDB và BM25.
 
@@ -390,6 +392,8 @@ def retrieve_context(
         top_k: Số kết quả trả về (mặc định lấy từ config).
         config_path: Đường dẫn config.yaml.
         use_hybrid: Bật/tắt Hybrid search (None: dùng giá trị từ config).
+        use_rerank: Bật/tắt Cross-Encoder rerank sau RRF (None: dùng config).
+        reranker_name: Ghi đè tên model reranker (None: dùng config).
 
     Returns:
         List[dict] với keys: text, metadata, score.
@@ -403,6 +407,10 @@ def retrieve_context(
     if use_hybrid is None:
         use_hybrid = config.get("rag", {}).get("hybrid_search", True)
     rrf_k = config.get("rag", {}).get("rrf_k", 60)
+    if use_rerank is None:
+        use_rerank = config.get("rag", {}).get("rerank", False)
+    reranker_name = reranker_name or config.get("rag", {}).get("reranker_name", "BAAI/bge-reranker-v2-m3")
+    rerank_candidates = config.get("rag", {}).get("rerank_candidates", 20)
     w_dense = config.get("rag", {}).get("hybrid_weight_dense", 0.5)
     w_sparse = config.get("rag", {}).get("hybrid_weight_sparse", 0.5)
 
@@ -410,6 +418,8 @@ def retrieve_context(
 
     # Số lượng ứng viên lấy trước khi thực hiện hợp nhất RRF
     n_candidates = max(k * 2, 10) if use_hybrid else k
+    if use_hybrid and use_rerank:
+        n_candidates = max(n_candidates, rerank_candidates)
 
     docs, metadatas, distances, doc_ids = [], [], [], []
 
@@ -511,13 +521,17 @@ def retrieve_context(
                 fused_contexts = reciprocal_rank_fusion(
                     dense_results=dense_contexts,
                     sparse_results=sparse_contexts,
-                    top_k=k,
+                    top_k=rerank_candidates if use_rerank else k,
                     rrf_k=rrf_k,
                     w_dense=w_dense,
                     w_sparse=w_sparse,
                 )
+                if use_rerank:
+                    from src.data_pipeline.reranker import rerank as _rerank
+                    fused_contexts = _rerank(query, fused_contexts, k, reranker_name)
                 logger.info(
-                    "retrieve_context (Hybrid RRF): Hợp nhất %d Dense + %d Sparse -> %d chunks (query: '%s')",
+                    "retrieve_context (Hybrid RRF%s): Hợp nhất %d Dense + %d Sparse -> %d chunks (query: '%s')",
+                    " + Rerank" if use_rerank else "",
                     len(dense_contexts), len(sparse_contexts), len(fused_contexts), query
                 )
                 return fused_contexts

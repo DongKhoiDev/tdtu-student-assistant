@@ -62,6 +62,40 @@ class TestRuleEngine(unittest.TestCase):
         self.assertEqual(result["letter"], "B+")
         self.assertEqual(result["gpa4"], 3.5)
 
+    def test_case_6_adversarial_anomaly_guard(self):
+        """TC6: GPA 10.5, ĐRL 120, học lại -5 -> Anomaly Guard chặn đứng dữ liệu phi thực tế."""
+        question = "Điểm trung bình tích lũy của em là 10.5/10, điểm rèn luyện 120 điểm. Tổng số tín chỉ khóa học là 140 mà em học lại -5 tín chỉ. Em có được xếp loại tốt nghiệp Xuất sắc không?"
+        intent = detect_calculation_intent(question)
+        self.assertIsNotNone(intent)
+        result = evaluate(intent)
+        self.assertIsNotNone(result)
+        self.assertTrue(result.get("is_anomaly"))
+        self.assertIn("PHÁT HIỆN DỮ LIỆU ĐẦU VÀO KHÔNG HỢP LỆ", result["explanation"])
+        self.assertIn("10.5", result["explanation"])
+        self.assertIn("120", result["explanation"])
+
+    def test_case_7_boundary_value_5_percent(self):
+        """TC7: Tổng 140 TC, học lại 7 TC (đúng 5.0%), GPA 8.6 -> Không bị hạ bậc (tốt nghiệp loại Giỏi)."""
+        question = "Em học ngành Công nghệ thông tin có tổng 140 tín chỉ. Điểm GPA tích lũy tốt nghiệp của em là 8.6 trên thang điểm 10, trong toàn khóa em có học lại đúng 7 tín chỉ. Em có bị hạ bậc tốt nghiệp xuống loại Khá không?"
+        intent = detect_calculation_intent(question)
+        self.assertIsNotNone(intent)
+        result = evaluate(intent)
+        self.assertIsNotNone(result)
+        self.assertFalse(result["is_downgraded"])
+        self.assertEqual(result["actual_percent"], 5.0)
+        self.assertEqual(result["final_rank"], "Giỏi")
+        self.assertIn("KHÔNG BỊ HẠ BẬC TỐT NGHIỆP", result["explanation"])
+
+    def test_case_8_fast_path_ood_interception(self):
+        """TC8: Thuế TNCN / lương 25 triệu -> Fast-path OOD chặn ngay lập tức, không tốn GPU."""
+        from src.backend.rag_core import check_conversational_intent
+        question = "Lương của em là 25 triệu/tháng, có 1 người phụ thuộc, hãy tính giúp em thuế thu nhập cá nhân (TNCN) phải nộp tháng này?"
+        reply = check_conversational_intent(question)
+        self.assertIsNotNone(reply)
+        self.assertIn("thuế thu nhập cá nhân (TNCN) / tiền lương", reply)
+        self.assertIn("ngoài phạm vi học vụ", reply)
+
 
 if __name__ == "__main__":
     unittest.main()
+

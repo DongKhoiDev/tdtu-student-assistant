@@ -16,7 +16,7 @@
   > 2. **Fine-tuning (QLoRA) giải quyết bài toán Hành vi và Phong cách ngôn ngữ (Form & Behavior):** Mô hình gốc (Base LLM) thường trả lời dài dòng, mang tính đàm thoại chung chung và không quen với cấu trúc văn phong hành chính pháp quy Việt Nam. Quá trình Fine-tune giúp mô hình:
   >    - Học cách trích dẫn pháp lý chuẩn: `[Căn cứ Điều X văn bản Y...]`.
   >    - Học cách từ chối an toàn khi câu hỏi nằm ngoài phạm vi học vụ.
-  >    - **Rút ngắn độ trễ sinh token (Inference Latency):** Nhờ biết điểm dừng câu trả lời dứt khoát, thời gian phản hồi của Config D giảm từ **30.9 giây xuống 17.8 giây (nhanh hơn 24.4%)** so với Base model (như số liệu thực nghiệm tại Bảng 4.6)."*
+  >    - **Rút ngắn độ trễ sinh token (Inference Latency):** Nhờ biết điểm dừng câu trả lời dứt khoát, thời gian phản hồi của Config D giảm từ **30.9 giây xuống 17.8 giây (nhanh hơn 42.4%)** so với Base model trên máy trạm nội bộ; đặc biệt khi triển khai trên hạ tầng GPU đám mây **NVIDIA A100 (40GB VRAM)**, thời gian phản hồi bứt phá đạt mức thời gian thực thần tốc chỉ **~1.35 giây/câu** (như số liệu thực nghiệm tại Bảng 4.6)."*
 
 ---
 
