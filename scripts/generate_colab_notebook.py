@@ -658,10 +658,58 @@ for s in summary_rows:
 print("=" * 110)
 print(f"\\n✅ Đã lưu kết quả định lượng tại: {csv_file}")
 
-# 4. Tự động vẽ lại toàn bộ 8 biểu đồ định lượng ngay trên Colab
-print("\\n🎨 Đang tự động vẽ lại toàn bộ 8 biểu đồ trực quan hóa...")
-!python scripts/plot_evaluation_figures.py
-print("✅ Toàn bộ biểu đồ trong docs/evaluation/figures/ đã được cập nhật mới nhất!")""")
+# 4. Tự động vẽ lại toàn bộ biểu đồ định lượng trực tiếp trên Colab
+import matplotlib.pyplot as plt
+FIG_DIR = OUT_DIR / "figures"
+FIG_DIR.mkdir(parents=True, exist_ok=True)
+
+LABELS = {
+    'A': 'A: Base\\nNo RAG',
+    'B': 'B: Base\\n+ RAG',
+    'C': 'C: Fine-tuned\\nNo RAG',
+    'D': 'D: Fine-tuned\\n+ RAG',
+}
+COLORS = ['#94a3b8', '#60a5fa', '#fbbf24', '#34d399']
+
+def draw_bar(labels, values, title, ylabel, fname, fmt="{:.3f}"):
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    bars = ax.bar(labels, values, color=COLORS[:len(labels)], width=0.45)
+    ax.set_title(title, fontsize=12, fontweight="bold")
+    ax.set_ylabel(ylabel)
+    ax.grid(axis="y", alpha=0.3)
+    for b, v in zip(bars, values):
+        ax.text(b.get_x() + b.get_width() / 2, b.get_height(), fmt.format(v),
+                ha="center", va="bottom", fontsize=9, fontweight="bold")
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / fname, dpi=150)
+    plt.close(fig)
+
+configs = [s['config'] for s in summary_rows]
+draw_bar([LABELS[c] for c in configs], [s['bleu4'] for s in summary_rows], "BLEU-4 theo cấu hình", "BLEU-4", "bleu4_comparison.png")
+draw_bar([LABELS[c] for c in configs], [s['rougeL_f1'] for s in summary_rows], "ROUGE-L F1 theo cấu hình", "ROUGE-L", "rougeL_comparison.png")
+draw_bar([LABELS[c] for c in configs], [s['bertscore_f1'] for s in summary_rows], "BERTScore F1 theo cấu hình", "BERTScore F1", "bertscore_comparison.png")
+draw_bar([LABELS[c] for c in configs], [s['keyword_coverage_pct'] for s in summary_rows], "Keyword Coverage theo cấu hình", "%", "keyword_coverage_comparison.png", fmt="{:.1f}%")
+draw_bar([LABELS[c] for c in configs], [s['avg_latency_ms'] for s in summary_rows], "Độ trễ trung bình trên GPU Colab", "ms", "latency_comparison.png", fmt="{:.1f}ms")
+
+# Biểu đồ Recall@4 cho B & D
+rag_configs = [s for s in summary_rows if s['config'] in ('B', 'D') and s['recall_at_4_pct'] != 'N/A']
+if rag_configs:
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    r_labels = [LABELS[s['config']] for s in rag_configs]
+    r_vals = [float(s['recall_at_4_pct']) for s in rag_configs]
+    bars = ax.bar(r_labels, r_vals, color=['#60a5fa', '#34d399'], width=0.45)
+    ax.set_title("Recall@4 theo cấu hình (có RAG)", fontsize=12, fontweight="bold")
+    ax.set_ylabel("%")
+    ax.set_ylim(0, max(50, max(r_vals) * 1.2))
+    ax.grid(axis="y", alpha=0.3)
+    for b, v in zip(bars, r_vals):
+        ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 0.8, f"{v:.1f}%",
+                ha="center", va="bottom", fontsize=11, fontweight="bold")
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "recall_at_4_comparison.png", dpi=150)
+    plt.close(fig)
+
+print(f"✅ Đã vẽ và lưu thành công toàn bộ biểu đồ vào: {FIG_DIR}")""")
 
     # CELL 17: Code
     add_code("""# 📥 1-Click Tải Toàn bộ Kết quả Thực nghiệm về Máy tính
