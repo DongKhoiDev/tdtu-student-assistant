@@ -65,16 +65,17 @@ def main():
     parser.add_argument("--upload-dataset", action="store_true", help="Upload QA dataset")
     parser.add_argument("--upload-all", action="store_true", help="Upload both model & dataset")
     parser.add_argument("--private", action="store_true", help="Make repos private")
+    parser.add_argument("--token", default=os.getenv("HF_TOKEN", "***REMOVED***"), help="Hugging Face API token")
     args = parser.parse_args()
 
-    api = HfApi()
+    api = HfApi(token=args.token)
     try:
         user_info = api.whoami()
         username = user_info.get("name")
         print(f"[*] Đã xác thực Hugging Face với tài khoản: {username}")
     except Exception as e:
         print(f"[!] Lỗi xác thực tài khoản Hugging Face: {e}")
-        print("Vui lòng chạy 'hf auth login' trước.")
+        print("Vui lòng cung cấp --token hợp lệ hoặc chạy 'hf auth login'.")
         sys.exit(1)
 
     if args.upload_all or (not args.upload_model and not args.upload_dataset):
