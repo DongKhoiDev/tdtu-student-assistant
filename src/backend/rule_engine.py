@@ -868,123 +868,186 @@ def _evaluate_drl_classification(params: Dict, rules: Dict) -> Optional[Dict]:
     return None
 
 
+def _round_half_up(value: float, decimals: int) -> float:
+    q = Decimal(1).scaleb(-decimals)
+    return float(Decimal(str(value)).quantize(q, rounding=ROUND_HALF_UP))
+
+
+def _academic_rank(gpa: float, rules: Dict) -> str:
+    """Xếp loại học lực theo Bảng 3 Điều 26 (thang 10)."""
+    tiers = rules.get("academic_classification", {}).get("tiers", [])
+    top = max(tiers, key=lambda t: t["max"]) if tiers else None
+    for t in tiers:
+        if t["min"] <= gpa < t["max"] or (t is top and gpa == t["max"]):
+            return t["name"]
+    return ""
+
+
+def _course_score_range(grade: str, scale: List[Dict], cls_rules: Dict) -> Tuple[Optional[float], Optional[float], str]:
+    """Khoảng điểm hệ 10 [thấp, cao] của một môn và ghi chú.
+
+    - Điểm số hệ 10: khoảng suy biến [x, x].
+    - Điểm chữ Bảng 1 (A+, A, B, C+, C, D+, D, F): cả khoảng của bậc điểm; điểm môn làm tròn
+      01 chữ số thập phân nên "đến cận 9,0" nghĩa là cao nhất 8,9.
+    - V (vắng thi không phép): tính như 0. H, M, R, P, K: không tính vào ĐTB → (None, None).
+    """
+    g = grade.strip().upper()
+    try:
+        x = float(g.replace(",", "."))
+        return x, x, ""
+    except ValueError:
+        pass
+    if g in cls_rules.get("zero_special_grades", ["V"]):
+        return 0.0, 0.0, f"điểm {g} tính như điểm 0"
+    if g in cls_rules.get("excluded_special_grades", []):
+        return None, None, f"điểm {g} không tính vào ĐTB (Bảng 2 Điều 24)"
+    top = max(scale, key=lambda e: e["gpa10_max"]) if scale else None
+    for e in scale:
+        if e["letter"] == g:
+            hi = e["gpa10_max"] if e is top else round(e["gpa10_max"] - 0.1, 1)
+            return e["gpa10_min"], hi, f"điểm chữ {g}: từ {e['gpa10_min']:g} đến {hi:g}"
+    return None, None, f"điểm chữ '{g}' không có trong Bảng 1 Điều 24, không tính"
+
+
 def _evaluate_gpa_calculation(params: Dict, rules: Dict) -> Optional[Dict]:
-    """Tính điểm trung bình học kỳ theo thang điểm 10 (mặc định tại TDTU) từ danh sách môn học."""
+    """Tính điểm trung bình học kỳ theo Khoản 4 Điều 27 và xếp loại học lực theo Bảng 3 Điều 26.
+
+    ĐTB tính từ điểm chính thức hệ 10. Nếu đầu vào có điểm chữ (một khoảng điểm), kết quả là
+    KHOẢNG ĐTB [thấp nhất, cao nhất]; chỉ kết luận xếp loại khi cả khoảng thuộc cùng một loại.
+    """
     courses = params.get("courses", [])
     if not courses:
         return None
 
-    LETTER_TO_10 = {
-        "A+": 9.5, "A": 8.5,
-        "B+": 8.0, "B": 7.0,
-        "C+": 6.5, "C": 5.5,
-        "D+": 5.0, "D": 4.0,
-        "F": 0.0,
-    }
+    cls_rules = rules.get("academic_classification", {})
+    scale = rules.get("grade_conversion", {}).get("scale", [])
+    decimals = int(cls_rules.get("gpa_decimals", 2))
 
-    total_tc = sum(c.get("credits", 0) for c in courses)
-    total_pts_10 = 0.0
-    course_lines = []
-    calc_terms_10 = []
-    tc_terms_list = []
+    anomalies = []
+    for c in courses:
+        try:
+            v = float(str(c.get("grade", "")).replace(",", "."))
+        except ValueError:
+            continue
+        if not 0.0 <= v <= 10.0:
+            anomalies.append(f"Điểm {v:g} của môn {c.get('course', '')} không hợp lệ (thang 10 chỉ từ 0 đến 10).")
+    if anomalies:
+        return {
+            "rule_type": "gpa_calculation",
+            "is_anomaly": True,
+            "explanation": "**DỮ LIỆU ĐẦU VÀO KHÔNG HỢP LỆ**\n" + "\n".join(f"- {a}" for a in anomalies),
+            "reference": cls_rules.get("reference", ""),
+            "input_params": params,
+        }
 
+    total_tc = 0
+    sum_lo = sum_hi = sum_gpa4 = 0.0
+    has_letter = False
+    course_lines, excluded_lines = [], []
+    terms_lo, tc_terms = [], []
     for c in courses:
         name = c.get("course", "Môn học")
         tc = c.get("credits", 0)
-        gr = c.get("grade", "").upper()
-        try:
-            gr_10 = float(gr)
-        except ValueError:
-            gr_10 = LETTER_TO_10.get(gr, 0.0)
+        lo, hi, note = _course_score_range(str(c.get("grade", "")), scale, cls_rules)
+        if lo is None:
+            excluded_lines.append(f"- **{name}** ({tc} tín chỉ): {note}.")
+            continue
+        has_letter = has_letter or lo != hi
+        total_tc += tc
+        sum_lo += tc * lo
+        sum_hi += tc * hi
+        conv = _find_grade(_round_score(lo), scale) if scale else None
+        sum_gpa4 += tc * (conv["gpa4"] if conv and lo == hi else _letter_gpa4(c, scale))
+        tc_terms.append(str(tc))
+        if lo == hi:
+            course_lines.append(f"- **{name}**: {tc} tín chỉ, điểm {lo:.1f} → {tc} × {lo:.1f} = **{tc * lo:.1f}**")
+            terms_lo.append(f"{tc} \\times {lo:.1f}")
+        else:
+            course_lines.append(f"- **{name}**: {tc} tín chỉ, {note}")
 
-        pts_10 = tc * gr_10
-        total_pts_10 += pts_10
-        course_lines.append(
-            f"- **{name}**: {tc} tín chỉ, điểm {gr_10:.1f} → Điểm chất lượng: {tc} × {gr_10:.1f} = **{pts_10:.1f}** điểm"
-        )
-        calc_terms_10.append(f"{tc} \\times {gr_10:.1f}")
-        tc_terms_list.append(str(tc))
+    if total_tc == 0:
+        return None
 
-    gpa_10 = round(total_pts_10 / total_tc, 2) if total_tc > 0 else 0.0
+    gpa_lo = _round_half_up(sum_lo / total_tc, decimals)
+    gpa_hi = _round_half_up(sum_hi / total_tc, decimals)
+    gpa4_ref = _round_half_up(sum_gpa4 / total_tc, decimals)
+    rank_lo, rank_hi = _academic_rank(gpa_lo, rules), _academic_rank(gpa_hi, rules)
+    exact = not has_letter
 
-    # Xếp loại học lực theo Thang điểm 10 (Điều 28 Quy chế đào tạo TDTU):
-    # Xuất sắc: 9.0 - 10.0
-    # Giỏi: 8.0 - 8.99 (từ 8.0 trở lên mới đạt Giỏi)
-    # Khá: 7.0 - 7.99
-    # Trung bình: 5.0 - 6.99
-    # Yếu/Kém: < 5.0
-    if gpa_10 >= 9.0:
-        rank_10 = "Xuất sắc"
-        rank_desc = "từ 9.0 đến 10.0"
-    elif gpa_10 >= 8.0:
-        rank_10 = "Giỏi"
-        rank_desc = "từ 8.0 đến 8.99"
-    elif gpa_10 >= 7.0:
-        rank_10 = "Khá"
-        rank_desc = "từ 7.0 đến cận 8.0 (quy chế quy định từ 8.0 trở lên mới đạt loại Giỏi)"
-    elif gpa_10 >= 5.0:
-        rank_10 = "Trung bình"
-        rank_desc = "từ 5.0 đến 6.99"
+    if rank_lo == rank_hi:
+        rank_10 = rank_lo
+        rank_sentence = f"xếp loại học lực học kỳ: **{rank_10}**."
     else:
-        rank_10 = "Yếu/Kém"
-        rank_desc = "dưới 5.0"
+        rank_10 = f"{rank_lo}/{rank_hi}"
+        rank_sentence = (f"xếp loại học lực **chưa xác định chính xác**: từ **{rank_lo}** đến **{rank_hi}** "
+                         f"tùy điểm số cụ thể của các môn chỉ có điểm chữ.")
 
-    # Xét cảnh báo học vụ theo Điều 17 Quy chế đào tạo TDTU
-    if gpa_10 < 2.00:
+    # Cảnh báo học vụ (Điểm a Khoản 1 Điều 17): ngưỡng 2,00 học kỳ đầu, 2,50 các học kỳ tiếp theo
+    warn_cfg = rules.get("academic_warning", {}).get("semester_gpa_thresholds", {})
+    first_min = float(warn_cfg.get("first_semester_min", 2.00))
+    next_min = float(warn_cfg.get("subsequent_semesters_min", 2.50))
+    if gpa_hi < first_min:
+        is_warned, warn_msg = True, f"ĐTBHK dưới {first_min:.2f}: **BỊ CẢNH BÁO KẾT QUẢ HỌC TẬP** (dù là học kỳ đầu hay học kỳ tiếp theo)."
+    elif gpa_lo >= next_min:
+        is_warned, warn_msg = False, f"ĐTBHK từ {next_min:.2f} trở lên: **KHÔNG BỊ CẢNH BÁO** về điểm trung bình học kỳ."
+    elif exact and gpa_lo >= first_min:
         is_warned = True
-        warn_msg = f"- Với ĐTBHK đạt **{gpa_10:.2f}** (< 2.00), sinh viên **BỊ CẢNH BÁO KẾT QUẢ HỌC TẬP** (áp dụng cho cả học kỳ đầu tiên lẫn các học kỳ tiếp theo)."
-    elif gpa_10 < 2.50:
-        is_warned = True
-        warn_msg = (
-            f"- Với ĐTBHK đạt **{gpa_10:.2f}**:\n"
-            f"  + Nếu là học kỳ đầu tiên (ngưỡng 2.00): Sinh viên **chưa bị cảnh báo**.\n"
-            f"  + Nếu là học kỳ tiếp theo (ngưỡng 2.50): Sinh viên **BỊ CẢNH BÁO KẾT QUẢ HỌC TẬP**."
-        )
+        warn_msg = (f"ĐTBHK {gpa_lo:.2f}: nếu là **học kỳ đầu** (ngưỡng {first_min:.2f}) thì chưa bị cảnh báo; "
+                    f"nếu là **các học kỳ tiếp theo** (ngưỡng {next_min:.2f}) thì **BỊ CẢNH BÁO KẾT QUẢ HỌC TẬP**.")
     else:
-        is_warned = False
-        warn_msg = f"- Với ĐTBHK đạt **{gpa_10:.2f}** (≥ 2.50), sinh viên **KHÔNG BỊ CẢNH BÁO KẾT QUẢ HỌC TẬP** trong học kỳ này."
+        is_warned, warn_msg = None, "Chưa đủ thông tin để kết luận về cảnh báo (cần điểm số cụ thể của các môn chỉ có điểm chữ)."
 
-    calc_str_10 = " + ".join(calc_terms_10)
-    tc_terms = " + ".join(tc_terms_list)
-
+    gpa_text = f"**{gpa_lo:.2f}**" if exact else f"từ **{gpa_lo:.2f}** đến **{gpa_hi:.2f}**"
+    tiers = cls_rules.get("tiers", [])
+    tier_lines = "\n".join(
+        f"  + **{t['name']}**: " + (f"từ {t['min']:.2f} đến {t['max']:.2f}" if t["max"] == 10.0
+                                     else (f"dưới {t['max']:.2f}" if t["min"] == 0 else f"từ {t['min']:.2f} đến cận {t['max']:.2f}"))
+        for t in tiers
+    )
+    formula = ""
+    if exact:
+        formula = (
+            f"$$\n\\text{{ĐTBHK}} = \\frac{{{' + '.join(terms_lo)}}}{{{' + '.join(tc_terms)}}} = "
+            f"\\frac{{{sum_lo:.1f}}}{{{total_tc}}} = {gpa_lo:.2f}\n$$\n\n"
+        )
     explanation = (
-        f"1. **Chi tiết điểm các học phần (Thang điểm 10)**:\n\n"
-        + "\n".join(course_lines)
-        + f"\n\n2. **Công thức tính điểm trung bình học kỳ (Khoản 4 Điều 27 Quy chế đào tạo)**:\n\n"
-        f"$$\n\\text{{ĐTBHK}} = \\frac{{\\sum_{{i=1}}^{{n}} (a_i \\times n_i)}}{{\\sum_{{i=1}}^{{n}} n_i}}\n$$\n\n"
-        f"**Trong đó:**\n"
-        f"- $a_i$: Điểm số của học phần thứ $i$ (theo thang điểm 10).\n"
-        f"- $n_i$: Số tín chỉ của học phần thứ $i$.\n"
-        f"- $n$: Tổng số học phần đã học trong học kỳ ($n = {len(courses)}$).\n\n"
-        f"**Thế số vào công thức:**\n"
-        f"- Tổng số tín chỉ: $\\sum_{{i=1}}^{{n}} n_i = {tc_terms} = {total_tc}$ tín chỉ.\n"
-        f"- Tổng điểm chất lượng: $\\sum_{{i=1}}^{{n}} (a_i \\times n_i) = {calc_str_10} = {total_pts_10:.1f}$ điểm.\n\n"
-        f"$$\n\\text{{ĐTBHK}} = \\frac{{{calc_str_10}}}{{{tc_terms}}} = \\frac{{{total_pts_10:.1f}}}{{{total_tc}}} = {gpa_10:.2f}\n$$\n\n"
-        f"3. **Xếp loại học lực học kỳ (theo Điều 28 Quy chế đào tạo)**:\n\n"
-        f"- Tiêu chuẩn xếp loại học lực theo thang điểm 10 tại TDTU:\n"
-        f"  + **Xuất sắc**: Từ 9.00 đến 10.00\n"
-        f"  + **Giỏi**: Từ 8.00 đến cận 9.00 (theo quy định: **từ 8.00 trở lên mới đạt loại Giỏi**)\n"
-        f"  + **Khá**: Từ 7.00 đến cận 8.00\n"
-        f"  + **Trung bình**: Từ 5.00 đến cận 7.00\n"
-        f"  + **Yếu / Kém**: Dưới 5.00\n"
-        f"- Với ĐTBHK đạt **{gpa_10:.2f}**, sinh viên xếp loại học lực học kỳ: **{rank_10}** ({rank_desc}).\n\n"
-        f"4. **Xét cảnh báo kết quả học tập (theo Điều 17 Quy chế đào tạo)**:\n\n"
-        f"- Theo quy định của TDTU (Điểm a Khoản 1 Điều 17), sinh viên bị cảnh báo kết quả học tập nếu ĐTBHK dưới **2.00** (đối với học kỳ đầu tiên), "
-        f"dưới **2.50** (đối với các học kỳ tiếp theo), hoặc dưới **3.00** đối với 02 học kỳ liên tiếp.\n"
-        f"{warn_msg}\n"
-        f"- *Lưu ý*: Sinh viên bị cảnh báo kết quả học tập 02 lần liên tiếp sẽ **bị buộc thôi học**."
+        "1. **Điểm các môn học (thang điểm 10)**:\n\n" + "\n".join(course_lines)
+        + ("\n" + "\n".join(excluded_lines) if excluded_lines else "")
+        + "\n\n2. **Công thức (Khoản 4 Điều 27 Quy chế đào tạo)**: ĐTBHK là trung bình các điểm chính thức của môn học, "
+        "trọng số là số tín chỉ, làm tròn đến 2 chữ số thập phân.\n\n"
+        + formula
+        + ("" if exact else
+           f"Vì có môn chỉ cho điểm chữ (mỗi điểm chữ là một khoảng điểm theo Bảng 1 Điều 24), ĐTBHK nằm trong khoảng "
+           f"{gpa_text}.\n\n")
+        + f"- Tham khảo thang điểm hệ 4 (Bảng 1 Điều 24): khoảng **{gpa4_ref:.2f}**.\n\n"
+        "3. **Xếp loại học lực (Khoản 3 Điều 26, Bảng 3)**:\n\n" + tier_lines + "\n"
+        f"- Với ĐTBHK {gpa_text}, {rank_sentence}\n\n"
+        f"4. **Cảnh báo kết quả học tập (Điểm a Khoản 1 Điều 17)**: {warn_msg}\n"
+        "- *Lưu ý*: Sinh viên bị cảnh báo kết quả học tập 02 lần liên tiếp sẽ **bị buộc thôi học**."
     )
 
     return {
         "rule_type": "gpa_calculation",
-        "gpa_10": gpa_10,
+        "gpa_10": gpa_lo if exact else None,
+        "gpa_10_range": [gpa_lo, gpa_hi],
+        "gpa4_ref": gpa4_ref,
         "total_credits": total_tc,
         "rank_10": rank_10,
+        "rank_determined": rank_lo == rank_hi,
         "is_warned": is_warned,
         "explanation": explanation,
-        "reference": "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 17 (Cảnh báo học tập), Điều 27 (Cách tính ĐTB) và Điều 28 (Xếp loại học lực)",
+        "reference": "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Khoản 4 Điều 27 (Cách tính ĐTB), "
+                     "Khoản 3 Điều 26 (Bảng 3 Xếp loại học lực), Điều 17 (Cảnh báo học tập)",
         "input_params": params,
     }
+
+
+def _letter_gpa4(course: Dict, scale: List[Dict]) -> float:
+    g = str(course.get("grade", "")).strip().upper()
+    for e in scale:
+        if e["letter"] == g:
+            return float(e["gpa4"])
+    return 0.0
 
 
 def _evaluate_gpa_formula(params: Dict, rules: Dict) -> Dict:
