@@ -109,6 +109,24 @@ academic_warning:
 # -----------------------------------------------------------------------------
 # 4. QUY ĐỔI THANG ĐIỂM (hệ 10 → hệ 4 → Điểm chữ)
 # -----------------------------------------------------------------------------
+# Xếp loại học lực theo ĐTBHK / ĐTBNH / ĐTBTL thang 10 (Khoản 3 Điều 26, Bảng 3).
+# Khoảng: min <= ĐTB < max ("từ ... đến cận ..."), riêng Xuất sắc lấy đến 10,00.
+academic_classification:
+  reference: "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Khoản 3 Điều 26 (Bảng 3)"
+  # ĐTB làm tròn đến 2 chữ số thập phân (Khoản 4 Điều 27)
+  gpa_decimals: 2
+  tiers:
+    - { name: "Xuất sắc",       min: 9.00, max: 10.00 }
+    - { name: "Giỏi",           min: 8.00, max: 9.00 }
+    - { name: "Khá",            min: 7.00, max: 8.00 }
+    - { name: "Trung bình khá", min: 6.00, max: 7.00 }
+    - { name: "Trung bình",     min: 5.00, max: 6.00 }
+    - { name: "Yếu",            min: 4.00, max: 5.00 }
+    - { name: "Kém",            min: 0.00, max: 4.00 }
+  # Điểm đặc biệt (Bảng 2 Điều 24, Khoản 4 Điều 27): không tính vào ĐTB, trừ F và V tính như điểm 0
+  excluded_special_grades: ["H", "M", "R", "P", "K"]
+  zero_special_grades: ["V"]
+
 # Theo Bảng 1 Khoản 1 Điều 24: điểm môn học ghi nhận theo thang 10, làm tròn đến 01 chữ số
 # thập phân; thang hệ 4 chỉ để tham khảo.
 # Khoảng điểm: gpa10_min <= điểm < gpa10_max ("từ ... đến cận ..."), riêng A+ lấy đến 10,0.
