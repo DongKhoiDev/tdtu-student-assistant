@@ -90,9 +90,9 @@ archive/               # đổi tên từ bin/; thêm src/frontend (Streamlit c�
 
 | Việc | Ai |
 |---|---|
-| P2.1 Gộp `rag_pipeline` và `rag_pipeline_stream` thành một pipeline; `/api/ask` gom từ stream | AI |
-| P2.2 Tách `rag_core.py` theo cấu trúc trên, giữ nguyên hành vi (test cũ vẫn qua) | AI |
-| P2.3 Bỏ chuyển model ngầm: lỗi thì báo rõ, hoặc nếu fallback thì **ghi model thực tế** vào kết quả và log | AI |
+| P2.1 ✅ Gộp `rag_pipeline` và `rag_pipeline_stream` thành MỘT generator `_run()` (`src/core/pipeline.py`); so sánh hành vi 18 kịch bản trước/sau: chỉ khác trường `model_used` mới thêm vào sự kiện `done` | AI (xong) |
+| P2.2 ✅ `rag_core.py` (1.942 dòng) đã xoá, tách thành `src/core/` {pipeline 375, generation 448, local_llm 194, query 279, retrieval 272, sources 224, conversation 86, config 14}; test cũ vẫn qua. **Còn lại của P2.2:** chuyển `rule_engine.py`, `rule_guard.py`, `prompts.py` vào `src/rules/` và `main.py`, `schemas.py` vào `src/api/` (hiện `src/core` còn import từ `src/backend`) | AI (xong một phần) |
+| P2.3 ✅ Giữ cơ chế model dự phòng nhưng **ghi model thực tế**: `model_used` (và `model_fallback_from`) trong kết quả, sự kiện `done` và debug log, kèm cảnh báo. Sửa thêm: stream từ model dự phòng bị đứt giữa chừng không còn thử tiếp model khác (tránh lặp đôi); đường sinh một lần của stream dùng `max_new_tokens` theo config (trước đây mặc định 1024) | AI (xong) |
 | P2.4 Dọn `scripts/`: các script tạo docx/báo cáo một lần chuyển vào `archive/`; bỏ đường dẫn cứng `d:\source\...` | AI |
 | P2.5 `requirements-dev.txt` (pytest), cấu hình `pytest`, sửa lỗi `tsc` (`vite-env.d.ts`) | AI |
 | P2.6 Cập nhật README: kiến trúc mới, cách chạy, cách đo | AI |

@@ -4,7 +4,7 @@ Chứa 2 loại prompt:
 1. RAG prompt: Có ngữ cảnh từ retriever (Config B, D)
 2. No-RAG prompt: Hỏi trực tiếp model (Config A, C)
 
-Tách riêng prompt templates ra file này thay vì hardcode trong rag_core.py
+Tách riêng prompt templates ra file này thay vì hardcode trong src/core/pipeline.py
 để dễ dàng thay đổi, A/B test, và version control.
 """
 

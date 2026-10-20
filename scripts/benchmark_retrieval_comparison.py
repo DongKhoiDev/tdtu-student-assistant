@@ -24,7 +24,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.backend.rag_core import retrieve_context
+from src.core.retrieval import retrieve_context
 from src.data_pipeline.bm25_retriever import get_bm25_retriever
 
 def run_benchmark():

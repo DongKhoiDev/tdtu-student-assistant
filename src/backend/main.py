@@ -18,13 +18,9 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-from src.backend.rag_core import (
-    rag_pipeline,
-    _ensure_retrieval,
-    _COLLECTION,
-    _EMBED_MODEL,
-    _LLM_MODEL,
-)
+from src.core.generation import is_llm_ready
+from src.core.pipeline import rag_pipeline, rag_pipeline_stream
+from src.core.retrieval import _ensure_retrieval, get_collection, get_embed_model
 from src.backend.schemas import (
     DocumentInfo,
     FeedbackRequest,
@@ -142,7 +138,6 @@ def ask_stream_endpoint(req: QueryRequest):
         raise HTTPException(status_code=400, detail="Câu hỏi không được để trống")
 
     from fastapi.responses import StreamingResponse
-    from src.backend.rag_core import rag_pipeline_stream
 
     history_list = [h.model_dump() for h in req.history] if req.history else []
 
@@ -183,13 +178,12 @@ def query_endpoint_legacy(req: QueryRequest):
 @app.get("/api/health", response_model=HealthResponse)
 def health_endpoint():
     """Kiểm tra trạng thái hệ thống."""
-    from src.backend.rag_core import _COLLECTION, _EMBED_MODEL, is_llm_ready
-
+    collection = get_collection()
     total_chunks = 0
-    vector_loaded = _COLLECTION is not None
+    vector_loaded = collection is not None
     if vector_loaded:
         try:
-            total_chunks = _COLLECTION.count()
+            total_chunks = collection.count()
         except Exception:
             pass
 
@@ -198,21 +192,20 @@ def health_endpoint():
         vector_store_loaded=vector_loaded,
         total_chunks=total_chunks,
         llm_loaded=is_llm_ready(),
-        embedding_loaded=_EMBED_MODEL is not None,
+        embedding_loaded=get_embed_model() is not None,
     )
 
 
 @app.get("/api/documents", response_model=list[DocumentInfo])
 def documents_endpoint():
     """Liệt kê các tài liệu đã được index trong vector store."""
-    from src.backend.rag_core import _COLLECTION
-
-    if _COLLECTION is None:
+    collection = get_collection()
+    if collection is None:
         return []
 
     try:
         # Lấy tất cả metadatas để đếm chunks theo source
-        all_data = _COLLECTION.get(include=["metadatas"])
+        all_data = collection.get(include=["metadatas"])
         metadatas = all_data.get("metadatas", [])
 
         # Đếm chunks theo source file

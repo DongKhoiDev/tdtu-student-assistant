@@ -90,7 +90,7 @@ class TestRuleEngine(unittest.TestCase):
 
     def test_case_8_fast_path_ood_interception(self):
         """TC8: Thuế TNCN / lương 25 triệu -> Fast-path OOD chặn ngay lập tức, không tốn GPU."""
-        from src.backend.rag_core import check_conversational_intent
+        from src.core.conversation import check_conversational_intent
         question = "Lương của em là 25 triệu/tháng, có 1 người phụ thuộc, hãy tính giúp em thuế thu nhập cá nhân (TNCN) phải nộp tháng này?"
         reply = check_conversational_intent(question)
         self.assertIsNotNone(reply)
