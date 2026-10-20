@@ -99,6 +99,7 @@ def log_interaction(
             "input_params": rule_fact.get("input_params") if rule_fact else None,
             "explanation": rule_fact.get("explanation") if rule_fact else None,
             "reference": rule_fact.get("reference") if rule_fact else None,
+            "llm_guard": rule_fact.get("llm_guard") if rule_fact else None,
         },
         "rag_retrieval": {
             "num_contexts": len(formatted_contexts),

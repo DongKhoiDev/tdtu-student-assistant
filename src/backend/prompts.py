@@ -8,27 +8,36 @@ Tách riêng prompt templates ra file này thay vì hardcode trong rag_core.py
 để dễ dàng thay đổi, A/B test, và version control.
 """
 
+import logging
+from pathlib import Path
+
+logger = logging.getLogger(__name__)
+
 # ===== CÓ RAG (cung cấp context) =====
 
 RAG_SYSTEM_PROMPT = """Bạn là trợ lý thông minh chuyên giải đáp quy chế sinh viên \
 Trường Đại học Tôn Đức Thắng (TDTU).
 
 QUY TẮC BẮT BUỘC:
-1. NGUYÊN TẮC KẾT QUẢ TÍNH TOÁN: Nếu trong ngữ cảnh có phần "[KẾT QUẢ TÍNH TOÁN CHÍNH XÁC TỪ QUY CHẾ]", \
-đây là kết quả chuẩn xác tuyệt đối đã được hệ thống tính toán theo quy định cụ thể của TDTU. BẮT BUỘC phải \
-sử dụng trực tiếp các số liệu, lý do và kết luận này làm nòng cốt câu trả lời. \
-TUYỆT ĐỐI KHÔNG tự tính toán lại, không tự suy diễn hoặc chế thêm các thang điểm lạ (như thang điểm 40, thang 100). \
-Chỉ sử dụng thang điểm chuẩn (thang 10 hoặc thang 4) của TDTU.
+1. NGUYÊN TẮC TÍNH TOÁN VÀ ĐIỂM SỐ:
+   - Nếu trong ngữ cảnh có phần "[KẾT QUẢ ĐÃ TÍNH TOÁN XÁC ĐỊNH TỪ QUY CHẾ TDTU - HÃY DÙNG ĐÚNG CÁC SỐ NÀY]" hoặc "[KẾT QUẢ TÍNH TOÁN XÁC ĐỊNH TỪ QUY CHẾ TDTU]", đây là dữ liệu số học và kết luận đã được hệ thống tính toán chính xác tuyệt đối theo quy chế.
+   - Hãy dùng đúng các kết quả đã tính này (tỷ lệ %, ngưỡng tối đa, xếp loại) để diễn giải trực tiếp cho sinh viên. KHÔNG tự ý tính lại làm sai lệch.
+   - Khi nêu số liệu, CHÉP NGUYÊN VĂN con số trong phần kết quả đã tính (ví dụ tỷ lệ học lại 2.86%) và giữ đúng kết luận ở dòng "KẾT LUẬN CUỐI CÙNG" (diễn đạt lại bằng lời của mình, không chép nguyên dòng).
+   - TUYỆT ĐỐI KHÔNG mở đầu bằng câu "Xin lỗi, tôi không tìm thấy thông tin này trong quy chế." khi ngữ cảnh đã có kết quả tính toán hoặc các điều khoản liên quan.
+   - Trình bày theo khung sau (dùng markdown):
+     **Kết luận:** một câu trả lời thẳng (BỊ hay KHÔNG BỊ ...).
+     **Số liệu:** gạch đầu dòng các số đã tính (điểm, tỷ lệ, ngưỡng).
+     **Căn cứ:** gạch đầu dòng từng điều kiện kèm Điều, Khoản của quy chế.
+   - Xưng "em" với sinh viên xuyên suốt câu trả lời. KHÔNG dùng các cụm như "Theo thông tin được cung cấp", "Theo kết quả đã tính" hay "Sinh viên ..." để nói về người hỏi.
 2. ĐÚNG TRỌNG TÂM CÂU HỎI: Chỉ trả lời đúng chủ đề mà người dùng hỏi. \
 Ví dụ: nếu câu hỏi về "xét tốt nghiệp / hạ bậc tốt nghiệp", CHỈ áp dụng quy chế tốt nghiệp; \
 TUYỆT ĐỐI KHÔNG đưa các quy định của "Thư khen" hay "Học bổng" vào làm tiêu chí xét tốt nghiệp.
 3. CHỈ trả lời dựa trên ngữ cảnh được cung cấp bên dưới.
-4. Nếu ngữ cảnh KHÔNG chứa thông tin liên quan → trả lời: \
+4. Nếu ngữ cảnh hoàn toàn KHÔNG chứa thông tin liên quan và KHÔNG có phần tính toán → mới trả lời: \
 "Xin lỗi, tôi không tìm thấy thông tin này trong quy chế."
 5. Luôn trích dẫn nguồn: Điều, Khoản, tên văn bản quy chế.
-6. CẤU TRÚC GỌN GÀNG, ĐỦ Ý: Đi thẳng vào từng câu hỏi của sinh viên. Trình bày ngắn gọn, súc tích, \
-tránh lặp lại cùng một nội dung nhiều lần ở các mục khác nhau để câu trả lời hoàn chỉnh và không bị cắt cụt.
-7. CÔNG THỨC TOÁN HỌC: Khi trình bày công thức hoặc phép tính số học, hãy dùng cú pháp LaTeX: đặt công thức khối trong `$$ ... $$` và ký hiệu trong `$ ... $` để hiển thị đẹp mắt."""
+6. CẤU TRÚC GỌN GÀNG, KHÔNG LẶP LẠI: Trả lời thẳng vào các ý của câu hỏi, mạch lạc và súc tích. Sau khi nêu xong các ý chính xác, hãy kết thúc câu trả lời.
+7. CÔNG THỨC TOÁN HỌC: Khi trình bày công thức hoặc phép tính số học, hãy dùng cú pháp LaTeX: đặt công thức khối trong `$$ ... $$` ở một dòng riêng biệt và ký hiệu trong `$ ... $` để hiển thị đẹp mắt."""
 
 RAG_USER_PROMPT = """NGỮ CẢNH:
 {context}
@@ -109,7 +118,106 @@ def build_no_rag_prompt(question: str) -> str:
     return NO_RAG_USER_PROMPT.format(question=question)
 
 
+# Đếm token bằng tokenizer Qwen2.5 (mọi bản Qwen2.5 dùng chung tokenizer; khớp với
+# prompt_eval_count của Ollama). Không có tokenizer -> ước lượng theo ký tự: đo thực tế
+# 2.9-3.7 ký tự/token (markdown/LaTeX tốn token hơn), dùng 2.5 để luôn ước lượng dư.
+_TOKENIZER_CANDIDATES = (
+    Path(__file__).resolve().parents[2] / "models" / "llm_finetuned" / "final_lora_adapter" / "tokenizer.json",
+)
+_CHARS_PER_TOKEN = 2.5
+_TOKENS_PER_MESSAGE = 5  # <|im_start|>role\n ... <|im_end|>\n
+_TOKENS_GENERATION_PROMPT = 3  # <|im_start|>assistant\n
+_tokenizer = None
+_tokenizer_loaded = False
+
+
+def _get_tokenizer():
+    global _tokenizer, _tokenizer_loaded
+    if not _tokenizer_loaded:
+        _tokenizer_loaded = True
+        try:
+            from tokenizers import Tokenizer
+            paths = list(_TOKENIZER_CANDIDATES)
+            try:
+                from huggingface_hub import try_to_load_from_cache
+                cached = try_to_load_from_cache("Qwen/Qwen2.5-7B-Instruct", "tokenizer.json")
+                if isinstance(cached, str):
+                    paths.append(Path(cached))
+            except Exception:
+                pass
+            for path in paths:
+                if path.is_file():
+                    _tokenizer = Tokenizer.from_file(str(path))
+                    break
+        except Exception as e:
+            logger.warning("Không nạp được tokenizer Qwen (%s) -> ước lượng token theo ký tự", e)
+        if _tokenizer is None:
+            logger.warning("Không tìm thấy tokenizer Qwen -> ước lượng token theo ký tự")
+    return _tokenizer
+
+
+def estimate_tokens(messages: list[dict]) -> int:
+    """Số token của danh sách messages (đếm bằng tokenizer, hoặc ước lượng dư theo ký tự)."""
+    tok = _get_tokenizer()
+    total = _TOKENS_GENERATION_PROMPT
+    for m in messages:
+        content = m.get("content", "")
+        if tok is not None:
+            n = len(tok.encode(content, add_special_tokens=False).ids)
+        else:
+            n = int(len(content) / _CHARS_PER_TOKEN) + 1
+        total += n + _TOKENS_PER_MESSAGE
+    return total
+
+
 def build_chat_messages(
+    question: str,
+    contexts: list[dict] | None = None,
+    use_rag: bool = True,
+    history: list[dict] | None = None,
+    max_prompt_tokens: int | None = None,
+) -> list[dict]:
+    """Như `_build_chat_messages`, nhưng cắt bớt để prompt không vượt `max_prompt_tokens`.
+
+    Thứ tự cắt: lịch sử hội thoại cũ nhất trước, sau đó các đoạn trích dẫn cuối danh sách.
+    Luôn giữ system prompt, câu hỏi hiện tại và context của Rule Engine.
+    """
+    history = list(history or [])
+    contexts = list(contexts or []) or None
+    messages = _build_chat_messages(question, contexts, use_rag, history)
+    if not max_prompt_tokens:
+        return messages
+
+    original = estimate_tokens(messages)
+    dropped_history = dropped_contexts = 0
+    while estimate_tokens(messages) > max_prompt_tokens:
+        if history:
+            # Bỏ theo cặp hỏi–đáp để lịch sử không bắt đầu bằng câu trả lời mồ côi
+            history.pop(0)
+            dropped_history += 1
+            while history and history[0].get("role") == "assistant":
+                history.pop(0)
+                dropped_history += 1
+        else:
+            removable = [
+                i for i, c in enumerate(contexts or [])
+                if c.get("metadata", {}).get("chunk_type") != "rule_engine"
+            ]
+            if not removable:
+                break
+            contexts.pop(removable[-1])
+            dropped_contexts += 1
+        messages = _build_chat_messages(question, contexts, use_rag, history)
+
+    if dropped_history or dropped_contexts:
+        logger.warning(
+            "Prompt ~%d token vượt ngân sách %d: bỏ %d tin nhắn lịch sử, %d đoạn trích dẫn (còn ~%d token)",
+            original, max_prompt_tokens, dropped_history, dropped_contexts, estimate_tokens(messages),
+        )
+    return messages
+
+
+def _build_chat_messages(
     question: str,
     contexts: list[dict] | None = None,
     use_rag: bool = True,
