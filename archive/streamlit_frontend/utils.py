@@ -56,7 +56,7 @@ def call_api(
     except httpx.ConnectError:
         st.error(
             "⚠️ Không thể kết nối đến API server. "
-            "Hãy chạy: `uvicorn src.backend.main:app --reload`"
+            "Hãy chạy: `uvicorn src.api.main:app --reload`"
         )
         return None
     except httpx.TimeoutException:

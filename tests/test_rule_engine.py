@@ -7,7 +7,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.backend.rule_engine import detect_calculation_intent, evaluate
+from src.rules.rule_engine import detect_calculation_intent, evaluate
 
 
 class TestRuleEngine(unittest.TestCase):

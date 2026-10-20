@@ -1,0 +1,351 @@
+"""Nhận diện câu hỏi tính toán và trích tham số (điểm, tín chỉ, học kỳ, kỷ luật...) bằng regex.
+
+Đầu vào: câu hỏi tiếng Việt tự nhiên. Đầu ra: `{"rule_type", "params", "raw_question"}` hoặc None.
+"""
+
+import re
+from typing import Any, Dict, List, Optional, Tuple
+
+
+_NUM = r"(\d+(?:[.,]\d+)?)"
+
+
+_CREDIT_UNIT = r"(?:tín chỉ|tín|tc)"
+
+
+# Chữ đệm được phép nằm giữa từ khóa và con số: "GPA của em là 8.5", "rèn luyện chỉ 82"
+_FILLER = r"(?:\s|:|=|của|em|mình|là|đạt|được|chỉ|khoảng|tầm|có|toàn khóa|tích lũy|học kỳ|hk)*"
+
+
+def _strip_third_party(q: str) -> str:
+    """Bỏ phần nói về người khác trong câu so sánh: "bạn em GPA 8.65 còn em 7.2" → "còn em 7.2"."""
+    if not re.search(r"\bcòn\s+(?:em|mình|tôi)\b", q):
+        return q
+    return re.sub(
+        r"\b(?:bạn|anh|chị|bạn cùng lớp)\s+(?:của\s+)?(?:em|mình|tôi)\b.*?(?=\bcòn\s+(?:em|mình|tôi)\b)",
+        " ", q,
+    )
+
+
+def _normalize_course_credits(q: str) -> str:
+    """Quy về tổng số tín chỉ:
+    "4 môn (mỗi môn 3 tín)" / "2 môn mỗi môn 4 tín" → "12 tín chỉ" / "8 tín chỉ";
+    "3 môn tổng cộng 9 tín" → "9 tín chỉ" (để "tổng cộng" không bị hiểu là tổng tín chỉ CTĐT).
+    """
+    def _mul(m):
+        return f"{int(m.group(1)) * int(m.group(2))} tín chỉ"
+
+    q = re.sub(rf"(\d+)\s*môn\s*\(?\s*,?\s*mỗi\s*môn\s*(\d+)\s*{_CREDIT_UNIT}\s*\)?", _mul, q)
+    q = re.sub(rf"\d+\s*môn\s*(?:,\s*)?(?:tổng cộng|tổng|cả thảy|tất cả)\s*(\d+)\s*{_CREDIT_UNIT}", r"\1 tín chỉ", q)
+    return q
+
+
+def _number_near(q: str, keyword: str, lo: float, hi: float, skip: Tuple[float, ...] = ()) -> Optional[float]:
+    """Số đứng NGAY cạnh từ khóa (chỉ cách nhau bởi chữ đệm), nằm trong [lo, hi].
+
+    Ưu tiên số đứng sau ("GPA 8.5", "rèn luyện chỉ 82"), rồi số đứng trước ("8.5 điểm trung bình",
+    "64 điểm rèn luyện", "9.5 GPA"). Không bắc cầu qua dấu phẩy sang mệnh đề khác.
+    """
+    for m in re.finditer(keyword, q):
+        after = re.match(rf"{_FILLER}{_NUM}(?!\s*{_CREDIT_UNIT})", q[m.end():])
+        before = re.search(rf"{_NUM}\s*(?:điểm\s*)?$", q[max(0, m.start() - 15):m.start()])
+        for cand in (after, before):
+            if cand:
+                v = float(cand.group(1).replace(",", "."))
+                if lo <= v <= hi and v not in skip:
+                    return v
+    return None
+
+
+def _extract_numbers(text: str) -> List[float]:
+    """Trích xuất tất cả số (int và float) từ chuỗi văn bản."""
+    matches = re.findall(r'\b(\d+(?:[.,]\d+)?)\b', text)
+    results = []
+    for m in matches:
+        m_clean = m.replace(',', '.')
+        try:
+            results.append(float(m_clean))
+        except ValueError:
+            pass
+    return results
+
+
+def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
+    """Phân tích câu hỏi của sinh viên để phát hiện intent tính toán.
+
+    Returns:
+        None nếu không phải câu hỏi tính toán.
+        Dict với keys:
+            - rule_type: "scholarship" | "graduation_downgrade" | "academic_warning" |
+                         "grade_conversion" | "gpa_calculation" | "drl_classification"
+            - params: Dict chứa các tham số số học đã trích xuất.
+            - raw_question: Câu hỏi gốc.
+    """
+    q = _strip_third_party(question.lower().strip())
+    numbers = _extract_numbers(q)
+
+    # --- Nhóm 0.1: Hỏi về công thức tính ĐTBHK / ĐTBTL / GPA (Formula Inquiry) ---
+    formula_triggers = [
+        "công thức tính điểm trung bình", "công thức tính gpa", "công thức đtb",
+        "công thức tính đtb", "cách tính điểm trung bình", "cách tính gpa",
+        "công thức tính đtbhk", "công thức tính đtbtl",
+        "(∑_{i=1}^n", "∑_{i=1}^n", "∑_{i=1}^", "∑(a_i", "a_i * n_i", "a_i × n_i",
+        "công thức tính điểm tích lũy", "công thức tính học kỳ",
+    ]
+    if any(ft in q for ft in formula_triggers):
+        return {
+            "rule_type": "gpa_formula",
+            "params": {"raw_question": question},
+            "raw_question": question,
+        }
+
+    # --- Nhóm 0: Tính điểm trung bình học kỳ (GPA Calculation) từ danh sách môn ---
+    # Không áp dụng cho các câu hỏi về tốt nghiệp / hạ bậc
+    is_grad_query = any(kw in q for kw in ["tốt nghiệp", "xét tốt nghiệp", "hạ bậc", "hạng tốt nghiệp", "loại tốt nghiệp"])
+    if not is_grad_query:
+        course_matches = list(re.finditer(
+            r'(?P<course>[^,;()]+?)\s*\(?\s*(?P<credits>\d+)\s*(?:tín chỉ|tín|tc)[^\w\n]*?(?:điểm|đạt|:)\s*(?P<grade>[A-Fa-f][+]|\b[A-Fa-f]\b|\b10(?:\.0)?\b|\b[0-9](?:[.,]\d+)?\b)\s*\)?',
+            question,
+            re.IGNORECASE
+        ))
+        if len(course_matches) >= 2 or (course_matches and any(kw in q for kw in ["tính giúp", "học kỳ", "đtbhk", "hệ 4", "thang 4", "điểm trung bình"])):
+            courses = []
+            for m in course_matches:
+                raw_name = m.group("course").strip(" :,;")
+                clean_name = re.sub(r'^(?:học kỳ này\s+)?(?:em\s+)?(?:học\s+)?(?:\d+\s+môn\s*[:\s]*)?', '', raw_name, flags=re.IGNORECASE).strip(" :,;")
+                tc = int(m.group("credits"))
+                grade_str = m.group("grade").strip().upper()
+                courses.append({"course": clean_name, "credits": tc, "grade": grade_str})
+            if courses:
+                return {
+                    "rule_type": "gpa_calculation",
+                    "params": {"courses": courses, "raw_question": question},
+                    "raw_question": question,
+                }
+
+    # --- Nhóm 1: Học bổng khuyến khích học tập ---
+    scholarship_kws = [
+        "học bổng", "hb ", "hbkkht", "khuyến khích học tập",
+        "xét học bổng", "được học bổng", "nhận học bổng",
+    ]
+    if any(kw in q for kw in scholarship_kws):
+        params: Dict[str, Any] = {}
+        # Số tín chỉ đăng ký trong kỳ (ví dụ: đăng ký 11 tín chỉ)
+        sem_tc = re.search(rf'(\d+)\s*{_CREDIT_UNIT}', q)
+        if sem_tc:
+            params["credits"] = float(sem_tc.group(1))
+
+        # GPA và ĐRL: chỉ lấy số đứng ngay cạnh từ khóa
+        drl = _number_near(q, r'rèn luyện|đrl|drl', 0, 100)
+        gpa = _number_near(q, r'gpa|đtb|điểm trung bình|trung bình|điểm học tập|học tập', 0, 10, skip=(drl,) if drl else ())
+        if drl is not None:
+            params["drl"] = drl
+        if gpa is not None:
+            params["gpa"] = gpa
+
+        # Không có từ khóa: số ≤ 10 là GPA, số 10–100 là ĐRL (bỏ qua số tín chỉ)
+        if "gpa" not in params or "drl" not in params:
+            credit_nums = {float(n) for n in re.findall(rf'(\d+)\s*{_CREDIT_UNIT}', q)}
+            for n in numbers:
+                if n in credit_nums or n in (params.get("gpa"), params.get("drl")):
+                    continue
+                if n <= 10.0 and "gpa" not in params:
+                    params["gpa"] = n
+                elif 10.0 < n <= 100 and "drl" not in params:
+                    params["drl"] = n
+
+        # Tìm điểm F hoặc rớt môn (xử lý chính xác cả thể phủ định và thể khẳng định)
+        neg_f_pattern = r'(?:không|chưa|chẳng|ko|k|0)\s*(?:có\s*)?(?:môn\s*(?:nào\s*)?)?(?:bị\s*|dính\s*)?(?:điểm\s*f|f\b|rớt(?:\s*môn)?|nợ(?:\s*môn)?|học\s*lại)(?:\s*nào)?'
+        has_neg_f = bool(re.search(neg_f_pattern, q))
+        # Loại bỏ cụm phủ định trước khi kiểm tra xem có khẳng định về F / rớt môn không
+        q_pos_check = re.sub(neg_f_pattern, '', q)
+        pos_f_pattern = r'(?:bị\s*(?:\d+\s*môn\s*)?(?:điểm\s*)?f\b|dính\s*(?:\d+\s*môn\s*)?(?:điểm\s*)?f\b|có\s*(?:\d+\s*môn\s*)?(?:bị\s*)?(?:điểm\s*)?f\b|điểm\s*f\b|\brớt(?:\s*\d+)?\s*môn|\bnợ(?:\s*\d+)?\s*môn|\bhọc\s*lại)'
+        has_pos_f = bool(re.search(pos_f_pattern, q_pos_check))
+
+        if has_pos_f:
+            params["has_f"] = True
+        elif has_neg_f:
+            params["has_f"] = False
+
+        # Tìm mức kỷ luật (kiểm tra không bị phủ định)
+        for pen in ["buộc thôi học", "đình chỉ", "cảnh cáo", "khiển trách"]:
+            if pen in q:
+                if not re.search(r'(?:không|chưa|chẳng|ko|k)\s*(?:bị\s*)?' + re.escape(pen), q):
+                    params["penalty"] = pen
+                    break
+
+        if "gpa" in params or "drl" in params:
+            params["raw_question"] = question
+            return {"rule_type": "scholarship", "params": params, "raw_question": question}
+
+    # --- Nhóm 2: Hạ bậc & Xếp loại tốt nghiệp ---
+    grad_kws = [
+        "hạ bậc", "hạ 1 bậc", "hạ một bậc", "tốt nghiệp",
+        "xếp loại tốt nghiệp", "hạng tốt nghiệp", "tín chỉ học lại", "tín chỉ rớt",
+        "loại tốt nghiệp", "xét tốt nghiệp",
+        "hạ bằng", "hạ loại", "xuống hạng", "xuống loại", "giảm hạng", "giảm bậc",
+    ]
+    if any(kw in q for kw in grad_kws):
+        q = _normalize_course_credits(q)
+        numbers = _extract_numbers(q)
+        params = {"raw_question": question}
+        # 1. Tín chỉ học lại / rớt (bắt chính xác số đi liền với tín chỉ, kiểm tra số âm)
+        neg_retake = re.search(r'(?:học lại|rớt|nợ|không đạt)[^\d\n]*?(?:âm|-)\s*(\d+)', q)
+        if not neg_retake:
+            neg_retake = re.search(r'(?:âm|-)\s*(\d+)\s*(?:tín chỉ|tín|tc)[^\d\n]*?(?:học lại|rớt|nợ|không đạt)', q)
+        if neg_retake:
+            params["retake_credits"] = -float(neg_retake.group(1))
+            params["retake_is_negative"] = True
+        else:
+            # Kiểm tra dạng tỉ lệ: học lại 10/140 tín chỉ hoặc 10 trên 140 tín chỉ
+            frac_match = re.search(r'(?:học lại|rớt|nợ|không đạt)[^\d\n]*?(\d+)\s*(?:tín chỉ|tín|tc)?\s*(?:/|trên)\s*(\d+)\s*(?:tín chỉ|tín|tc)?', q)
+            if not frac_match:
+                frac_match = re.search(r'(\d+)\s*(?:tín chỉ|tín|tc)?\s*(?:/|trên)\s*(\d+)\s*(?:tín chỉ|tín|tc)[^\d\n]*?(?:học lại|rớt|nợ|không đạt)', q)
+            if frac_match:
+                params["retake_credits"] = float(frac_match.group(1))
+                params["total_credits"] = float(frac_match.group(2))
+            # Kiểm tra cụm từ phủ định (không có tín chỉ học lại, 0 tín chỉ học lại...)
+            elif re.search(r'(?:không|chưa|chẳng|ko|k|0)\s*(?:có\s*|phải\s*|bị\s*)?(?:tín chỉ|tc)?\s*(?:nào\s*)?(?:học lại|rớt|nợ|không đạt|điểm f)', q):
+                params["retake_credits"] = 0.0
+            else:
+                retake_tc = re.search(r'(?:học lại|rớt|nợ|không đạt|điểm f|thi lại)[^\d.,\n]*?(?:(\d+)\s*môn[^\d.,\n]*)?(\d+)\s*(?:tín chỉ|tín|tc)', q)
+                if retake_tc:
+                    params["retake_credits"] = float(retake_tc.group(2))
+                else:
+                    retake_rev = re.search(r'(\d+)\s*(?:tín chỉ|tín|tc)[^\d.,\n]*?(?:học lại|rớt|nợ|không đạt|điểm f|thi lại)', q)
+                    if retake_rev:
+                        params["retake_credits"] = float(retake_rev.group(1))
+
+        # 2. ĐRL toàn khóa (tìm trước để tránh large_nums nhận nhầm DRL làm tổng tín chỉ CTĐT)
+        drl_match = re.search(r'(?:đrl|drl|rèn luyện)[^\d]*(\d+)', q)
+        if drl_match:
+            params["drl"] = float(drl_match.group(1))
+
+        # 3. Tổng tín chỉ toàn chương trình đào tạo
+        if "total_credits" not in params:
+            total_tc = re.search(r'(?:tổng cộng|tổng số|toàn chương trình|chương trình đào tạo|ctđt|chương trình|tổng)\s*(?:của em)?\s*(?:có)?[^\d.,\n]*(\d+)\s*(?:tín chỉ|tín|tc)', q)
+            if total_tc:
+                params["total_credits"] = float(total_tc.group(1))
+            else:
+                # Fallback nếu câu có số 3 chữ số (loại trừ DRL nếu đã trùng)
+                drl_v = params.get("drl")
+                large_nums = [n for n in numbers if 100 <= n <= 200 and n != drl_v]
+                if large_nums:
+                    params["total_credits"] = float(large_nums[0])
+
+        # 4. GPA tích lũy
+        gpa_match = re.search(r'(?:gpa|điểm tích lũy|đtbtl|đtb tích lũy|đtb toàn khóa|điểm trung bình tích lũy|điểm trung bình|đtb)[^\d]*(\d+[.,]\d+)', q)
+        if gpa_match:
+            params["gpa"] = float(gpa_match.group(1).replace(',', '.'))
+        elif numbers:
+            for n in numbers:
+                # Điểm GPA có thể thuộc thang 10 hoặc thang 4
+                if 2.0 <= n <= 10.0 and n != params.get("retake_credits") and n != params.get("total_credits") and n != params.get("drl"):
+                    params["gpa"] = n
+                    break
+
+        # 5. Kỷ luật
+        for pen in ["buộc thôi học", "đình chỉ", "cảnh cáo", "khiển trách"]:
+            if pen in q:
+                params["penalty"] = pen
+                break
+
+        if "retake_credits" in params or "gpa" in params or "total_credits" in params or "penalty" in params or "drl" in params:
+            return {"rule_type": "graduation_downgrade", "params": params, "raw_question": question}
+
+    # --- Nhóm 3: Cảnh báo học vụ & Buộc thôi học (Điều 17 Quy chế đào tạo) ---
+    warning_kws = [
+        "cảnh báo học vụ", "cảnh báo học tập", "cảnh báo kết quả học tập",
+        "cảnh báo", "buộc thôi học", "bị đuổi học", "đuổi học", "nghỉ học",
+    ]
+    has_anomaly_sign = bool(re.search(r'(?:âm|-)\s*\d', q))
+    # Số đếm ("cảnh báo 2 lần liên tiếp") không phải điểm
+    q_scores = re.sub(r'\d+\s*(?:lần|đợt)\b', ' ', q)
+    score_numbers = _extract_numbers(q_scores)
+    # Câu hỏi ngầm về hệ quả của điểm học kỳ: "học kỳ 1 em được 0.9 điểm trung bình thì sao ạ?"
+    implicit_warning = bool(
+        re.search(r'(?<!\w)(?:học kỳ|kỳ|hk)\s*(?:thứ\s*)?(?:\d+|nhất|một|hai|ba|tư|bốn|đầu)', q)
+        and re.search(r'điểm trung bình|đtbhk|đtb', q)
+        and re.search(r'thì sao|có sao (?:không|ko)|có bị (?:gì|sao)|ảnh hưởng gì|có ổn (?:không|ko)', q)
+    )
+    if (any(kw in q for kw in warning_kws) or implicit_warning) and (score_numbers or has_anomaly_sign):
+        q = q_scores
+        params: Dict[str, Any] = {"raw_question": question}
+
+        # 1. Phát hiện học kỳ (semester), kể cả "học kỳ thứ 3"
+        sem_match = re.search(r'(?<!\w)(?:học kỳ|kỳ|hk)\s*(?:thứ\s*)?(\d+|nhất|một|hai|ba|tư|bốn|đầu(?: tiên)?)', q)
+        if sem_match:
+            s_val = sem_match.group(1).lower()
+            word_to_sem = {"nhất": 1, "một": 1, "đầu": 1, "đầu tiên": 1, "hai": 2, "ba": 3, "tư": 4, "bốn": 4}
+            params["semester"] = word_to_sem.get(s_val, int(s_val) if s_val.isdigit() else None)
+        elif "học kỳ đầu" in q or "kỳ đầu" in q:
+            params["semester"] = 1
+
+        # 2. Phát hiện năm học (year)
+        year_match = re.search(r'(?:năm|năm thứ)\s*(\d+|nhất|một|hai|ba|tư|bốn)', q)
+        if year_match:
+            y_val = year_match.group(1).lower()
+            word_to_year = {"nhất": 1, "một": 1, "hai": 2, "ba": 3, "tư": 4, "bốn": 4}
+            year = word_to_year.get(y_val, int(y_val) if y_val.isdigit() else 1)
+            if 1 <= year <= 6:  # bỏ "năm 2025" (năm dương lịch)
+                params["year"] = year
+
+        # 3. Làm sạch chuỗi trước khi trích xuất điểm để tránh ăn nhầm số thứ tự kỳ/năm
+        clean_q = re.sub(r'(?<!\w)(?:học kỳ|kỳ|hk)\s*(?:thứ\s*)?(\d+|nhất|một|hai|ba|tư|bốn|đầu(?: tiên)?)', '', q, flags=re.IGNORECASE)
+        clean_q = re.sub(r'(?:năm|năm thứ)\s*(\d+|nhất|một|hai|ba|tư|bốn)', '', clean_q, flags=re.IGNORECASE)
+
+        # Bắt điểm âm (Adversarial Anomaly)
+        neg_match = re.search(r'(?:âm|-)\s*(\d+(?:[.,]\d+)?)', clean_q)
+        if neg_match:
+            params["gpa"] = -float(neg_match.group(1).replace(',', '.'))
+        else:
+            gpa_match = re.search(r'(?:gpa|đtbhk|đtb|điểm trung bình|điểm học kỳ|điểm)[^\d.,-]*?(\d+(?:[.,]\d+)?)', clean_q, re.IGNORECASE)
+            if gpa_match:
+                params["gpa"] = float(gpa_match.group(1).replace(',', '.'))
+            else:
+                clean_nums = _extract_numbers(clean_q)
+                if clean_nums:
+                    params["gpa"] = clean_nums[0]
+
+        # Kiểm tra nếu câu hỏi cung cấp điểm của 2 kỳ liên tiếp
+        all_clean_nums = _extract_numbers(clean_q)
+        if len(all_clean_nums) >= 2 and all(0 <= n <= 10.0 for n in all_clean_nums[:2]):
+            params["consecutive_gpas"] = all_clean_nums[:2]
+
+        if "thang 4" in q or "hệ 4" in q or "thang điểm 4" in q:
+            params["is_scale_4"] = True
+
+        if "gpa" in params or "consecutive_gpas" in params:
+            return {"rule_type": "academic_warning", "params": params, "raw_question": question}
+
+    # --- Nhóm 4: Quy đổi thang điểm ---
+    conv_kws = [
+        "quy đổi", "đổi điểm", "chuyển đổi điểm", "hệ 4",
+        "điểm chữ", "thang 4", "thang điểm",
+    ]
+    if any(kw in q for kw in conv_kws) and numbers:
+        params = {}
+        for n in numbers:
+            if n <= 10.0:
+                params["gpa10"] = n
+                break
+        if params:
+            return {"rule_type": "grade_conversion", "params": params, "raw_question": question}
+
+    # --- Nhóm 5: Xếp loại điểm rèn luyện ---
+    drl_kws = [
+        "xếp loại rèn luyện", "điểm rèn luyện", "đrl",
+        "loại rèn luyện", "rèn luyện đạt loại",
+    ]
+    if any(kw in q for kw in drl_kws) and numbers:
+        # Chỉ trigger nếu KHÔNG phải hỏi học bổng (đã xử lý ở trên)
+        if not any(kw in q for kw in scholarship_kws):
+            for n in numbers:
+                if 0 <= n <= 100:
+                    return {
+                        "rule_type": "drl_classification",
+                        "params": {"drl": n},
+                        "raw_question": question,
+                    }
+
+    return None

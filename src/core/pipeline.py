@@ -16,8 +16,8 @@ import logging
 import time
 from typing import Dict, Generator, List, Optional
 
-from src.backend.prompts import build_chat_messages
-from src.backend.rule_guard import apply_rule_guard, build_rule_context, should_bypass_llm
+from src.core.prompts import build_chat_messages
+from src.rules.rule_guard import apply_rule_guard, build_rule_context, should_bypass_llm
 from src.common.io_utils import load_config
 from src.core import generation
 from src.core.config import resolve_config_path
@@ -57,7 +57,7 @@ def _guard_log(guard, raw_answer: str) -> Dict:
 def _log_interaction(**kwargs) -> None:
     """Ghi debug log toàn bộ input/output của AI; không bao giờ làm hỏng luồng trả lời."""
     try:
-        from src.backend.debug_logger import log_interaction
+        from src.core.debug_logger import log_interaction
         log_interaction(**kwargs)
     except Exception as e_log:
         logger.warning("Debug logger error: %s", e_log)
@@ -75,7 +75,7 @@ def _drain(gen: Generator) -> Dict:
 def _detect_rule(question: str):
     """Rule Engine: tính toán tất định cho câu hỏi có số liệu. Returns (calc_intent, rule_fact)."""
     try:
-        from src.backend.rule_engine import detect_calculation_intent, evaluate
+        from src.rules.rule_engine import detect_calculation_intent, evaluate
         calc_intent = detect_calculation_intent(question)
         if calc_intent:
             rule_fact = evaluate(calc_intent)

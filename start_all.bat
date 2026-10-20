@@ -19,7 +19,7 @@ if %ERRORLEVEL% NEQ 0 (
 
 :: 1. Start FastAPI Backend Server
 echo [2/3] Starting FastAPI Backend Server on port 8000...
-start "TDTU Assistant - Backend (FastAPI)" cmd /k "cd /d "%~dp0" && python -m uvicorn src.backend.main:app --host 127.0.0.1 --port 8000 --reload"
+start "TDTU Assistant - Backend (FastAPI)" cmd /k "cd /d "%~dp0" && python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000 --reload"
 
 :: 2. Wait 3 seconds
 timeout /t 3 /nobreak > nul

@@ -24,7 +24,7 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 QA_DIR = PROJECT_ROOT / "data" / "processed" / "qa"
 CHUNKS_FILE = PROJECT_ROOT / "data" / "processed" / "chunks.json"
 

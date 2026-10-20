@@ -9,8 +9,8 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from unittest import mock
 
-from src.backend import prompts
-from src.backend.prompts import build_chat_messages, estimate_tokens
+from src.core import prompts
+from src.core.prompts import build_chat_messages, estimate_tokens
 
 
 def _ctx(chunk_id: str, text: str, chunk_type: str = "regulation") -> dict:

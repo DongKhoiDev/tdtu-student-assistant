@@ -22,7 +22,7 @@ try {
 
 # 1. Khởi động Backend trong cửa sổ PowerShell riêng
 Write-Host "[2/3] Đang khởi động FastAPI Backend Server (cổng 8000)..." -ForegroundColor Yellow
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$ScriptDir'; python -m uvicorn src.backend.main:app --host 127.0.0.1 --port 8000 --reload"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$ScriptDir'; python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000 --reload"
 
 # 2. Đợi 3 giây
 Start-Sleep -Seconds 3

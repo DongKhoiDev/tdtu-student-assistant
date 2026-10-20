@@ -12,8 +12,8 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.backend.rule_engine import _load_rules as load_rules, detect_calculation_intent, evaluate
-from src.backend.rule_guard import check_boolean_verdict
+from src.rules.rule_engine import _load_rules as load_rules, detect_calculation_intent, evaluate
+from src.rules.rule_guard import check_boolean_verdict
 
 TABLE3_CHUNK = "2021_Quy_ch_t_ch_c_v_qu_n_l_o_t_o_dieu26_khoan3"
 

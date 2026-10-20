@@ -41,6 +41,10 @@ tdtu-student-assistant/
 │   │   ├── parser.py           # Logic đọc và cắt file PDF
 │   │   └── embedder.py         # Logic biến text thành vector và đẩy vào DB
 │   │
+│   ├── api/                    # API FastAPI
+│   │   ├── main.py             # Endpoint: /api/ask, /api/ask/stream, /api/health, /api/documents...
+│   │   └── schemas.py          # Cấu trúc dữ liệu API (Pydantic)
+│   │
 │   ├── core/                   # Lõi RAG (không phụ thuộc FastAPI)
 │   │   ├── pipeline.py         # Pipeline hợp nhất: Rule Engine → truy xuất → prompt → sinh → Rule Guard
 │   │   │                       #   (rag_pipeline = chạy hết; rag_pipeline_stream = phát sự kiện)
@@ -48,22 +52,24 @@ tdtu-student-assistant/
 │   │   ├── query.py            # Câu hỏi nối tiếp, mở rộng truy vấn, lọc ngữ cảnh lạc đề
 │   │   ├── generation.py       # Sinh câu trả lời qua Ollama (stream), ghi model thực sự đã dùng
 │   │   ├── local_llm.py        # Dự phòng: model HuggingFace chạy cục bộ (4-bit, LoRA)
+│   │   ├── prompts.py          # Prompt, đếm token, cắt prompt theo cửa sổ ngữ cảnh
 │   │   ├── sources.py          # Trích dẫn nguồn: số trang PDF, đường dẫn PDF gốc
 │   │   ├── conversation.py     # Chào hỏi / cảm ơn (trả lời cố định)
+│   │   ├── debug_logger.py     # Ghi log từng lượt hỏi–đáp (logs/)
 │   │   └── config.py           # Đường dẫn cấu hình
 │   │
-│   ├── backend/                # API Server + quy tắc học vụ
-│   │   ├── main.py             # FastAPI: /api/ask, /api/ask/stream, /api/health, ...
-│   │   ├── schemas.py          # Cấu trúc dữ liệu API (Pydantic)
-│   │   ├── prompts.py          # Prompt, đếm token, cắt prompt theo cửa sổ ngữ cảnh
-│   │   ├── rule_engine.py      # Tính toán tất định theo quy chế (hạ bậc, cảnh báo, học bổng...)
-│   │   ├── rule_guard.py       # Đối chiếu câu trả lời của LLM với kết quả Rule Engine
-│   │   └── debug_logger.py     # Ghi log từng lượt hỏi–đáp
-│   │
-│   └── frontend/               # Giao diện người dùng
-│       ├── __init__.py
-│       ├── app.py              # File chạy giao diện Streamlit
-│       └── utils.py            # Các hàm phụ trợ cho UI (hiển thị chat, spinner)
+│   └── rules/                  # Quy tắc học vụ tất định (tính bằng Python, không để LLM nhẩm)
+│       ├── rule_engine.py      # Cửa vào: detect_calculation_intent(), evaluate()
+│       ├── extraction.py       # Nhận diện câu hỏi tính toán, trích tham số
+│       ├── graduation.py       # Xếp loại / hạ bậc tốt nghiệp (Khoản 6 Điều 31)
+│       ├── warning.py          # Cảnh báo học tập, buộc thôi học (Điều 17)
+│       ├── scholarship.py      # Học bổng khuyến khích học tập
+│       ├── grading.py          # Quy đổi điểm, xếp loại rèn luyện, tính ĐTBHK, xếp loại học lực
+│       ├── understanding.py    # "Hệ thống hiểu" + mức chắc chắn
+│       ├── loader.py           # Nạp configs/academic_rules.yaml
+│       └── rule_guard.py       # Đối chiếu câu trả lời của LLM với kết quả Rule Engine
+│
+├── archive/                    # Mã đã ngừng dùng (xem archive/README.md)
 │
 ├── configs/                    # Thư mục chứa cấu hình
 │   └── config.yaml             # Lưu các hằng số: chunk_size, tên model, k_retrieval
@@ -92,7 +98,7 @@ tdtu-student-assistant/
 4. **Khởi động Thủ công (Từng phần):**
    - **Backend API (FastAPI):**
      ```bash
-     uvicorn src.backend.main:app --reload
+     uvicorn src.api.main:app --reload
      ```
    - **Frontend Web Hiện đại (React + Vite + Tailwind):**
      ```bash
@@ -101,10 +107,8 @@ tdtu-student-assistant/
      ```
      *Truy cập tại: `http://localhost:3000`*
 
-5. **Chạy Frontend Legacy (Streamlit):**
-   ```bash
-   streamlit run src/frontend/app.py
-   ```
+5. **Giao diện Streamlit cũ** đã chuyển vào `archive/streamlit_frontend/` (không còn được bảo trì; giao diện chính là React ở trên).
+   Muốn chạy lại: `pip install streamlit` rồi `streamlit run archive/streamlit_frontend/app.py`.
 
 ---
 
