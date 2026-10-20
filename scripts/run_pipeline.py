@@ -54,6 +54,16 @@ def main():
         action="store_true",
         help="Chỉ chạy bước parsing + chunking, bỏ qua embedding",
     )
+    parser.add_argument(
+        "--ocr-dir",
+        default="data/processed/ocr",
+        help="Thư mục kết quả OCR cho PDF scan (sinh bởi notebooks/05_ocr_scanned_pdfs.ipynb)",
+    )
+    parser.add_argument(
+        "--allow-missing",
+        action="store_true",
+        help="Vẫn ghi chunks.json khi có PDF không xử lý được (mặc định: dừng lại)",
+    )
     args = parser.parse_args()
 
     # Load config
@@ -81,11 +91,17 @@ def main():
     logger.info("📄 BƯỚC 1: Trích xuất PDF → Chunks")
     logger.info("━" * 40)
 
-    chunks = process_all_pdfs(
-        raw_dir=raw_dir,
-        output_path=chunks_path,
-        config_path=args.config,
-    )
+    try:
+        chunks = process_all_pdfs(
+            raw_dir=raw_dir,
+            output_path=chunks_path,
+            config_path=args.config,
+            ocr_dir=args.ocr_dir,
+            allow_missing=args.allow_missing,
+        )
+    except RuntimeError as e:
+        logger.error(f"❌ {e}")
+        sys.exit(1)
 
     if not chunks:
         logger.error("❌ Không có chunks nào được tạo. Kiểm tra lại file PDF trong data/raw/")

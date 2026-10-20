@@ -19,51 +19,121 @@ from src.common.text_utils import clean_pdf_text, normalize_space, stable_text_h
 
 logger = logging.getLogger(__name__)
 
+# Kết quả OCR cho PDF scan (sinh bởi notebooks/05_ocr_scanned_pdfs.ipynb), mỗi PDF một file
+# <tên PDF bỏ đuôi>.json: {"source": "<tên PDF>", "engine": "...", "pages": [{"page": 1, "text": "...", "mean_conf": 91.2}, ...]}
+DEFAULT_OCR_DIR = "data/processed/ocr"
+
+# Trang có ít hơn số ký tự này coi như không có lớp chữ (trang trắng, chỉ có số trang...)
+MIN_PAGE_CHARS = 10
+
+
+class ScannedPdfError(ValueError):
+    """PDF có trang không trích được chữ và chưa có kết quả OCR tương ứng."""
+
+    def __init__(self, file_name: str, missing_pages: list[int], total_pages: int):
+        self.file_name = file_name
+        self.missing_pages = missing_pages
+        self.total_pages = total_pages
+        super().__init__(
+            f"'{file_name}': {len(missing_pages)}/{total_pages} trang không có lớp chữ (bản scan) và chưa có OCR "
+            f"(trang {missing_pages[:10]}{'…' if len(missing_pages) > 10 else ''}). "
+            f"Chạy notebooks/05_ocr_scanned_pdfs.ipynb rồi đặt file JSON vào {DEFAULT_OCR_DIR}/."
+        )
+
+
+def ocr_sidecar_path(pdf_path: Path, ocr_dir: str | Path = DEFAULT_OCR_DIR) -> Path:
+    return Path(ocr_dir) / f"{pdf_path.stem}.json"
+
+
+def load_ocr_pages(pdf_path: Path, ocr_dir: str | Path = DEFAULT_OCR_DIR) -> dict[int, str]:
+    """Đọc kết quả OCR của một PDF (nếu có): {số trang (1-indexed): text}."""
+    path = ocr_sidecar_path(pdf_path, ocr_dir)
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("source") not in (None, pdf_path.name):
+        logger.warning(f"File OCR '{path.name}' ghi source='{data.get('source')}', khác '{pdf_path.name}'")
+    return {int(p["page"]): p.get("text", "") for p in data.get("pages", [])}
+
 
 # ============================================================
 # 1. Trích xuất text từ PDF
 # ============================================================
 
-def parse_pdf(file_path: str) -> str:
-    """Đọc file PDF và trích xuất toàn bộ văn bản.
+def _page_has_images(page) -> bool:
+    """Trang có ảnh nhúng (dấu hiệu của bản scan)."""
+    try:
+        resources = page.get("/Resources") or {}
+        xobjects = resources.get("/XObject") or {}
+        return any(xobjects[name].get_object().get("/Subtype") == "/Image" for name in xobjects)
+    except Exception:
+        return False
 
-    Dùng pypdf để extract text từ từng trang, sau đó nối lại và làm sạch.
 
-    Args:
-        file_path: Đường dẫn tới file PDF.
+def _extract_pages(file_path: str, ocr_dir: str | Path = DEFAULT_OCR_DIR) -> tuple[list[tuple[int, str]], bool]:
+    """Text từng trang (1-indexed, chưa clean); trang không có lớp chữ lấy từ file OCR.
 
     Returns:
-        Chuỗi text đã được clean, nối từ tất cả các trang.
+        (danh sách (trang, text), có dùng OCR hay không)
 
     Raises:
         FileNotFoundError: Nếu file PDF không tồn tại.
-        ValueError: Nếu PDF không chứa text (có thể là scan).
+        ScannedPdfError: Nếu có trang không trích được chữ mà không có OCR.
     """
     path = Path(file_path)
     if not path.exists():
         raise FileNotFoundError(f"Không tìm thấy file PDF: {file_path}")
 
     reader = PdfReader(file_path)
-    pages_text: list[str] = []
+    ocr_pages: dict[int, str] | None = None
+    pages: list[tuple[int, str]] = []
+    missing: list[int] = []
+    used_ocr = False
 
-    for i, page in enumerate(reader.pages):
-        text = page.extract_text()
-        if text:
-            pages_text.append(text)
-        else:
-            logger.warning(f"Trang {i + 1} không trích xuất được text (có thể là scan/hình ảnh)")
+    for i, page in enumerate(reader.pages, 1):
+        text = page.extract_text() or ""
+        if len(text.strip()) < MIN_PAGE_CHARS:
+            if not _page_has_images(page):
+                # Trang trắng / chỉ có vài ký tự (không phải ảnh scan): giữ như trước
+                if text.strip():
+                    pages.append((i, text))
+                else:
+                    logger.warning(f"'{path.name}' trang {i}: trang trống")
+                continue
+            if ocr_pages is None:
+                ocr_pages = load_ocr_pages(path, ocr_dir)
+            ocr_text = ocr_pages.get(i, "")
+            if len(ocr_text.strip()) >= MIN_PAGE_CHARS:
+                text, used_ocr = ocr_text, True
+            elif ocr_pages:
+                # Đã OCR nhưng trang này vẫn trống (trang trắng thật): bỏ qua
+                logger.info(f"'{path.name}' trang {i}: trống cả khi OCR")
+                continue
+            else:
+                missing.append(i)
+                continue
+        pages.append((i, text))
 
-    if not pages_text:
-        raise ValueError(
-            f"PDF '{file_path}' không chứa text trích xuất được. "
-            "File có thể là dạng scan — cần OCR (PaddleOCR/pytesseract)."
-        )
+    if missing:
+        raise ScannedPdfError(path.name, missing, len(reader.pages))
+    return pages, used_ocr
 
-    # Nối text các trang và làm sạch
-    full_text = "\n".join(pages_text)
-    full_text = clean_pdf_text(full_text)
 
-    logger.info(f"Đã trích xuất {len(reader.pages)} trang từ '{path.name}' ({len(full_text)} ký tự)")
+def parse_pdf(file_path: str, ocr_dir: str | Path = DEFAULT_OCR_DIR) -> str:
+    """Đọc file PDF và trích xuất toàn bộ văn bản đã làm sạch.
+
+    Dùng pypdf cho trang có lớp chữ; trang scan lấy từ kết quả OCR trong `ocr_dir`.
+
+    Raises:
+        FileNotFoundError: Nếu file PDF không tồn tại.
+        ScannedPdfError: Nếu PDF là bản scan mà chưa có OCR.
+    """
+    pages, used_ocr = _extract_pages(file_path, ocr_dir)
+    full_text = clean_pdf_text("\n".join(text for _, text in pages))
+    logger.info(
+        f"Đã trích xuất {len(pages)} trang từ '{Path(file_path).name}' ({len(full_text)} ký tự"
+        f"{', có dùng OCR' if used_ocr else ''})"
+    )
     return full_text
 
 
@@ -78,21 +148,14 @@ def parse_pdf_by_page(file_path: str) -> list[dict]:
     Returns:
         List[dict] với keys: page (1-indexed), text.
     """
-    path = Path(file_path)
-    if not path.exists():
-        raise FileNotFoundError(f"Không tìm thấy file PDF: {file_path}")
-
-    reader = PdfReader(file_path)
+    raw_pages, _ = _extract_pages(file_path)
     pages: list[dict] = []
+    for page_no, text in raw_pages:
+        text = clean_pdf_text(text)
+        if len(text.strip()) > MIN_PAGE_CHARS:  # Bỏ trang gần như trống
+            pages.append({"page": page_no, "text": text})
 
-    for i, page in enumerate(reader.pages):
-        text = page.extract_text()
-        if text:
-            text = clean_pdf_text(text)
-            if len(text.strip()) > 10:  # Bỏ trang gần như trống
-                pages.append({"page": i + 1, "text": text})
-
-    logger.info(f"Đã trích xuất {len(pages)}/{len(reader.pages)} trang từ '{path.name}'")
+    logger.info(f"Đã trích xuất {len(pages)} trang từ '{Path(file_path).name}'")
     return pages
 
 
@@ -439,6 +502,8 @@ def process_all_pdfs(
     raw_dir: str = "data/raw",
     output_path: str = "data/processed/chunks.json",
     config_path: str = "configs/config.yaml",
+    ocr_dir: str = DEFAULT_OCR_DIR,
+    allow_missing: bool = False,
 ) -> list[dict]:
     """Xử lý toàn bộ file PDF trong thư mục raw → export chunks.json.
 
@@ -446,9 +511,15 @@ def process_all_pdfs(
         raw_dir: Thư mục chứa file PDF gốc.
         output_path: Đường dẫn output file chunks.json.
         config_path: Đường dẫn file config.yaml.
+        ocr_dir: Thư mục chứa kết quả OCR cho các PDF scan.
+        allow_missing: True để vẫn ghi chunks.json khi có PDF lỗi / scan chưa OCR
+            (mặc định: dừng và KHÔNG ghi, tránh kho tri thức thiếu văn bản mà không ai biết).
 
     Returns:
         List tất cả chunks từ mọi file PDF.
+
+    Raises:
+        RuntimeError: Có PDF không xử lý được và allow_missing=False.
     """
     config = load_config(config_path)
     chunk_size = config.get("rag", {}).get("chunk_size", 512)
@@ -464,6 +535,7 @@ def process_all_pdfs(
     logger.info(f"Tìm thấy {len(pdf_files)} file PDF trong '{raw_dir}'")
 
     all_chunks: list[dict] = []
+    failures: list[str] = []
 
     for pdf_file in pdf_files:
         logger.info(f"\n{'='*60}")
@@ -471,18 +543,32 @@ def process_all_pdfs(
         logger.info(f"{'='*60}")
 
         try:
-            text = parse_pdf(str(pdf_file))
+            pages, used_ocr = _extract_pages(str(pdf_file), ocr_dir)
+            text = clean_pdf_text("\n".join(t for _, t in pages))
             chunks = smart_chunk(
                 text=text,
                 source_file=pdf_file.name,
                 chunk_size=chunk_size,
                 chunk_overlap=chunk_overlap,
             )
+            if not chunks:
+                raise ValueError("không tạo được chunk nào")
+            if used_ocr:
+                for c in chunks:
+                    c.setdefault("metadata", {})["text_source"] = "ocr"
             all_chunks.extend(chunks)
-            logger.info(f"✅ {pdf_file.name}: {len(chunks)} chunks")
+            logger.info(f"✅ {pdf_file.name}: {len(chunks)} chunks{' (OCR)' if used_ocr else ''}")
         except Exception as e:
             logger.error(f"❌ Lỗi khi xử lý {pdf_file.name}: {e}")
+            failures.append(f"{pdf_file.name}: {e}")
             continue
+
+    if failures:
+        summary = f"{len(failures)}/{len(pdf_files)} PDF không xử lý được:\n  - " + "\n  - ".join(failures)
+        if not allow_missing:
+            raise RuntimeError(summary + f"\nKHÔNG ghi '{output_path}'. Sửa lỗi / chạy OCR, "
+                               "hoặc chạy lại với --allow-missing nếu chấp nhận thiếu.")
+        logger.warning(summary + "\n(--allow-missing: vẫn ghi chunks.json, kho tri thức THIẾU các văn bản trên)")
 
     # Gán lại chunk_id unique nếu có trùng
     all_chunks = _ensure_unique_ids(all_chunks)
