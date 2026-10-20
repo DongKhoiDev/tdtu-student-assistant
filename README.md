@@ -41,11 +41,24 @@ tdtu-student-assistant/
 │   │   ├── parser.py           # Logic đọc và cắt file PDF
 │   │   └── embedder.py         # Logic biến text thành vector và đẩy vào DB
 │   │
-│   ├── backend/                # API Server xử lý logic lõi
-│   │   ├── __init__.py
-│   │   ├── main.py             # File chạy FastAPI server
-│   │   ├── rag_core.py         # Hàm kết nối VectorDB và Qwen2.5-7B-Instruct
-│   │   └── schemas.py          # Định nghĩa cấu trúc dữ liệu API (Pydantic)
+│   ├── core/                   # Lõi RAG (không phụ thuộc FastAPI)
+│   │   ├── pipeline.py         # Pipeline hợp nhất: Rule Engine → truy xuất → prompt → sinh → Rule Guard
+│   │   │                       #   (rag_pipeline = chạy hết; rag_pipeline_stream = phát sự kiện)
+│   │   ├── retrieval.py        # Nạp embedding + ChromaDB, truy xuất hybrid BM25 + dense + rerank
+│   │   ├── query.py            # Câu hỏi nối tiếp, mở rộng truy vấn, lọc ngữ cảnh lạc đề
+│   │   ├── generation.py       # Sinh câu trả lời qua Ollama (stream), ghi model thực sự đã dùng
+│   │   ├── local_llm.py        # Dự phòng: model HuggingFace chạy cục bộ (4-bit, LoRA)
+│   │   ├── sources.py          # Trích dẫn nguồn: số trang PDF, đường dẫn PDF gốc
+│   │   ├── conversation.py     # Chào hỏi / cảm ơn (trả lời cố định)
+│   │   └── config.py           # Đường dẫn cấu hình
+│   │
+│   ├── backend/                # API Server + quy tắc học vụ
+│   │   ├── main.py             # FastAPI: /api/ask, /api/ask/stream, /api/health, ...
+│   │   ├── schemas.py          # Cấu trúc dữ liệu API (Pydantic)
+│   │   ├── prompts.py          # Prompt, đếm token, cắt prompt theo cửa sổ ngữ cảnh
+│   │   ├── rule_engine.py      # Tính toán tất định theo quy chế (hạ bậc, cảnh báo, học bổng...)
+│   │   ├── rule_guard.py       # Đối chiếu câu trả lời của LLM với kết quả Rule Engine
+│   │   └── debug_logger.py     # Ghi log từng lượt hỏi–đáp
 │   │
 │   └── frontend/               # Giao diện người dùng
 │       ├── __init__.py
