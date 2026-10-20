@@ -70,3 +70,13 @@
   @apply bg-content-tertiary;
 }
 
+/* KaTeX block equation styling */
+.katex-display {
+  margin: 1.25rem 0 !important;
+  padding: 0.5rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+}
+
+

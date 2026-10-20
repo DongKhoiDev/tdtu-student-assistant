@@ -1,6 +1,9 @@
 import { Message, SourceInfo } from './types';
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000')
+  .trim()
+  .replace(/localhost/g, '127.0.0.1');
+
 
 export interface AskParams {
   question: string;
@@ -53,6 +56,8 @@ export async function askQuestion(params: AskParams): Promise<AskResponse> {
 export interface StreamCallbacks {
   onMeta?: (meta: { sources: SourceInfo[]; config: string }) => void;
   onDelta?: (delta: string) => void;
+  /** Rule Guard phát hiện LLM sai kết luận -> thay toàn bộ nội dung đã stream. */
+  onReplace?: (content: string) => void;
   onDone?: (done: { processing_time_ms: number }) => void;
   onError?: (error: string) => void;
 }
@@ -108,6 +113,8 @@ export async function askQuestionStream(
           callbacks.onMeta?.({ sources: event.sources || [], config: event.config || '?' });
         } else if (event.type === 'delta') {
           callbacks.onDelta?.(event.content || '');
+        } else if (event.type === 'replace') {
+          callbacks.onReplace?.(event.content || '');
         } else if (event.type === 'done') {
           callbacks.onDone?.({ processing_time_ms: event.processing_time_ms || 0 });
         } else if (event.type === 'error') {
@@ -123,7 +130,7 @@ export async function askQuestionStream(
 export async function checkHealth(): Promise<HealthResponse | null> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/health`, {
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(10000),
     });
     if (response.ok) {
       return response.json();

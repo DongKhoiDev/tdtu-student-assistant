@@ -9,11 +9,14 @@ data:
 model:
   # LLM Provider: "ollama" (khuyến nghị khi chạy local) hoặc "transformers"
   llm_provider: "ollama"
-  ollama_model: "qwen2.5:1.5b"
+  ollama_model: "qwen2.5:7b"
   ollama_finetuned_model: "qwen2.5-tdtu"
   ollama_base_url: "http://localhost:11434"
   ollama_timeout: 240
-  max_new_tokens: 1024
+  max_new_tokens: 512
+  # Cửa sổ ngữ cảnh của Ollama (mặc định 4096). Prompt được cắt bớt (lịch sử cũ trước,
+  # rồi đến trích dẫn) để prompt + max_new_tokens không vượt giá trị này.
+  ollama_num_ctx: 4096
 
   # HuggingFace fallback / training
   llm_name: "Qwen/Qwen2.5-7B-Instruct"

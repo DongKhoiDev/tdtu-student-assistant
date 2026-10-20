@@ -55,14 +55,21 @@ const SAMPLE_PROMPTS = [
 function formatMathDelimiters(content: string): string {
   if (!content) return '';
   return content
-    // Convert \[ ... \] to $$ ... $$
-    .replace(/\\\[([\s\S]*?)\\\]/g, (_, math) => `\n$$\n${math.trim()}\n$$\n`)
+    // Convert \[ ... \] to \n\n$$\n...\n$$\n\n
+    .replace(/\\\[([\s\S]*?)\\\]/g, (_, math) => `\n\n$$\n${math.trim()}\n$$\n\n`)
     // Convert \( ... \) to $ ... $
     .replace(/\\\(([\s\S]*?)\\\)/g, (_, math) => `$${math.trim()}$`)
     // Convert standalone bracketed LaTeX expressions like [ \frac... ] or [ \boxed... ] to $$ ... $$
     .replace(/(?:^|\n)\s*\[\s*(\\?(?:frac|sum|boxed|approx|times|[a-zA-Z0-9_]+\s*=)[^\]\n]+)\s*\]\s*(?:\n|$)/g, 
-      (_, math) => `\n$$\n${math.trim()}\n$$\n`
-    );
+      (_, math) => `\n\n$$\n${math.trim()}\n$$\n\n`
+    )
+    // Ensure all $$ ... $$ block expressions have clean double newlines before and after,
+    // keeping the line's indentation so a formula inside a list item does not break the list
+    .replace(/(\n[ \t]*)?\$\$([\s\S]*?)\$\$/g, (_, lead: string | undefined, math: string) => {
+      const indent = lead ? lead.slice(1) : '';
+      const body = math.trim().split('\n').map((l) => indent + l.trim()).join('\n');
+      return `\n\n${indent}$$\n${body}\n${indent}$$\n\n`;
+    });
 }
 
 export default function App() {
@@ -195,6 +202,13 @@ export default function App() {
                 m.id === assistantMsgId
                   ? { ...m, content: m.content + delta }
                   : m
+              )
+            );
+          },
+          onReplace: (content) => {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantMsgId ? { ...m, content } : m
               )
             );
           },

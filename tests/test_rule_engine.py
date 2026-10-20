@@ -95,7 +95,78 @@ class TestRuleEngine(unittest.TestCase):
         self.assertIn("thuế thu nhập cá nhân (TNCN) / tiền lương", reply)
         self.assertIn("ngoài phạm vi học vụ", reply)
 
+    def test_academic_warning_first_semester_warned(self):
+        """Học kỳ 1 ĐTBHK 1.8 < 2.00 -> Bị cảnh báo kết quả học tập (Điều 17)."""
+        question = "Em là sinh viên năm nhất, điểm trung bình học kỳ 1 của em là 1.8 có bị cảnh báo học vụ không?"
+        intent = detect_calculation_intent(question)
+        self.assertIsNotNone(intent)
+        self.assertEqual(intent["rule_type"], "academic_warning")
+        self.assertEqual(intent["params"]["semester"], 1)
+        self.assertEqual(intent["params"]["gpa"], 1.8)
+
+        result = evaluate(intent)
+        self.assertIsNotNone(result)
+        self.assertTrue(result["is_warned"])
+        self.assertEqual(result["threshold_gpa"], 2.00)
+        self.assertIn("BỊ CẢNH BÁO KẾT QUẢ HỌC TẬP", result["explanation"])
+        self.assertIn("Điều 17", result["reference"])
+
+    def test_academic_warning_subsequent_semester_warned(self):
+        """Học kỳ 2 ĐTBHK 2.3 < 2.50 -> Bị cảnh báo kết quả học tập."""
+        question = "Em học kỳ 2 bị điểm trung bình 2.3 có bị cảnh báo học vụ không?"
+        intent = detect_calculation_intent(question)
+        self.assertIsNotNone(intent)
+        self.assertEqual(intent["rule_type"], "academic_warning")
+        self.assertEqual(intent["params"]["semester"], 2)
+        self.assertEqual(intent["params"]["gpa"], 2.3)
+
+        result = evaluate(intent)
+        self.assertIsNotNone(result)
+        self.assertTrue(result["is_warned"])
+        self.assertEqual(result["threshold_gpa"], 2.50)
+        self.assertIn("BỊ CẢNH BÁO KẾT QUẢ HỌC TẬP", result["explanation"])
+
+    def test_academic_warning_subsequent_semester_not_warned(self):
+        """Học kỳ 2 ĐTBHK 2.7 >= 2.50 -> Không bị cảnh báo học vụ."""
+        question = "Em học kỳ 2 đạt điểm trung bình 2.7 có bị cảnh báo học vụ không?"
+        intent = detect_calculation_intent(question)
+        self.assertIsNotNone(intent)
+        self.assertEqual(intent["rule_type"], "academic_warning")
+
+        result = evaluate(intent)
+        self.assertIsNotNone(result)
+        self.assertFalse(result["is_warned"])
+        self.assertEqual(result["threshold_gpa"], 2.50)
+        self.assertIn("KHÔNG BỊ CẢNH BÁO KẾT QUẢ HỌC TẬP", result["explanation"])
+
+    def test_academic_warning_consecutive_semesters(self):
+        """2 học kỳ liên tiếp đều < 3.00 (2.8 và 2.9) -> Bị cảnh báo học vụ theo Điểm a Khoản 1 Điều 17."""
+        question = "Điểm ĐTBHK học kỳ 1 của em là 2.8, học kỳ 2 là 2.9 thì có bị cảnh báo học vụ không?"
+        intent = detect_calculation_intent(question)
+        self.assertIsNotNone(intent)
+        self.assertEqual(intent["rule_type"], "academic_warning")
+
+        result = evaluate(intent)
+        self.assertIsNotNone(result)
+        self.assertTrue(result["is_warned"])
+        self.assertEqual(result["threshold_gpa"], 3.00)
+        self.assertIn("02 học kỳ liên tiếp", result["explanation"])
+        self.assertIn("BỊ CẢNH BÁO KẾT QUẢ HỌC TẬP", result["explanation"])
+
+    def test_academic_warning_anomaly_negative(self):
+        """Điểm GPA -1.5 -> Anomaly Guard chặn đứng dữ liệu phi thực tế."""
+        question = "Điểm trung bình học kỳ 1 của em là -1.5, em có bị cảnh báo học vụ không?"
+        intent = detect_calculation_intent(question)
+        self.assertIsNotNone(intent)
+        self.assertEqual(intent["rule_type"], "academic_warning")
+
+        result = evaluate(intent)
+        self.assertIsNotNone(result)
+        self.assertTrue(result.get("is_anomaly"))
+        self.assertIn("PHÁT HIỆN DỮ LIỆU ĐẦU VÀO KHÔNG HỢP LỆ", result["explanation"])
+
 
 if __name__ == "__main__":
     unittest.main()
+
 

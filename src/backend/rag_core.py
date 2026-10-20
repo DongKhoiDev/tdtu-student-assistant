@@ -18,6 +18,13 @@ from typing import Dict, List, Optional
 
 from src.common.io_utils import load_config
 from src.backend.prompts import build_chat_messages
+from src.backend.rule_guard import (
+    apply_rule_guard,
+    build_rule_context,
+    check_boolean_verdict,
+    should_bypass_llm,
+)
+
 
 logger = logging.getLogger(__name__)
 
@@ -414,6 +421,9 @@ def retrieve_context(
     w_dense = config.get("rag", {}).get("hybrid_weight_dense", 0.5)
     w_sparse = config.get("rag", {}).get("hybrid_weight_sparse", 0.5)
 
+    # Mở rộng từ vựng học vụ để bắt chính xác Điều/Khoản trong quy chế
+    search_query = expand_academic_query(query)
+
     embed_model, collection = _ensure_retrieval(config_path)
 
     # Số lượng ứng viên lấy trước khi thực hiện hợp nhất RRF
@@ -427,7 +437,7 @@ def retrieve_context(
         # Layer 1: Embedding search (Dense)
         if embed_model is not None:
             try:
-                q_emb = embed_model.encode([query], convert_to_numpy=True).tolist()
+                q_emb = embed_model.encode([search_query], convert_to_numpy=True).tolist()
                 results = collection.query(query_embeddings=q_emb, n_results=n_candidates)
                 docs = results.get("documents", [[]])[0]
                 metadatas = results.get("metadatas", [[]])[0]
@@ -440,7 +450,7 @@ def retrieve_context(
         # Layer 2: ChromaDB text-query
         if embed_model is None:
             try:
-                results = collection.query(query_texts=[query], n_results=n_candidates)
+                results = collection.query(query_texts=[search_query], n_results=n_candidates)
                 docs = results.get("documents", [[]])[0]
                 metadatas = results.get("metadatas", [[]])[0]
                 distances = results.get("distances", [[]])[0]
@@ -476,7 +486,7 @@ def retrieve_context(
                     ids_flat = list(all_ids)
 
                 scores = []
-                q_lower = query.lower()
+                q_lower = search_query.lower()
                 for i, doc_text in enumerate(docs_flat):
                     txt = (doc_text or "").lower()
                     score = difflib.SequenceMatcher(None, q_lower, txt).ratio()
@@ -517,7 +527,7 @@ def retrieve_context(
             from src.data_pipeline.bm25_retriever import get_bm25_retriever, reciprocal_rank_fusion
             bm25_retriever = get_bm25_retriever()
             if bm25_retriever is not None:
-                sparse_contexts = bm25_retriever.retrieve(query, top_k=n_candidates)
+                sparse_contexts = bm25_retriever.retrieve(search_query, top_k=n_candidates)
                 fused_contexts = reciprocal_rank_fusion(
                     dense_results=dense_contexts,
                     sparse_results=sparse_contexts,
@@ -528,11 +538,11 @@ def retrieve_context(
                 )
                 if use_rerank:
                     from src.data_pipeline.reranker import rerank as _rerank
-                    fused_contexts = _rerank(query, fused_contexts, k, reranker_name)
+                    fused_contexts = _rerank(search_query, fused_contexts, k, reranker_name)
                 logger.info(
-                    "retrieve_context (Hybrid RRF%s): Hợp nhất %d Dense + %d Sparse -> %d chunks (query: '%s')",
+                    "retrieve_context (Hybrid RRF%s): Hợp nhất %d Dense + %d Sparse -> %d chunks (query: '%s' | expanded: '%s')",
                     " + Rerank" if use_rerank else "",
-                    len(dense_contexts), len(sparse_contexts), len(fused_contexts), query
+                    len(dense_contexts), len(sparse_contexts), len(fused_contexts), query, search_query
                 )
                 return fused_contexts
         except Exception as e_hybrid:
@@ -596,6 +606,27 @@ def _is_ollama_available(
     return False
 
 
+def deduplicate_repetitive_text(text: str) -> str:
+    """Loại bỏ các dòng hoặc câu bị lặp lại liên tục do LLM degeneration."""
+    if not text:
+        return text
+    lines = text.split("\n")
+    cleaned_lines = []
+    prev_line = None
+    repeat_count = 0
+    for line in lines:
+        s = line.strip()
+        if s and s == prev_line:
+            repeat_count += 1
+            if repeat_count < 2:
+                cleaned_lines.append(line)
+        else:
+            prev_line = s if s else None
+            repeat_count = 0
+            cleaned_lines.append(line)
+    return "\n".join(cleaned_lines)
+
+
 def _generate_with_ollama(
     messages: List[Dict],
     model: str = "qwen2.5:7b",
@@ -626,6 +657,8 @@ def _generate_with_ollama(
             "options": {
                 "temperature": temperature,
                 "top_p": top_p,
+                "repeat_penalty": 1.18,
+                "repeat_last_n": 128,
                 "num_predict": max_new_tokens,
             },
         }
@@ -635,7 +668,8 @@ def _generate_with_ollama(
                 resp = client.post(endpoint, json=payload)
                 resp.raise_for_status()
                 data = resp.json()
-                return data.get("message", {}).get("content", "").strip()
+                raw_ans = data.get("message", {}).get("content", "").strip()
+                return deduplicate_repetitive_text(raw_ans)
         except Exception as e_httpx:
             # Nếu Ollama đã trả về mã lỗi HTTP (như 500 OOM hoặc 404), urllib cũng sẽ bị lỗi y hệt.
             # Ném lỗi ngay để vòng lặp fallback chuyển sang model khác lập tức.
@@ -651,7 +685,8 @@ def _generate_with_ollama(
             )
             with urllib.request.urlopen(req, timeout=timeout) as res:
                 data = json.loads(res.read().decode("utf-8"))
-                return data.get("message", {}).get("content", "").strip()
+                raw_ans = data.get("message", {}).get("content", "").strip()
+                return deduplicate_repetitive_text(raw_ans)
 
     try:
         return _call_model(model)
@@ -677,6 +712,7 @@ def _stream_with_ollama(
 ):
     """Generator sinh câu trả lời qua Ollama API (/api/chat) ở chế độ streaming."""
     import json
+    import re
     import httpx
 
     endpoint = f"{base_url.rstrip('/')}/api/chat"
@@ -689,25 +725,54 @@ def _stream_with_ollama(
             "options": {
                 "temperature": temperature,
                 "top_p": top_p,
+                "repeat_penalty": 1.18,
+                "repeat_last_n": 128,
                 "num_predict": max_new_tokens,
             },
         }
         with httpx.Client(timeout=timeout) as client:
             with client.stream("POST", endpoint, json=payload) as resp:
                 resp.raise_for_status()
+                recent_phrases = []
+                buf = ""
                 for line in resp.iter_lines():
                     if line:
                         try:
                             data = json.loads(line)
                             content = data.get("message", {}).get("content", "")
                             if content:
+                                buf += content
+                                # Kiểm tra vòng lặp lặp lại (repetition degeneration guard)
+                                while True:
+                                    m = re.search(r"[\n\.\?\!]", buf)
+                                    if not m:
+                                        break
+                                    idx = m.end()
+                                    segment = buf[:idx].strip().lower()
+                                    buf = buf[idx:]
+                                    if len(segment) >= 20:
+                                        if recent_phrases.count(segment) >= 2:
+                                            logger.warning(
+                                                "Stream repetition guard triggered: '%s'. Halting stream.",
+                                                segment[:60]
+                                            )
+                                            return
+                                        recent_phrases.append(segment)
+                                        if len(recent_phrases) > 40:
+                                            recent_phrases.pop(0)
                                 yield content
                         except Exception:
                             pass
 
+    yielded = False
     try:
-        yield from _stream_target(model)
+        for chunk in _stream_target(model):
+            yielded = True
+            yield chunk
     except Exception as e_stream:
+        if yielded:
+            # Đã gửi một phần: stream lại bằng model khác sẽ làm câu trả lời bị lặp đôi
+            raise
         fallbacks = [m for m in ["qwen2.5:1.5b", "qwen2.5:7b", "qwen2.5-tdtu", "qwen:latest"] if m != model]
         success = False
         for fb_model in fallbacks:
@@ -722,30 +787,46 @@ def _stream_with_ollama(
             raise e_stream
 
 
+_LLM_READY_CACHE = {"timestamp": 0.0, "ready": False}
+
+
 def is_llm_ready(config_path: str = "configs/config.yaml") -> bool:
-    """Kiểm tra LLM có sẵn sàng phục vụ không (Ollama hoặc Transformers)."""
+    """Kiểm tra LLM có sẵn sàng phục vụ không (Ollama hoặc Transformers) với cache 10s."""
+    now = time.time()
+    if now - _LLM_READY_CACHE["timestamp"] < 10.0:
+        return _LLM_READY_CACHE["ready"]
+
     global _OLLAMA_AVAILABLE, _LLM_MODEL
 
     cfg_path = _resolve_config_path(config_path)
     cfg = load_config(str(cfg_path))
     provider = cfg.get("model", {}).get("llm_provider", "ollama")
 
+    ready = False
     if provider == "ollama":
         base_url = cfg.get("model", {}).get("ollama_base_url", "http://localhost:11434")
         model = cfg.get("model", {}).get("ollama_model", "qwen2.5:7b")
         finetuned_model = cfg.get("model", {}).get("ollama_finetuned_model", "qwen2.5-tdtu")
         if _is_ollama_available(base_url, model) or _is_ollama_available(base_url, finetuned_model):
-            return True
+            ready = True
 
-    if _LLM_MODEL is not None:
-        return True
+    if not ready and _LLM_MODEL is not None:
+        ready = True
 
-    return False
+    _LLM_READY_CACHE["timestamp"] = now
+    _LLM_READY_CACHE["ready"] = ready
+    return ready
 
 
 # ============================================================
 # 4. Generation
 # ============================================================
+
+def _prompt_token_budget(cfg: Dict, max_new_tokens: int) -> int:
+    """Số token tối đa cho prompt để prompt + câu trả lời vừa cửa sổ ngữ cảnh (num_ctx) của Ollama."""
+    num_ctx = int(cfg.get("model", {}).get("ollama_num_ctx", 4096))
+    return max(512, num_ctx - max_new_tokens - 64)
+
 
 def generate_answer(
     question: str,
@@ -774,17 +855,18 @@ def generate_answer(
     Returns:
         Câu trả lời dạng string.
     """
-    # Build chat messages
+    cfg_path = _resolve_config_path(config_path)
+    cfg = load_config(str(cfg_path))
+    provider = cfg.get("model", {}).get("llm_provider", "ollama")
+
+    # Build chat messages (cắt bớt nếu vượt cửa sổ ngữ cảnh)
     messages = build_chat_messages(
         question=question,
         contexts=contexts if use_rag else None,
         use_rag=use_rag,
         history=history,
+        max_prompt_tokens=_prompt_token_budget(cfg, max_new_tokens),
     )
-
-    cfg_path = _resolve_config_path(config_path)
-    cfg = load_config(str(cfg_path))
-    provider = cfg.get("model", {}).get("llm_provider", "ollama")
 
     # 1. Thử Ollama nếu được cấu hình
     if provider == "ollama":
@@ -1002,10 +1084,10 @@ def check_conversational_intent(question: str) -> Optional[str]:
 def _build_rule_engine_sources(rule_fact: Dict) -> List[Dict]:
     """Tạo metadata nguồn trích dẫn quy chế chuẩn xác cho từng loại Rule Engine."""
     rule_t = rule_fact.get("rule_type", "")
-    if rule_t == "gpa_calculation":
+    if rule_t in ("gpa_calculation", "gpa_formula"):
         doc = "2021_Quy chế tổ chức và quản lý đào tạo.pdf"
-        art = "Điều 17, Điều 24"
-        cls_desc = "Quy định quy đổi điểm hệ 4 và xét cảnh báo học tập"
+        art = "Điều 27 (Khoản 4), Điều 28, Điều 17"
+        cls_desc = "Cách tính ĐTBHK, xếp loại học lực và xét cảnh báo học tập"
         url = "/api/documents/raw/2021_Quy%20ch%E1%BA%BF%20t%E1%BB%95%20ch%E1%BB%A9c%20v%C3%A0%20qu%E1%BA%A3n%20l%C3%BD%20%C4%91%C3%A0o%20t%E1%BA%A1o.pdf"
     elif "graduation" in rule_t or rule_t == "graduation_downgrade":
         doc = "2021_Quy chế tổ chức và quản lý đào tạo.pdf"
@@ -1028,7 +1110,7 @@ def _build_rule_engine_sources(rule_fact: Dict) -> List[Dict]:
         cls_desc = "Quy định quy chế đào tạo & học vụ TDTU"
         url = "/api/documents/raw/2021_Quy%20ch%E1%BA%BF%20t%E1%BB%95%20ch%E1%BB%A9c%20v%C3%A0%20qu%E1%BA%A3n%20l%C3%BD%20%C4%91%C3%A0o%20t%E1%BA%A1o.pdf"
 
-    return [{
+    res = [{
         "document": doc,
         "article": art,
         "clause": cls_desc,
@@ -1038,7 +1120,21 @@ def _build_rule_engine_sources(rule_fact: Dict) -> List[Dict]:
         "page": 1,
         "pdf_url": url,
     }]
+    if "drl" in rule_t or "anomaly" in rule_t:
+        res.append({
+            "document": "Quy chế đánh giá kết quả rèn luyện.pdf",
+            "article": "Điều 15 (Sử dụng kết quả đánh giá rèn luyện)",
+            "clause": "Khoản 4 (Điều kiện xét tốt nghiệp: ĐRL toàn khóa ≥ 50)",
+            "chunk_id": f"rule_engine_{rule_t}_drl",
+            "relevance_score": 0.95,
+            "text": "Điều kiện xét tốt nghiệp: Điểm rèn luyện trung bình toàn khóa phải ≥ 50 điểm.",
+            "page": 9,
+            "pdf_url": "/api/documents/raw/Quy%20ch%E1%BA%BF%20%C4%91%C3%A1nh%20gi%C3%A1%20k%E1%BA%BFt%20qu%E1%BA%A3%20r%C3%A8n%20luy%E1%BB%87n.pdf",
+        })
+    return res
 
+
+def is_followup_query(q: str) -> bool:
     """Kiểm tra câu hỏi có phải là câu hỏi nối tiếp (follow-up) cần ngữ cảnh trước không."""
     q_lower = q.lower().strip()
     words = q.split()
@@ -1077,6 +1173,72 @@ def _build_rule_engine_sources(rule_fact: Dict) -> List[Dict]:
         return True
 
     return False
+
+
+def expand_academic_query(query: str) -> str:
+    """Mở rộng câu hỏi từ ngôn ngữ đời thường/từ lóng sinh viên sang thuật ngữ quy chế chuẩn của TDTU.
+    
+    Giúp BM25 và Vector Search bắt trúng chính xác các Điều/Khoản trong quy chế ngay cả khi
+    sinh viên dùng từ thông dụng không trùng tên chương/điều (VD: 'bảo lưu' -> 'Điều 16. Nghỉ học tạm thời').
+    """
+    if not query:
+        return query
+
+    import re
+    q_lower = query.lower()
+    expanded_terms = []
+
+    # 1. Bảo lưu học tập -> Nghỉ học tạm thời Điều 16
+    if any(k in q_lower for k in ["bảo lưu", "bao luu", "tạm dừng học", "nghỉ một học kỳ", "nghỉ 1 học kỳ"]):
+        if not any(k in q_lower for k in ["nghỉ học tạm thời", "điều 16"]):
+            expanded_terms.append("nghỉ học tạm thời Điều 16 bảo lưu kết quả học tập")
+
+    # 2. Cải thiện điểm / Học lại -> Điều 14
+    if any(k in q_lower for k in ["học cải thiện", "cải thiện điểm", "học lại", "hoc lai"]):
+        if "điều 14" not in q_lower:
+            expanded_terms.append("học lại học cải thiện điểm Điều 14")
+
+    # 3. Rút môn học -> Điều 13
+    if any(k in q_lower for k in ["rút môn", "rut mon", "hủy môn"]):
+        if "điều 13" not in q_lower:
+            expanded_terms.append("rút môn học Điều 13")
+
+    # 4. Hoãn thi -> Điểm H Điều 25
+    if any(k in q_lower for k in ["hoãn thi", "hoan thi", "vắng thi"]):
+        if "điều 25" not in q_lower:
+            expanded_terms.append("hoãn thi điểm H vắng thi Điều 25")
+
+    # 5. Cảnh báo học vụ / Buộc thôi học -> Điều 17
+    if any(k in q_lower for k in ["buộc thôi học", "buoc thoi hoc", "cảnh báo học vụ", "bị đuổi học"]):
+        if "điều 17" not in q_lower:
+            expanded_terms.append("cảnh báo học tập buộc thôi học Điều 17")
+
+    # 6. Hạ bậc tốt nghiệp / Xếp loại tốt nghiệp -> Điều 31
+    if any(k in q_lower for k in ["hạ bậc", "ha bac", "xếp loại tốt nghiệp", "hạng tốt nghiệp"]):
+        if "điều 31" not in q_lower:
+            expanded_terms.append("hạng tốt nghiệp hạ bậc tốt nghiệp Điều 31")
+
+    # 7. Học vượt / rút ngắn tiến độ -> Điều 5
+    if any(k in q_lower for k in ["học vượt", "hoc vuot", "vượt tiến độ", "rút ngắn tiến độ"]):
+        if "điều 5" not in q_lower:
+            expanded_terms.append("thời gian đào tạo rút ngắn tiến độ Điều 5")
+
+    # 8. Chuẩn đầu ra -> Điều 30
+    if any(k in q_lower for k in ["chuẩn đầu ra", "chứng chỉ tiếng anh", "chứng chỉ toeic", "chứng chỉ tin học"]):
+        if "điều 30" not in q_lower:
+            expanded_terms.append("chuẩn đầu ra công nhận tốt nghiệp Điều 30")
+
+    # 9. Tính điểm trung bình / GPA / ĐTBHK / ĐTBTL -> Điều 27, Điều 24
+    if any(k in q_lower for k in ["tính đtb", "tính gpa", "đtbhk", "đtbtl", "điểm trung bình", "tính giúp em đtb", "tính giúp đtb"]):
+        if "điều 27" not in q_lower:
+            expanded_terms.append("cách tính điểm trung bình học kỳ tích lũy Điều 27 Điều 24")
+
+    if expanded_terms:
+        expanded_query = f"{query} {' '.join(expanded_terms)}"
+        logger.info("Academic Query Expanded: '%s' -> '%s'", query, expanded_query)
+        return expanded_query
+
+    return query
 
 
 def extract_core_topic(query: str) -> str:
@@ -1190,6 +1352,10 @@ def filter_irrelevant_contexts(
     )
     is_commendation = any(k in q_lower for k in ["thư khen", "thu khen", "khen thưởng học tập"])
 
+    is_leave_of_absence = any(k in q_lower for k in [
+        "bảo lưu", "bao luu", "nghỉ học tạm thời", "tạm dừng học", "thôi học", "nghi hoc tam thoi"
+    ])
+
     # Xác định các từ khóa tên tài liệu cần loại trừ
     negative_doc_keywords: List[str] = []
     if (is_graduation or is_academic_warning_or_gpa) and not (is_scholarship or is_commendation):
@@ -1198,6 +1364,14 @@ def filter_irrelevant_contexts(
             "thư khen", "thu_khen", "th_khen",
             "học bổng", "hoc_bong", "h_c_b_ng",
             "miễn giảm học phí", "hoc_phi",
+        ]
+    elif is_leave_of_absence and not (is_scholarship or is_commendation):
+        # Câu hỏi về nghỉ học tạm thời / bảo lưu -> Loại trừ các văn bản học bổng, thư khen, ký túc xá gây nhiễu
+        negative_doc_keywords = [
+            "thư khen", "thu_khen", "th_khen",
+            "học bổng", "hoc_bong", "h_c_b_ng",
+            "miễn giảm học phí", "hoc_phi",
+            "ký túc xá", "khen thưởng", "nội trú",
         ]
     elif is_scholarship and not (is_graduation or is_academic_warning_or_gpa):
         negative_doc_keywords = ["hạ bậc tốt nghiệp", "ha_bac", "tot_nghiep"]
@@ -1209,18 +1383,41 @@ def filter_irrelevant_contexts(
     for c in contexts:
         source_name = str(c.get("metadata", {}).get("source", "")).lower()
         chunk_id = str(c.get("chunk_id", "")).lower()
+        article_name = str(c.get("metadata", {}).get("article", "")).lower()
 
-        is_negative = any(neg in source_name or neg in chunk_id for neg in negative_doc_keywords)
+        is_negative = any(neg in source_name or neg in chunk_id or neg in article_name for neg in negative_doc_keywords)
         if not is_negative:
             filtered.append(c)
         else:
-            logger.info("Filtered out cross-domain noise chunk: source='%s', id='%s'", source_name, chunk_id)
+            logger.info("Filtered out cross-domain noise chunk: source='%s', article='%s', id='%s'", source_name, article_name, chunk_id)
 
     # Nếu lọc quá tay khiến không còn context nào, fallback về danh sách gốc
     if not filtered:
         filtered = contexts
 
+    # Nếu là câu hỏi về nghỉ học tạm thời / bảo lưu, ưu tiên các chunk thuộc Điều 16 lên đầu
+    if is_leave_of_absence:
+        filtered.sort(
+            key=lambda x: (
+                0 if "16" in str(x.get("metadata", {}).get("article", "")) or "điều 16" in str(x.get("text", "")).lower() else 1
+            )
+        )
+
     return filtered[:max_retrieved]
+
+
+def _ms_since(t0: float) -> int:
+    return int((time.perf_counter() - t0) * 1000)
+
+
+def _guard_log(guard, raw_answer: str) -> Dict:
+    """Thông tin Rule Guard ghi vào debug log."""
+    return {
+        "action": guard.action,
+        "verified": not guard.problems,
+        "problems": guard.problems,
+        "raw_answer": raw_answer,
+    }
 
 
 def rag_pipeline(
@@ -1271,6 +1468,8 @@ def rag_pipeline(
         }
 
     # Step 0.5: Rule Engine — Tính toán xác định (Deterministic) cho câu hỏi có số liệu
+    timings: Dict[str, int] = {}
+    t_step = time.perf_counter()
     rule_fact: Optional[Dict] = None
     try:
         from src.backend.rule_engine import detect_calculation_intent, evaluate
@@ -1286,7 +1485,10 @@ def rag_pipeline(
     except Exception as e_rule:
         logger.warning("Rule Engine error (non-fatal, fallback to RAG): %s", e_rule)
 
+    timings["rule_engine_ms"] = _ms_since(t_step)
+
     # Step 1: Retrieval (if RAG enabled)
+    t_step = time.perf_counter()
     contexts = []
     if use_rag:
         search_query = contextualize_query(question, history)
@@ -1296,64 +1498,54 @@ def rag_pipeline(
             config_path=config_path,
         )
         rule_type_val = calc_intent.get("rule_type") if (rule_fact and calc_intent) else None
-        max_retrieved = 4 if rule_fact else (top_k or 5)
+        max_retrieved = 4 if rule_fact else min(top_k or 5, 5)
         contexts = filter_irrelevant_contexts(
             question=question,
             contexts=raw_contexts,
             rule_type=rule_type_val,
             max_retrieved=max_retrieved,
         )
+    timings["retrieval_ms"] = _ms_since(t_step)
 
-    # Step 1.5: Nếu Rule Engine đã tính được kết quả xác định,
-    # trả về ngay kết quả chuẩn xác 100% kèm nguồn trích dẫn quy chế tương ứng
+    # Step 1.5: Rule Engine facts.
+    #  - Dữ liệu đầu vào phi lý (is_anomaly): từ chối tất định, KHÔNG qua LLM.
+    #  - Còn lại: facts được đưa vào prompt để LLM diễn giải; Rule Guard đối chiếu sau khi sinh.
+    rule_context: Optional[Dict] = None
     if rule_fact and rule_fact.get("explanation"):
-        rule_answer = rule_fact["explanation"]
-        rule_sources = _build_rule_engine_sources(rule_fact)
-        elapsed_ms = int((time.time() - start) * 1000)
-        rule_context = {
-            "text": (
-                f"[KẾT QUẢ TÍNH TOÁN CHÍNH XÁC TỪ QUY CHẾ]\n"
-                f"{rule_answer}\n"
-                f"(Nguồn: {rule_fact.get('reference', 'Quy chế TDTU')})"
-            ),
-            "metadata": {
-                "source": rule_fact.get("reference", "Academic Rule Engine"),
-                "article": "",
-                "clause": "",
-                "chunk_id": f"rule_engine_{rule_fact.get('rule_type', 'unknown')}",
-                "chunk_type": "rule_engine",
-            },
-            "score": 1.0,
-            "chunk_id": f"rule_engine_{rule_fact.get('rule_type', 'unknown')}",
-        }
-        try:
-            from src.backend.debug_logger import log_interaction
-            log_interaction(
-                question=question,
-                ai_input_messages=[{"role": "user", "content": question}],
-                ai_output_text=rule_answer,
-                endpoint="/api/ask",
-                config_label=config_label,
-                model_name="rule_engine",
-                use_rag=use_rag,
-                use_finetuned=use_finetuned,
-                rule_fact=rule_fact,
-                contexts=[rule_context],
-                history=history,
-                elapsed_ms=elapsed_ms,
-            )
-        except Exception as e_log:
-            logger.warning("Debug logger error: %s", e_log)
+        rule_context = build_rule_context(rule_fact)
+        if should_bypass_llm(rule_fact):
+            rule_answer = rule_fact["explanation"]
+            rule_sources = _build_rule_engine_sources(rule_fact)
+            elapsed_ms = int((time.time() - start) * 1000)
+            try:
+                from src.backend.debug_logger import log_interaction
+                log_interaction(
+                    question=question,
+                    ai_input_messages=[{"role": "user", "content": question}],
+                    ai_output_text=rule_answer,
+                    endpoint="/api/ask",
+                    config_label=config_label,
+                    model_name="rule_engine (input rejected)",
+                    use_rag=use_rag,
+                    use_finetuned=use_finetuned,
+                    rule_fact=rule_fact,
+                    contexts=[rule_context],
+                    history=history,
+                    elapsed_ms=elapsed_ms,
+                )
+            except Exception as e_log:
+                logger.warning("Debug logger error: %s", e_log)
 
-        return {
-            "answer": rule_answer,
-            "sources": rule_sources,
-            "contexts": [rule_context],
-            "config": config_label,
-            "use_rag": use_rag,
-            "use_finetuned": use_finetuned,
-            "processing_time_ms": elapsed_ms,
-        }
+            return {
+                "answer": rule_answer,
+                "sources": rule_sources,
+                "contexts": [rule_context],
+                "config": config_label,
+                "use_rag": use_rag,
+                "use_finetuned": use_finetuned,
+                "processing_time_ms": elapsed_ms,
+            }
+        contexts = [rule_context] + contexts
 
     cfg_path = _resolve_config_path(config_path)
     cfg = load_config(str(cfg_path))
@@ -1363,15 +1555,17 @@ def rag_pipeline(
         cfg.get("model", {}).get("ollama_model", "qwen2.5:7b")
     )
     effective_use_rag = use_rag or (rule_fact is not None)
+    cfg_max_tokens = int(cfg.get("model", {}).get("max_new_tokens", 1024))
     ai_messages = build_chat_messages(
         question=question,
         contexts=contexts if effective_use_rag else None,
         use_rag=effective_use_rag,
         history=history,
+        max_prompt_tokens=_prompt_token_budget(cfg, cfg_max_tokens),
     )
 
     # Step 2: Generation (with history)
-    cfg_max_tokens = int(cfg.get("model", {}).get("max_new_tokens", 1024))
+    t_step = time.perf_counter()
     answer = generate_answer(
         question=question,
         contexts=contexts,
@@ -1382,6 +1576,15 @@ def rag_pipeline(
         config_path=config_path,
         history=history,
     )
+    timings["generation_ms"] = _ms_since(t_step)
+
+    # Step 2.5: Rule Guard — kiểm tra im lặng; chỉ thay thế khi LLM sai kết luận
+    if rule_fact and rule_context:
+        t_step = time.perf_counter()
+        guard = apply_rule_guard(answer, rule_fact)
+        rule_fact = {**rule_fact, "llm_guard": _guard_log(guard, answer)}
+        answer = guard.answer
+        timings["guard_ms"] = _ms_since(t_step)
 
     # Step 3: Extract sources
     import urllib.parse
@@ -1393,25 +1596,7 @@ def rag_pipeline(
         text = c.get("text", "")
         if meta.get("chunk_type") == "rule_engine":
             rule_t = meta.get("chunk_id", "").replace("rule_engine_", "")
-            if rule_t == "gpa_calculation":
-                art = "Điều 17, Điều 24"
-                cls_desc = "Quy định quy đổi điểm hệ 4 và xét cảnh báo học tập"
-            elif "graduation" in rule_t:
-                art = "Điều 31"
-                cls_desc = "Quy định xét tốt nghiệp & hạ bậc tốt nghiệp"
-            else:
-                art = "Điều 17, Điều 24, Điều 31"
-                cls_desc = "Quy định tính điểm học vụ & xét tốt nghiệp"
-            sources.append({
-                "document": "2021_Quy chế tổ chức và quản lý đào tạo.pdf",
-                "article": art,
-                "clause": cls_desc,
-                "chunk_id": meta.get("chunk_id", ""),
-                "relevance_score": 1.0,
-                "text": text[:300],
-                "page": 1,
-                "pdf_url": "/api/documents/raw/2021_Quy%20ch%E1%BA%BF%20t%E1%BB%95%20ch%E1%BB%A9c%20v%C3%A0%20qu%E1%BA%A3n%20l%C3%BD%20%C4%91%C3%A0o%20t%E1%BA%A1o.pdf",
-            })
+            sources.extend(_build_rule_engine_sources({"rule_type": rule_t, "explanation": text}))
             continue
 
         page = meta.get("page", 0)
@@ -1461,11 +1646,12 @@ def rag_pipeline(
         "use_rag": use_rag,
         "use_finetuned": use_finetuned,
         "processing_time_ms": elapsed_ms,
+        "timings_ms": timings,
     }
 
     logger.info(
-        "rag_pipeline: config=%s, sources=%d, time=%dms",
-        config_label, len(sources), elapsed_ms,
+        "rag_pipeline: config=%s, sources=%d, time=%dms, timings=%s",
+        config_label, len(sources), elapsed_ms, timings,
     )
 
     return result
@@ -1504,6 +1690,8 @@ def rag_pipeline_stream(
         return
 
     # Step 0.5: Rule Engine — Tính toán xác định
+    timings: Dict[str, int] = {}
+    t_step = time.perf_counter()
     rule_fact: Optional[Dict] = None
     try:
         from src.backend.rule_engine import detect_calculation_intent, evaluate
@@ -1515,7 +1703,10 @@ def rag_pipeline_stream(
     except Exception as e_rule:
         logger.warning("Rule Engine error in stream (non-fatal): %s", e_rule)
 
+    timings["rule_engine_ms"] = _ms_since(t_step)
+
     # Step 1: Retrieval (if RAG enabled, contextualized with history)
+    t_step = time.perf_counter()
     contexts = []
     if use_rag:
         search_query = contextualize_query(question, history)
@@ -1525,60 +1716,53 @@ def rag_pipeline_stream(
             config_path=config_path,
         )
         rule_type_val = calc_intent.get("rule_type") if (rule_fact and calc_intent) else None
-        max_retrieved = 4 if rule_fact else (top_k or 5)
+        max_retrieved = 4 if rule_fact else min(top_k or 5, 5)
         contexts = filter_irrelevant_contexts(
             question=question,
             contexts=raw_contexts,
             rule_type=rule_type_val,
             max_retrieved=max_retrieved,
         )
+    timings["retrieval_ms"] = _ms_since(t_step)
 
-    # Step 1.5: Inject Rule Engine fact — stream ngay kết quả chuẩn xác 100% kèm citation
+    # Step 1.5: Rule Engine facts.
+    #  - Dữ liệu đầu vào phi lý (is_anomaly): từ chối tất định, KHÔNG qua LLM.
+    #  - Còn lại: facts được đưa vào prompt để LLM diễn giải; Rule Guard đối chiếu sau khi stream xong.
+    rule_context: Optional[Dict] = None
     if rule_fact and rule_fact.get("explanation"):
-        rule_answer = rule_fact["explanation"]
-        rule_sources = _build_rule_engine_sources(rule_fact)
-        yield {"type": "meta", "config": config_label, "sources": rule_sources}
-        for word in rule_answer.split(" "):
-            yield {"type": "delta", "content": word + " "}
-            time.sleep(0.012)
-        elapsed_ms = int((time.time() - start) * 1000)
-        rule_context = {
-            "text": (
-                f"[KẾT QUẢ TÍNH TOÁN CHÍNH XÁC TỪ QUY CHẾ]\n"
-                f"{rule_answer}\n"
-                f"(Nguồn: {rule_fact.get('reference', 'Quy chế TDTU')})"
-            ),
-            "metadata": {
-                "source": rule_fact.get("reference", "Academic Rule Engine"),
-                "article": "",
-                "clause": "",
-                "chunk_id": f"rule_engine_{rule_fact.get('rule_type', 'unknown')}",
-                "chunk_type": "rule_engine",
-            },
-            "score": 1.0,
-            "chunk_id": f"rule_engine_{rule_fact.get('rule_type', 'unknown')}",
-        }
-        try:
-            from src.backend.debug_logger import log_interaction
-            log_interaction(
-                question=question,
-                ai_input_messages=[{"role": "user", "content": question}],
-                ai_output_text=rule_answer,
-                endpoint="/api/ask/stream",
-                config_label=config_label,
-                model_name="rule_engine",
-                use_rag=use_rag,
-                use_finetuned=use_finetuned,
-                rule_fact=rule_fact,
-                contexts=[rule_context],
-                history=history,
-                elapsed_ms=elapsed_ms,
-            )
-        except Exception as e_log:
-            logger.warning("Debug logger error in stream: %s", e_log)
+        rule_context = build_rule_context(rule_fact)
+        if should_bypass_llm(rule_fact):
+            rule_answer = rule_fact["explanation"]
+            rule_sources = _build_rule_engine_sources(rule_fact)
+            yield {"type": "meta", "config": config_label, "sources": rule_sources}
+            words = rule_answer.split(" ")
+            for i, word in enumerate(words):
+                suffix = " " if i < len(words) - 1 else ""
+                yield {"type": "delta", "content": word + suffix}
+                time.sleep(0.012)
+            elapsed_ms = int((time.time() - start) * 1000)
+            try:
+                from src.backend.debug_logger import log_interaction
+                log_interaction(
+                    question=question,
+                    ai_input_messages=[{"role": "user", "content": question}],
+                    ai_output_text=rule_answer,
+                    endpoint="/api/ask/stream",
+                    config_label=config_label,
+                    model_name="rule_engine (input rejected)",
+                    use_rag=use_rag,
+                    use_finetuned=use_finetuned,
+                    rule_fact=rule_fact,
+                    contexts=[rule_context],
+                    history=history,
+                    elapsed_ms=elapsed_ms,
+                )
+            except Exception as e_log:
+                logger.warning("Debug logger error in stream: %s", e_log)
 
-        yield {"type": "done", "processing_time_ms": elapsed_ms}
-        return
+            yield {"type": "done", "processing_time_ms": elapsed_ms}
+            return
+        contexts = [rule_context] + contexts
 
     # Format sources with page and PDF URL
     sources = []
@@ -1588,25 +1772,7 @@ def rag_pipeline_stream(
         text = c.get("text", "")
         if meta.get("chunk_type") == "rule_engine":
             rule_t = meta.get("chunk_id", "").replace("rule_engine_", "")
-            if rule_t == "gpa_calculation":
-                art = "Điều 17, Điều 24"
-                cls_desc = "Quy định quy đổi điểm hệ 4 và xét cảnh báo học tập"
-            elif "graduation" in rule_t:
-                art = "Điều 31"
-                cls_desc = "Quy định xét tốt nghiệp & hạ bậc tốt nghiệp"
-            else:
-                art = "Điều 17, Điều 24, Điều 31"
-                cls_desc = "Quy định tính điểm học vụ & xét tốt nghiệp"
-            sources.append({
-                "document": "2021_Quy chế tổ chức và quản lý đào tạo.pdf",
-                "article": art,
-                "clause": cls_desc,
-                "chunk_id": meta.get("chunk_id", ""),
-                "relevance_score": 1.0,
-                "text": text[:300],
-                "page": 1,
-                "pdf_url": "/api/documents/raw/2021_Quy%20ch%E1%BA%BF%20t%E1%BB%95%20ch%E1%BB%A9c%20v%C3%A0%20qu%E1%BA%A3n%20l%C3%BD%20%C4%91%C3%A0o%20t%E1%BA%A1o.pdf",
-            })
+            sources.extend(_build_rule_engine_sources({"rule_type": rule_t, "explanation": text}))
             continue
 
         page = meta.get("page", 0)
@@ -1635,16 +1801,18 @@ def rag_pipeline_stream(
 
     # Step 2: Build chat messages (including history)
     effective_use_rag = use_rag or (rule_fact is not None)
+    cfg_path = _resolve_config_path(config_path)
+    cfg = load_config(str(cfg_path))
+    provider = cfg.get("model", {}).get("llm_provider", "ollama")
     messages = build_chat_messages(
         question=question,
         contexts=contexts if effective_use_rag else None,
         use_rag=effective_use_rag,
         history=history,
+        max_prompt_tokens=_prompt_token_budget(
+            cfg, int(cfg.get("model", {}).get("max_new_tokens", 1024))
+        ),
     )
-
-    cfg_path = _resolve_config_path(config_path)
-    cfg = load_config(str(cfg_path))
-    provider = cfg.get("model", {}).get("llm_provider", "ollama")
 
     if provider == "ollama":
         if use_finetuned:
@@ -1662,9 +1830,10 @@ def rag_pipeline_stream(
                 ollama_model = base_model_name
 
         if _is_ollama_available(ollama_base_url, ollama_model):
+            streamed_tokens = []
             try:
-                streamed_tokens = []
                 cfg_max_tokens = int(cfg.get("model", {}).get("max_new_tokens", 1024))
+                t_step = time.perf_counter()
                 for token in _stream_with_ollama(
                     messages=messages,
                     model=ollama_model,
@@ -1674,10 +1843,36 @@ def rag_pipeline_stream(
                     max_new_tokens=cfg_max_tokens,
                     timeout=ollama_timeout,
                 ):
+                    if not streamed_tokens:
+                        timings["first_token_ms"] = _ms_since(t_step)
                     streamed_tokens.append(token)
                     yield {"type": "delta", "content": token}
+                timings["generation_ms"] = _ms_since(t_step)
+            except Exception as e:
+                if not streamed_tokens:
+                    logger.warning("Streaming with Ollama failed (%s), falling back to static generation", e)
+                else:
+                    # Đã gửi một phần cho UI: KHÔNG sinh lại từ đầu (tránh câu trả lời bị lặp đôi)
+                    logger.warning("Streaming with Ollama interrupted after %d tokens (%s)", len(streamed_tokens), e)
+
+            if streamed_tokens:
+                streamed_answer = "".join(streamed_tokens)
+                final_answer = streamed_answer
+
+                # Rule Guard: kiểm tra im lặng sau khi stream xong
+                if rule_fact and rule_context:
+                    t_step = time.perf_counter()
+                    guard = apply_rule_guard(streamed_answer, rule_fact)
+                    rule_fact = {**rule_fact, "llm_guard": _guard_log(guard, streamed_answer)}
+                    final_answer = guard.answer
+                    if guard.action == "append":
+                        yield {"type": "delta", "content": guard.addition}
+                    elif guard.action == "replace":
+                        yield {"type": "replace", "content": guard.answer}
+                    timings["guard_ms"] = _ms_since(t_step)
 
                 elapsed_ms = int((time.time() - start) * 1000)
+                logger.info("rag_pipeline_stream: time=%dms, timings=%s", elapsed_ms, timings)
 
                 # Ghi nhận Debug Log
                 try:
@@ -1685,7 +1880,7 @@ def rag_pipeline_stream(
                     log_interaction(
                         question=question,
                         ai_input_messages=messages,
-                        ai_output_text="".join(streamed_tokens),
+                        ai_output_text=final_answer,
                         endpoint="/api/ask/stream",
                         config_label=config_label,
                         model_name=ollama_model,
@@ -1699,12 +1894,11 @@ def rag_pipeline_stream(
                 except Exception as e_log:
                     logger.warning("Debug logger error in stream: %s", e_log)
 
-                yield {"type": "done", "processing_time_ms": elapsed_ms}
+                yield {"type": "done", "processing_time_ms": elapsed_ms, "timings_ms": timings}
                 return
-            except Exception as e:
-                logger.warning("Streaming with Ollama failed (%s), falling back to static generation", e)
 
     # Fallback nếu không stream được qua Ollama
+    t_step = time.perf_counter()
     static_answer = generate_answer(
         question=question,
         contexts=contexts,
@@ -1714,6 +1908,11 @@ def rag_pipeline_stream(
         config_path=config_path,
         history=history,
     )
+    timings["generation_ms"] = _ms_since(t_step)
+    if rule_fact and rule_context:
+        guard = apply_rule_guard(static_answer, rule_fact)
+        rule_fact = {**rule_fact, "llm_guard": _guard_log(guard, static_answer)}
+        static_answer = guard.answer
     yield {"type": "delta", "content": static_answer}
     elapsed_ms = int((time.time() - start) * 1000)
 
@@ -1736,5 +1935,5 @@ def rag_pipeline_stream(
     except Exception as e_log:
         logger.warning("Debug logger error in stream fallback: %s", e_log)
 
-    yield {"type": "done", "processing_time_ms": elapsed_ms}
+    yield {"type": "done", "processing_time_ms": elapsed_ms, "timings_ms": timings}
 
