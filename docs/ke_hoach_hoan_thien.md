@@ -44,7 +44,8 @@
 | P0.2 ✅ Sửa nhãn sai (ngưỡng cảnh báo, Điều hạ bậc, …) dựa trên báo cáo. Đã áp dụng 21 nhóm / 439 câu hỏi bằng `scripts/apply_qa_corrections.py`, nhật ký trong `audit/changelog_20261020_091304.jsonl`; audit còn 0 cờ cao/TB. **Lưu ý:** do Claude tự duyệt; nên có người đối chiếu 5 trích dẫn từ bản scan (A049, A052, A054) | AI (xong) | `train/valid/test` đã sửa |
 | P0.1b ✅ `scripts/qa_corrections_draft.py` → `audit/corrections_draft.csv`: 21 câu nháp sửa, 36 trích dẫn đã kiểm tra khớp nguyên văn chunk | AI (xong), **Bạn duyệt** | |
 | P0.4 **OCR 16 PDF scan** (Tesseract `vie` hoặc PaddleOCR chạy trên Colab), thêm vào `chunks.json`, rebuild vector store. Parser phải **báo lỗi** khi một PDF không trích được chữ, thay vì bỏ qua | AI viết, Bạn chạy Colab | Kho tri thức đủ 32 văn bản |
-| P0.5 Sửa `grade_conversion` trong `academic_rules.yaml` theo Bảng 1 Điều 24 kèm test | AI | Rule Engine quy đổi đúng |
+| P0.5 ✅ Sửa `grade_conversion` theo Bảng 1 Điều 24 (A+/A/B/C+/C đạt; D+/D/F không đạt), khoảng "từ … đến cận …", làm tròn 1 chữ số thập phân; Guard so điểm chữ theo từ riêng ("A" ≠ "A+"). `tests/test_grade_conversion.py` đọc thẳng Bảng 1 từ chunks.json để phát hiện khi yaml lệch | AI (xong) | Rule Engine quy đổi đúng |
+| P0.6 Phần tính GPA (`_evaluate_gpa_calculation`): `LETTER_TO_10` vẫn theo thang cũ (có B+, không tồn tại); xếp loại học lực gộp "Trung bình 5–6,99", thiếu Trung bình khá / Yếu / Kém (Bảng 3 Điều 26), comment ghi nhầm "Điều 28". Lưu ý: điểm chữ là một khoảng, không đổi ngược chính xác về hệ 10, nên cân nhắc tính theo hệ 4 khi đầu vào là điểm chữ | AI | Gộp vào P1 |
 | P0.3 Bỏ `test_manual.jsonl` cũ khỏi vai trò tập test chính (giữ lại làm "in-distribution" để minh hoạ hiện tượng học thuộc) | AI | Cấu trúc thư mục `data/processed/qa/` mới |
 
 **Xong khi:** script audit không còn báo câu nào mâu thuẫn với PDF.

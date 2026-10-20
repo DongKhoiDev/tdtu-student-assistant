@@ -109,44 +109,59 @@ academic_warning:
 # -----------------------------------------------------------------------------
 # 4. QUY ĐỔI THANG ĐIỂM (hệ 10 → hệ 4 → Điểm chữ)
 # -----------------------------------------------------------------------------
+# Theo Bảng 1 Khoản 1 Điều 24: điểm môn học ghi nhận theo thang 10, làm tròn đến 01 chữ số
+# thập phân; thang hệ 4 chỉ để tham khảo.
+# Khoảng điểm: gpa10_min <= điểm < gpa10_max ("từ ... đến cận ..."), riêng A+ lấy đến 10,0.
 grade_conversion:
-  reference: "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 24"
+  reference: "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Điều 24 (Bảng 1)"
   scale:
     - letter: "A+"
+      rank: "Xuất sắc"
+      passed: true
       gpa10_min: 9.0
       gpa10_max: 10.0
       gpa4: 4.0
     - letter: "A"
-      gpa10_min: 8.5
-      gpa10_max: 8.9
-      gpa4: 3.7
-    - letter: "B+"
+      rank: "Giỏi"
+      passed: true
       gpa10_min: 8.0
-      gpa10_max: 8.4
+      gpa10_max: 9.0
       gpa4: 3.5
     - letter: "B"
+      rank: "Khá"
+      passed: true
       gpa10_min: 7.0
-      gpa10_max: 7.9
+      gpa10_max: 8.0
       gpa4: 3.0
     - letter: "C+"
-      gpa10_min: 6.5
-      gpa10_max: 6.9
+      rank: "Trung bình khá"
+      passed: true
+      gpa10_min: 6.0
+      gpa10_max: 7.0
       gpa4: 2.5
     - letter: "C"
-      gpa10_min: 5.5
-      gpa10_max: 6.4
+      rank: "Trung bình"
+      passed: true
+      gpa10_min: 5.0
+      gpa10_max: 6.0
       gpa4: 2.0
     - letter: "D+"
-      gpa10_min: 5.0
-      gpa10_max: 5.4
+      rank: "Yếu"
+      passed: false
+      gpa10_min: 4.0
+      gpa10_max: 5.0
       gpa4: 1.5
     - letter: "D"
-      gpa10_min: 4.0
-      gpa10_max: 4.9
+      rank: "Kém"
+      passed: false
+      gpa10_min: 3.0
+      gpa10_max: 4.0
       gpa4: 1.0
     - letter: "F"
+      rank: "Kém"
+      passed: false
       gpa10_min: 0.0
-      gpa10_max: 3.9
+      gpa10_max: 3.0
       gpa4: 0.0
 
 # -----------------------------------------------------------------------------

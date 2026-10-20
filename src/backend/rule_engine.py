@@ -17,6 +17,7 @@ Module này hoạt động như một "bước chặn trước" (pre-generation 
 
 import logging
 import re
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -789,8 +790,22 @@ def _evaluate_academic_warning(params: Dict, rules: Dict) -> Optional[Dict]:
     }
 
 
+def _round_score(value: float) -> float:
+    """Làm tròn đến 01 chữ số thập phân, nửa lên (Khoản 1 Điều 24): 8.95 → 9.0, không phải 8.9."""
+    return float(Decimal(str(value)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+def _find_grade(score: float, scale: List[Dict]) -> Optional[Dict]:
+    """Bậc điểm chứa `score`: gpa10_min <= score < gpa10_max ("từ ... đến cận ..."), bậc cao nhất lấy cả 10,0."""
+    top = max(scale, key=lambda e: e["gpa10_max"])
+    for entry in scale:
+        if entry["gpa10_min"] <= score < entry["gpa10_max"] or (entry is top and score == top["gpa10_max"]):
+            return entry
+    return None
+
+
 def _evaluate_grade_conversion(params: Dict, rules: Dict) -> Optional[Dict]:
-    """Quy đổi điểm hệ 10 sang hệ 4 và điểm chữ."""
+    """Quy đổi điểm môn học hệ 10 sang điểm chữ, hệ 4 (tham khảo) và xếp loại theo Bảng 1 Điều 24."""
     gpa10 = params.get("gpa10")
     scale = rules.get("grade_conversion", {}).get("scale", [])
     reference = rules.get("grade_conversion", {}).get("reference", "")
@@ -798,22 +813,33 @@ def _evaluate_grade_conversion(params: Dict, rules: Dict) -> Optional[Dict]:
     if gpa10 is None or not scale:
         return None
 
-    for entry in scale:
-        if entry["gpa10_min"] <= gpa10 <= entry["gpa10_max"]:
-            return {
-                "gpa10": gpa10,
-                "gpa4": entry["gpa4"],
-                "letter": entry["letter"],
-                "explanation": (
-                    f"Điểm **{gpa10}** (hệ 10) quy đổi sang: "
-                    f"**{entry['letter']}** (điểm chữ), **{entry['gpa4']}** (hệ 4)."
-                ),
-                "reference": reference,
-            }
+    if not 0.0 <= gpa10 <= 10.0:
+        return {
+            "gpa10": gpa10,
+            "is_anomaly": True,
+            "explanation": f"Điểm {gpa10} không hợp lệ: thang điểm chính thức hệ 10 chỉ có giá trị từ 0,0 đến 10,0.",
+            "reference": reference,
+        }
 
+    score = _round_score(gpa10)
+    entry = _find_grade(score, scale)
+    if entry is None:
+        return None
+
+    passed = bool(entry.get("passed"))
+    rounded_note = f" (làm tròn đến 01 chữ số thập phân: **{score}**)" if score != gpa10 else ""
     return {
-        "gpa10": gpa10,
-        "explanation": f"Điểm {gpa10} nằm ngoài thang quy đổi hợp lệ (0 - 10).",
+        "gpa10": score,
+        "gpa4": entry["gpa4"],
+        "letter": entry["letter"],
+        "rank": entry.get("rank", ""),
+        "passed": passed,
+        "explanation": (
+            f"Điểm **{gpa10}** (hệ 10){rounded_note} quy đổi sang điểm chữ **{entry['letter']}**, "
+            f"hệ 4 (tham khảo) **{entry['gpa4']}**, xếp loại **{entry.get('rank', '')}**: "
+            + ("**Đạt** (được tích lũy)." if passed else "**Không đạt** (không được tích lũy).")
+            + " Theo Bảng 1 Điều 24 Quy chế tổ chức và quản lý đào tạo, điểm đạt là từ 5,0 trở lên."
+        ),
         "reference": reference,
     }
 
