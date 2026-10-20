@@ -89,7 +89,8 @@ class TestApplyCorrections(unittest.TestCase):
         self.assertEqual(self._read("train.jsonl")[1]["answer"], "Khác")  # câu không liên quan giữ nguyên
         backups = list((self.qa / "backup").iterdir())
         self.assertEqual(len(backups), 1)
-        self.assertEqual(json.loads(open(backups[0] / "train.jsonl", encoding="utf-8").readline())["answer"], OLD)
+        with open(backups[0] / "train.jsonl", encoding="utf-8") as f:
+            self.assertEqual(json.loads(f.readline())["answer"], OLD)
         logs = list((self.qa / "audit").glob("changelog_*.jsonl"))
         self.assertEqual(len(logs), 1)
 

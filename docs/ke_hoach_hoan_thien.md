@@ -55,6 +55,7 @@
 | Việc | Ai | Kết quả đầu ra |
 |---|---|---|
 | P1.1 **Bộ test Rule Engine** khoảng 60 câu: nhiều cách diễn đạt (viết tắt, "rớt", "tín", "hạ bằng", có nhiễu "bạn em…"), mỗi câu kèm tham số và kết luận chuẩn | Bạn viết khoảng 30, AI sinh biến thể, Bạn duyệt | `tests/data/rule_engine_cases.jsonl` + test tự động |
+| ✅ P1.1 + P1.2 xong: bộ 61 câu + 15 câu kiểm tra độc lập, `scripts/eval_rule_engine.py`, `tests/test_rule_engine_cases.py`. Trước khi sửa 81,7%; bộ độc lập lần đầu 80% (93,3% đúng kết luận); đã sửa 11 lỗi. Chi tiết: `docs/evaluation/rule_engine_eval.md` | AI (xong) | |
 | P1.2 Sửa 5 lỗi đã biết: nhân "N môn × M tín"; "học kỳ thứ N" không phải điểm; chọn đúng chủ thể ("em" thay vì "bạn em"); từ đồng nghĩa; cách hỏi về học kỳ đầu | AI | Độ chính xác trích tham số ≥ 95% trên bộ test |
 | P1.3 **Hiện "Hệ thống hiểu:"** trên giao diện (ví dụ: *học lại 12/140 tín chỉ, GPA 8.65, khiển trách*) để sinh viên tự phát hiện khi hệ thống hiểu sai | AI | Tham số trả về trong event `meta` và hiển thị trên UI |
 | P1.4 **Khi không chắc thì không ép:** tham số mơ hồ hoặc thiếu → Guard không thay câu trả lời, hệ thống hỏi lại sinh viên | AI | Có cờ `confidence` trong `rule_fact` |
