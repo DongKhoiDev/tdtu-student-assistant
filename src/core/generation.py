@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from src.backend.prompts import build_chat_messages
+from src.core.prompts import build_chat_messages
 from src.common.io_utils import load_config
 from src.core import local_llm
 from src.core.config import resolve_config_path

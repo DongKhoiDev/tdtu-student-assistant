@@ -1,7 +1,6 @@
 # Core
 fastapi
 uvicorn
-streamlit
 pydantic
 pyyaml
 python-dotenv

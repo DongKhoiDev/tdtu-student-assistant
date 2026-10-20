@@ -39,11 +39,11 @@ class _Base(unittest.TestCase):
     def run_both(self, question, llm_answer, **kw):
         kw.setdefault("use_rag", False)
         with mock.patch.object(generation, "generate_answer", return_value=llm_answer), \
-             mock.patch("src.backend.debug_logger.log_interaction"):
+             mock.patch("src.core.debug_logger.log_interaction"):
             sync = pipeline.rag_pipeline(question, **kw)
         with mock.patch.object(generation, "_is_ollama_available", return_value=True), \
              mock.patch.object(generation, "_stream_with_ollama", return_value=iter([llm_answer])), \
-             mock.patch("src.backend.debug_logger.log_interaction"):
+             mock.patch("src.core.debug_logger.log_interaction"):
             events = list(pipeline.rag_pipeline_stream(question, **kw))
         return sync, events
 
@@ -94,7 +94,7 @@ class TestModelUsed(_Base):
             return "Em không bị hạ bậc: 2.86%, ngưỡng 5%."
 
         with mock.patch.object(generation, "generate_answer", side_effect=fake_generate), \
-             mock.patch("src.backend.debug_logger.log_interaction") as log:
+             mock.patch("src.core.debug_logger.log_interaction") as log:
             result = pipeline.rag_pipeline(Q_DOWNGRADE, use_rag=False)
         self.assertEqual(result["model_used"], "qwen2.5:1.5b")
         self.assertEqual(result["model_fallback_from"], "qwen2.5:7b")

@@ -23,7 +23,7 @@ Kết luận: model fine-tune **bỏ qua yêu cầu định dạng trong system 
    → Model học đúng văn phong đó: một đoạn ngắn, không cấu trúc.
 
 2. **Train không có ngữ cảnh, nhưng chạy thật thì có ngữ cảnh RAG.**
-   `notebooks/03_qlora_finetuning.ipynb` (`format_chatml`): chỉ có `system` + `question` → `answer`, với một `SYSTEM_PROMPT` khác hẳn `RAG_SYSTEM_PROMPT` trong `src/backend/prompts.py`.
+   `notebooks/03_qlora_finetuning.ipynb` (`format_chatml`): chỉ có `system` + `question` → `answer`, với một `SYSTEM_PROMPT` khác hẳn `RAG_SYSTEM_PROMPT` trong `src/core/prompts.py`.
    Khi chạy thật (Config D), model nhận về khoảng 3000 token gồm NGỮ CẢNH, khối `[KẾT QUẢ ĐÃ TÍNH TOÁN …]` và quy tắc trình bày. Lúc train model chưa từng thấy dạng này, nên nó chép dòng kết luận rồi dừng.
 
 3. **`max_seq_length = 1024` quá ngắn** cho prompt RAG thật (đo bằng Ollama: khoảng 3064 token). Nếu train với ngữ cảnh thì phải tăng lên.
@@ -50,14 +50,14 @@ Kết luận: model fine-tune **bỏ qua yêu cầu định dạng trong system 
   - <điều kiện> (Khoản X Điều Y, <tên văn bản>)
   ```
 - [ ] Xưng "em" xuyên suốt; bỏ câu kết khuôn mẫu "Sinh viên cần liên hệ…" (chỉ giữ khi thật sự cần hướng dẫn thủ tục).
-- [ ] Thêm khoảng 150–300 mẫu **có số liệu** (hạ bậc tốt nghiệp, cảnh báo học vụ, học bổng, quy đổi điểm, ĐRL). Trong prompt có khối `[KẾT QUẢ ĐÃ TÍNH TOÁN …]` sinh từ `build_rule_context()` (`src/backend/rule_guard.py`); câu trả lời dùng đúng các số đó và diễn đạt lại kết luận, không chép nguyên dòng.
-  - Có thể sinh tự động: lấy câu hỏi mẫu → `detect_calculation_intent` + `evaluate` (`src/backend/rule_engine.py`) → `build_rule_context` → viết câu trả lời theo khung, rồi rà lại bằng tay.
+- [ ] Thêm khoảng 150–300 mẫu **có số liệu** (hạ bậc tốt nghiệp, cảnh báo học vụ, học bổng, quy đổi điểm, ĐRL). Trong prompt có khối `[KẾT QUẢ ĐÃ TÍNH TOÁN …]` sinh từ `build_rule_context()` (`src/rules/rule_guard.py`); câu trả lời dùng đúng các số đó và diễn đạt lại kết luận, không chép nguyên dòng.
+  - Có thể sinh tự động: lấy câu hỏi mẫu → `detect_calculation_intent` + `evaluate` (`src/rules/rule_engine.py`) → `build_rule_context` → viết câu trả lời theo khung, rồi rà lại bằng tay.
   - Cân bằng hai nhánh: BỊ và KHÔNG BỊ (hạ bậc / cảnh báo / đạt học bổng).
 - [ ] Rà và sửa cột `article` cùng nội dung trích dẫn (ví dụ hạ bậc → Khoản 6 Điều 31, không phải Điều 28).
 - [ ] Giữ nguyên các mẫu "ngoài phạm vi quy chế → từ chối".
 
 ### Cách train (`notebooks/03_qlora_finetuning.ipynb`)
-- [ ] Train **có ngữ cảnh RAG**: dựng `messages` bằng chính `build_chat_messages()` của `src/backend/prompts.py` (cùng `RAG_SYSTEM_PROMPT`, cùng định dạng NGỮ CẢNH), lấy context từ `gold_chunk_ids` trong `chunks.json` cộng thêm 1–2 chunk gây nhiễu.
+- [ ] Train **có ngữ cảnh RAG**: dựng `messages` bằng chính `build_chat_messages()` của `src/core/prompts.py` (cùng `RAG_SYSTEM_PROMPT`, cùng định dạng NGỮ CẢNH), lấy context từ `gold_chunk_ids` trong `chunks.json` cộng thêm 1–2 chunk gây nhiễu.
 - [ ] Trộn khoảng 20–30% mẫu không có ngữ cảnh để giữ khả năng cho Config C.
 - [ ] Tăng `max_seq_length` lên **4096** (bằng `ollama_num_ctx`); kiểm tra VRAM trên Colab (A100 thì dư).
 - [ ] Chỉ tính loss trên phần trả lời của assistant (`train_on_responses_only` của Unsloth), để model không học thuộc ngữ cảnh.

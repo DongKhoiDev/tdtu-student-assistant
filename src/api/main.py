@@ -7,7 +7,7 @@ Endpoints:
     POST /api/feedback  — Ghi nhận đánh giá từ sinh viên
 
 Khởi chạy:
-    uvicorn src.backend.main:app --reload
+    uvicorn src.api.main:app --reload
 """
 
 import json
@@ -21,7 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from src.core.generation import is_llm_ready
 from src.core.pipeline import rag_pipeline, rag_pipeline_stream
 from src.core.retrieval import _ensure_retrieval, get_collection, get_embed_model
-from src.backend.schemas import (
+from src.api.schemas import (
     DocumentInfo,
     FeedbackRequest,
     FeedbackResponse,
@@ -290,7 +290,7 @@ def feedback_endpoint(req: FeedbackRequest):
 @app.get("/api/debug/last")
 def get_last_debug_log():
     """Xem toàn bộ thông tin Input và Output thực tế của lượt gọi AI gần nhất."""
-    from src.backend.debug_logger import get_last_interaction
+    from src.core.debug_logger import get_last_interaction
     data = get_last_interaction()
     if not data:
         raise HTTPException(status_code=404, detail="Chưa có dữ liệu tương tác nào được ghi nhận.")
@@ -300,5 +300,5 @@ def get_last_debug_log():
 @app.get("/api/debug/history")
 def get_debug_history(limit: int = 10):
     """Xem danh sách N lượt tương tác AI gần nhất."""
-    from src.backend.debug_logger import get_interaction_history
+    from src.core.debug_logger import get_interaction_history
     return get_interaction_history(limit=limit)

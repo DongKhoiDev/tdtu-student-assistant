@@ -24,5 +24,5 @@ Giao diện người dùng web hiện đại cho Hệ thống Trợ lý Học v�
 
 3. Đảm bảo Backend FastAPI đã khởi chạy tại `http://127.0.0.1:8000`:
    ```bash
-   python -m uvicorn src.backend.main:app --port 8000
+   python -m uvicorn src.api.main:app --port 8000
    ```

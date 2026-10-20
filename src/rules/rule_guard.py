@@ -152,7 +152,7 @@ def _conditional_lines(rule_fact: Dict) -> List[str]:
             lines.append(f"Nếu là học kỳ đầu của khóa học (ngưỡng 2,00): {first} cảnh báo với ĐTBHK {_fmt_vn(gpa)}.")
             lines.append(f"Nếu là các học kỳ tiếp theo (ngưỡng 2,50): {later} cảnh báo với ĐTBHK {_fmt_vn(gpa)}.")
     elif rule_type == "scholarship":
-        from src.backend.rule_engine import _load_rules
+        from src.rules.rule_engine import _load_rules
         sch = _load_rules().get("scholarship", {})
         tiers = "; ".join(
             f"{t['name']}: ĐTB ≥ {_fmt_vn(t['conditions']['gpa_min'])} và ĐRL ≥ {t['conditions']['drl_min']}"

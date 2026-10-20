@@ -9,7 +9,7 @@ Hỗ trợ:
 - Đánh giá câu trả lời (👍👎)
 
 Khởi chạy:
-    streamlit run src/frontend/app.py
+    streamlit run archive/streamlit_frontend/app.py
 """
 
 import sys
@@ -23,7 +23,7 @@ if str(PROJECT_ROOT) not in sys.path:
 import streamlit as st
 
 try:
-    from src.frontend.utils import (
+    from utils import (
         SAMPLE_QUESTIONS,
         call_api,
         check_api_health,
@@ -194,7 +194,7 @@ with st.sidebar:
             st.metric("LLM", llm_status)
     else:
         st.error("🔴 API Server không phản hồi")
-        st.caption("Chạy: `uvicorn src.backend.main:app --reload`")
+        st.caption("Chạy: `uvicorn src.api.main:app --reload`")
 
     st.divider()
 

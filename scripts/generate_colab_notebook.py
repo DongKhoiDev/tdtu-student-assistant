@@ -259,13 +259,13 @@ except Exception:
     time.sleep(3)
 
 # 2. Dừng FastAPI server cũ nếu có
-!pkill -f "[u]vicorn src.backend.main:app" || true
+!pkill -f "[u]vicorn src.api.main:app" || true
 time.sleep(1)
 
 # 3. Khởi chạy Uvicorn Backend trên cổng 8000
 print("⏳ Đang khởi chạy FastAPI Server trên cổng 8000...")
 subprocess.Popen(
-    ["python", "-m", "uvicorn", "src.backend.main:app", "--host", "127.0.0.1", "--port", "8000"]
+    ["python", "-m", "uvicorn", "src.api.main:app", "--host", "127.0.0.1", "--port", "8000"]
 )
 
 # 4. Polling kiểm tra Health Check

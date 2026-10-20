@@ -26,7 +26,7 @@ from typing import Any, Dict, List
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.backend.rule_engine import detect_calculation_intent, evaluate  # noqa: E402
+from src.rules.rule_engine import detect_calculation_intent, evaluate  # noqa: E402
 
 CASES_FILE = ROOT / "tests" / "data" / "rule_engine_cases.jsonl"
 TOL = 0.011

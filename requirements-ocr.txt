@@ -1,0 +1,4 @@
+# Chỉ cần khi OCR PDF scan: scripts/ocr_scanned_pdfs.py (cần thêm Tesseract + gói tiếng Việt, xem docstring của script)
+pytesseract
+pymupdf
+pillow

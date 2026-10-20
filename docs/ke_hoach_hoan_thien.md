@@ -91,11 +91,11 @@ archive/               # đổi tên từ bin/; thêm src/frontend (Streamlit c�
 | Việc | Ai |
 |---|---|
 | P2.1 ✅ Gộp `rag_pipeline` và `rag_pipeline_stream` thành MỘT generator `_run()` (`src/core/pipeline.py`); so sánh hành vi 18 kịch bản trước/sau: chỉ khác trường `model_used` mới thêm vào sự kiện `done` | AI (xong) |
-| P2.2 ✅ `rag_core.py` (1.942 dòng) đã xoá, tách thành `src/core/` {pipeline 375, generation 448, local_llm 194, query 279, retrieval 272, sources 224, conversation 86, config 14}; test cũ vẫn qua. **Còn lại của P2.2:** chuyển `rule_engine.py`, `rule_guard.py`, `prompts.py` vào `src/rules/` và `main.py`, `schemas.py` vào `src/api/` (hiện `src/core` còn import từ `src/backend`) | AI (xong một phần) |
+| P2.2 ✅ `rag_core.py` (1.942 dòng) đã xoá, tách thành `src/core/` {pipeline 375, generation 448, local_llm 194, query 279, retrieval 272, sources 224, conversation 86, config 14}; test cũ vẫn qua. **Xong nốt:** `src/backend/` đã xoá: `rule_engine` (tách thành 8 module < 360 dòng) và `rule_guard` → `src/rules/`; `prompts`, `debug_logger` → `src/core/`; `main`, `schemas` → `src/api/` (chạy bằng `uvicorn src.api.main:app`). Hành vi pipeline không đổi (0/144 trường khác biệt) | AI (xong) |
 | P2.3 ✅ Giữ cơ chế model dự phòng nhưng **ghi model thực tế**: `model_used` (và `model_fallback_from`) trong kết quả, sự kiện `done` và debug log, kèm cảnh báo. Sửa thêm: stream từ model dự phòng bị đứt giữa chừng không còn thử tiếp model khác (tránh lặp đôi); đường sinh một lần của stream dùng `max_new_tokens` theo config (trước đây mặc định 1024) | AI (xong) |
-| P2.4 Dọn `scripts/`: các script tạo docx/báo cáo một lần chuyển vào `archive/`; bỏ đường dẫn cứng `d:\source\...` | AI |
-| P2.5 `requirements-dev.txt` (pytest), cấu hình `pytest`, sửa lỗi `tsc` (`vite-env.d.ts`) | AI |
-| P2.6 Cập nhật README: kiến trúc mới, cách chạy, cách đo | AI |
+| P2.4 ✅ 4 script dùng một lần (`build_qa_1500`, `update_benchmark_labels`, `build_full_updated_docx`, `test_retrieval`) và Streamlit cũ chuyển vào `archive/` (có README giải thích); hết đường dẫn cứng | AI (xong) |
+| P2.5 ✅ `pytest.ini` + `requirements-dev.txt` (128 test qua bằng `python -m pytest`), `requirements-ocr.txt`, thêm `vite-env.d.ts` (hết lỗi `tsc`), bỏ `streamlit` khỏi `requirements.txt` | AI (xong) |
+| P2.6 ✅ README: sơ đồ thư mục mới | AI (xong, còn mục "cách đo" sau P3) |
 
 **Xong khi:** mọi test qua; `rag_core.py` không còn; mỗi file dưới khoảng 500 dòng; demo chạy y như cũ.
 

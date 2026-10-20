@@ -10,8 +10,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.core import generation, pipeline
-from src.backend.rule_engine import detect_calculation_intent, evaluate
-from src.backend.rule_guard import apply_rule_guard, build_rule_context
+from src.rules.rule_engine import detect_calculation_intent, evaluate
+from src.rules.rule_guard import apply_rule_guard, build_rule_context
 
 
 def _fact(q):
@@ -95,7 +95,7 @@ class TestPipelineExposesUnderstood(unittest.TestCase):
         q = "Em tích lũy 140 tín chỉ, GPA 8.65, học lại 4 tín chỉ. Em có bị hạ bậc tốt nghiệp không?"
         with mock.patch.object(generation, "_is_ollama_available", return_value=True), \
              mock.patch.object(generation, "_stream_with_ollama", return_value=iter(["Em không bị hạ bậc, 2.86%."])), \
-             mock.patch("src.backend.debug_logger.log_interaction"):
+             mock.patch("src.core.debug_logger.log_interaction"):
             events = list(pipeline.rag_pipeline_stream(q, use_rag=False))
         meta = next(e for e in events if e["type"] == "meta")
         self.assertTrue(meta["understood"]["confident"])
@@ -103,7 +103,7 @@ class TestPipelineExposesUnderstood(unittest.TestCase):
 
     def test_non_calculation_question_has_no_understood(self):
         with mock.patch.object(generation, "generate_answer", return_value="..."), \
-             mock.patch("src.backend.debug_logger.log_interaction"):
+             mock.patch("src.core.debug_logger.log_interaction"):
             result = pipeline.rag_pipeline("Điều kiện để được xét tốt nghiệp là gì?", use_rag=False)
         self.assertIsNone(result["understood"])
 

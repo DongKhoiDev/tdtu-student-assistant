@@ -12,8 +12,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.core import generation, pipeline
-from src.backend.rule_engine import detect_calculation_intent, evaluate
-from src.backend.rule_guard import (
+from src.rules.rule_engine import detect_calculation_intent, evaluate
+from src.rules.rule_guard import (
     apply_rule_guard,
     build_rule_context,
     should_bypass_llm,
@@ -130,7 +130,7 @@ class TestPipelineUsesLLM(unittest.TestCase):
 
     def _run(self, question: str, llm_answer: str, **kwargs):
         with mock.patch.object(generation, "generate_answer", return_value=llm_answer) as gen, \
-             mock.patch("src.backend.debug_logger.log_interaction"):
+             mock.patch("src.core.debug_logger.log_interaction"):
             result = pipeline.rag_pipeline(question, use_rag=False, **kwargs)
         return result, gen
 
@@ -168,7 +168,7 @@ class TestPipelineUsesLLM(unittest.TestCase):
 
     def test_anomaly_never_reaches_llm(self):
         with mock.patch.object(generation, "generate_answer") as gen, \
-             mock.patch("src.backend.debug_logger.log_interaction"):
+             mock.patch("src.core.debug_logger.log_interaction"):
             result = pipeline.rag_pipeline(Q_ANOMALY, use_rag=False)
         gen.assert_not_called()
         self.assertIn("KHÔNG HỢP LỆ", result["answer"])
@@ -180,7 +180,7 @@ class TestStreamPipelineGuard(unittest.TestCase):
     def _collect(self, question: str, tokens):
         with mock.patch.object(generation, "_is_ollama_available", return_value=True), \
              mock.patch.object(generation, "_stream_with_ollama", return_value=iter(tokens)), \
-             mock.patch("src.backend.debug_logger.log_interaction"):
+             mock.patch("src.core.debug_logger.log_interaction"):
             events = list(pipeline.rag_pipeline_stream(question, use_rag=False))
         text = "".join(e["content"] for e in events if e["type"] == "delta")
         return events, text
@@ -212,7 +212,7 @@ class TestStreamPipelineGuard(unittest.TestCase):
             yield "Bạn không bị hạ bậc, "
             raise RuntimeError("connection reset")
 
-        with mock.patch.object(generation, "_is_ollama_available", return_value=True),              mock.patch.object(generation, "_stream_with_ollama", side_effect=broken_stream),              mock.patch.object(generation, "generate_answer") as gen,              mock.patch("src.backend.debug_logger.log_interaction"):
+        with mock.patch.object(generation, "_is_ollama_available", return_value=True),              mock.patch.object(generation, "_stream_with_ollama", side_effect=broken_stream),              mock.patch.object(generation, "generate_answer") as gen,              mock.patch("src.core.debug_logger.log_interaction"):
             events = list(pipeline.rag_pipeline_stream(Q_DOWNGRADE, use_rag=False))
         gen.assert_not_called()
         text = "".join(e["content"] for e in events if e["type"] == "delta")
@@ -221,7 +221,7 @@ class TestStreamPipelineGuard(unittest.TestCase):
 
     def test_anomaly_stream_never_calls_llm(self):
         with mock.patch.object(generation, "_stream_with_ollama") as stream, \
-             mock.patch("src.backend.debug_logger.log_interaction"):
+             mock.patch("src.core.debug_logger.log_interaction"):
             events = list(pipeline.rag_pipeline_stream(Q_ANOMALY, use_rag=False))
         stream.assert_not_called()
         text = "".join(e["content"] for e in events if e["type"] == "delta")
