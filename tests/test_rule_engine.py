@@ -51,7 +51,7 @@ class TestRuleEngine(unittest.TestCase):
         self.assertIn("Giỏi", result["tier"])
 
     def test_grade_conversion(self):
-        """Quy đổi điểm hệ 10 sang chữ và hệ 4 theo thang điểm TDTU (8.2 -> B+, hệ 4: 3.0)."""
+        """Quy đổi theo Bảng 1 Điều 24: 8.2 thuộc 'từ 8,0 đến cận 9,0' -> A, hệ 4: 3.5."""
         intent = {
             "rule_type": "grade_conversion",
             "params": {"gpa10": 8.2},
@@ -59,8 +59,10 @@ class TestRuleEngine(unittest.TestCase):
         }
         result = evaluate(intent)
         self.assertIsNotNone(result)
-        self.assertEqual(result["letter"], "B+")
+        self.assertEqual(result["letter"], "A")
         self.assertEqual(result["gpa4"], 3.5)
+        self.assertEqual(result["rank"], "Giỏi")
+        self.assertTrue(result["passed"])
 
     def test_case_6_adversarial_anomaly_guard(self):
         """TC6: GPA 10.5, ĐRL 120, học lại -5 -> Anomaly Guard chặn đứng dữ liệu phi thực tế."""

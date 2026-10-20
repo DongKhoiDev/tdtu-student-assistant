@@ -207,7 +207,8 @@ def check_boolean_verdict(answer: str, fact: Dict) -> Tuple[bool, Optional[str]]
 
     elif rule_type == "grade_conversion":
         letter = fact.get("letter")
-        if letter and letter not in answer:
+        # So như một từ riêng: "A" không được khớp với "A+" hay chữ A trong từ khác
+        if letter and not re.search(rf"(?<![\w+]){re.escape(letter)}(?![\w+])", answer):
             return False, f"Điểm chữ đúng là '{letter}' nhưng câu trả lời không nêu."
         return True, None
 
