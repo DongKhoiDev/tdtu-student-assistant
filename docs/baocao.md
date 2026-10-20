@@ -456,7 +456,7 @@ Các câu hỏi học vụ mang tính định lượng (như xét hạ bậc t�
      $$\text{Tỷ lệ học lại} = \frac{\text{Số tín chỉ học lại}}{\text{Tổng số tín chỉ CTĐT}} \times 100\%$$
      Đối chiếu với ngưỡng quy định $5{,}0\%$; đồng thời kiểm tra mức độ kỷ luật (khiển trách cấp khoa không vi phạm, từ cảnh cáo cấp trường trở lên bị hạ một bậc).
   2. *Xét học bổng khuyến khích học tập:* So khớp đồng thời cả ĐTBTL và ĐRL theo barem 3 mức (Xuất sắc, Giỏi, Khá), kiểm tra điều kiện cứng: số tín chỉ đăng ký học kỳ $\ge 14$ và không có học phần nào bị điểm F hoặc phải thi lại lần thứ 2 trong kỳ xét.
-  3. *Cảnh báo học vụ (Điều 17 Quy chế đào tạo):* So sánh ĐTBTL với ngưỡng cảnh báo phân tầng theo từng năm đào tạo (Năm 1: $< 1{,}20$; Năm 2: $< 1{,}40$; Năm 3: $< 1{,}60$; Năm 4 trở đi: $< 1{,}80$).
+  3. *Cảnh báo học vụ (Điều 17 Quy chế đào tạo):* So sánh Điểm trung bình chung học kỳ (ĐTBHK) với các ngưỡng cảnh báo quy định (học kỳ đầu tiên: $< 2{,}00$; các học kỳ tiếp theo: $< 2{,}50$; hoặc $< 3{,}00$ đối với 2 học kỳ liên tiếp), đồng thời đối chiếu điều kiện buộc thôi học khi bị cảnh báo kết quả học tập 02 lần liên tiếp.
   4. *Quy đổi thang điểm học vụ (Điều 24 Quy chế đào tạo):* Chuyển đổi chính xác giữa thang điểm 10 sang thang điểm 4 và điểm chữ theo quy chuẩn chính thức của TDTU.
   5. *Xếp loại rèn luyện:* Phân loại 6 mức theo khung điểm chính thức 0–100 (Xuất sắc: 90–100, Tốt: 80–89, Khá: 65–79, Trung bình: 50–64, Yếu: 35–49, Kém: < 35).
   6. *Tính điểm trung bình học kỳ / tích lũy (GPA) và Điểm chất lượng tích lũy (Điều 24 Quy chế đào tạo):* Tự động bóc tách danh sách học phần, số tín chỉ $c_i$ và điểm số/chữ tương ứng, quy đổi sang thang điểm 4 ($g_i^{(4)}$) để tính điểm trung bình học kỳ theo công thức:
@@ -760,7 +760,7 @@ Test Case 1 cho thấy câu hỏi tình huống dài với nhiều thực thể 
 
 Chủ đề nghiệp vụ: Cảnh báo học vụ và các trường hợp bị buộc thôi học.
 - **Câu hỏi kiểm thử:** "Sinh viên bị buộc thôi học trong những trường hợp nào theo quy chế đào tạo tín chỉ của trường TDTU?"
-- **Căn cứ pháp lý chuẩn:** Căn cứ Điều 17 2021_Quy chế tổ chức và quản lý đào tạo: Bị cảnh báo học vụ 2-3 lần liên tiếp, ĐTB tích lũy dưới ngưỡng theo năm học, hoặc vượt quá thời gian tối đa đào tạo.
+- **Căn cứ pháp lý chuẩn:** Căn cứ Điều 17 2021_Quy chế tổ chức và quản lý đào tạo: Bị cảnh báo kết quả học tập hai lần liên tiếp (do ĐTBHK dưới 2,00 ở học kỳ đầu, dưới 2,50 ở các học kỳ sau hoặc dưới 3,00 trong 2 học kỳ liên tiếp); vượt quá thời gian tối đa được phép học; bị kỷ luật ở mức xóa tên; hoặc hết thời hạn nghỉ học tạm thời không nhập học lại.
 
 | Cấu hình | Thời gian (ms) | Câu trả lời thực tế của hệ thống | Đánh giá tính chuẩn xác |
 | :--- | :---: | :--- | :--- |

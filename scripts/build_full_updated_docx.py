@@ -6,12 +6,210 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
+import lxml.etree as ET
+import re
 
 sys.stdout.reconfigure(encoding='utf-8')
 
 SOURCE_PATH = r'c:\Users\Dong Khoi Dev\Downloads\ĐỒ ÁN TỐT NGHIỆP FILE CHÍNH_BACKUP.docx'
 TARGET_MAIN = r'c:\Users\Dong Khoi Dev\Downloads\ĐỒ ÁN TỐT NGHIỆP FILE CHÍNH.docx'
 TARGET_ALT = r'c:\Users\Dong Khoi Dev\Downloads\ĐỒ ÁN TỐT NGHIỆP FILE CHÍNH_CAPNHAT.docx'
+
+XSLT_PATH = r'C:\Program Files\Microsoft Office\root\Office16\MML2OMML.XSL'
+xslt = ET.parse(XSLT_PATH)
+transform_mml = ET.XSLT(xslt)
+
+def mathml_to_omml(mathml_str):
+    tree = ET.fromstring(mathml_str.strip().encode('utf-8'))
+    omml_tree = transform_mml(tree)
+    return omml_tree.getroot()
+
+def add_omml_to_paragraph(paragraph, mathml_str):
+    omml = mathml_to_omml(mathml_str)
+    omath_para = parse_xml(r'<m:oMathPara xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"/>')
+    omath_para.append(omml)
+    paragraph._p.append(omath_para)
+
+def set_formatted_text(paragraph, text, font_name="Times New Roman", font_size_pt=12):
+    paragraph.text = ""
+    pattern = re.compile(r'(\*\*[^*]+\*\*|\*[^*]+\*|~[^~]+~|\^[^^]+\^)')
+    tokens = pattern.split(text)
+    
+    for token in tokens:
+        if not token:
+            continue
+        bold = False
+        italic = False
+        subscript = False
+        superscript = False
+        content = token
+        
+        if token.startswith('**') and token.endswith('**'):
+            bold = True
+            content = token[2:-2]
+        elif token.startswith('*') and token.endswith('*'):
+            italic = True
+            content = token[1:-1]
+        elif token.startswith('~') and token.endswith('~'):
+            subscript = True
+            content = token[1:-1]
+        elif token.startswith('^') and token.endswith('^'):
+            superscript = True
+            content = token[1:-1]
+            
+        r = paragraph.add_run(content)
+        r.font.name = font_name
+        r.font.size = Pt(font_size_pt)
+        if bold:
+            r.bold = True
+        if italic:
+            r.italic = True
+        if subscript:
+            r.font.subscript = True
+        if superscript:
+            r.font.superscript = True
+            
+        rPr = r._r.get_or_add_rPr()
+        rFonts = rPr.xpath('./w:rFonts')
+        if not rFonts:
+            rFonts_el = parse_xml(r'<w:rFonts %s w:ascii="%s" w:hAnsi="%s" w:cs="%s"/>' % (nsdecls('w'), font_name, font_name, font_name))
+            rPr.append(rFonts_el)
+        else:
+            rFonts[0].set(qn('w:ascii'), font_name)
+            rFonts[0].set(qn('w:hAnsi'), font_name)
+            rFonts[0].set(qn('w:cs'), font_name)
+
+# MathML templates for Chapter 2 equations
+bm25_mml = '''<math xmlns="http://www.w3.org/1998/Math/MathML">
+  <mrow>
+    <mtext>BM25</mtext><mo stretchy="false">(</mo><mi>D</mi><mo>,</mo><mi>Q</mi><mo stretchy="false">)</mo>
+    <mo>=</mo>
+    <munderover>
+      <mo>&#x2211;</mo>
+      <mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow>
+      <mi>n</mi>
+    </munderover>
+    <mtext>IDF</mtext><mo stretchy="false">(</mo><msub><mi>q</mi><mi>i</mi></msub><mo stretchy="false">)</mo>
+    <mo>&#x00B7;</mo>
+    <mfrac>
+      <mrow>
+        <mi>f</mi><mo stretchy="false">(</mo><msub><mi>q</mi><mi>i</mi></msub><mo>,</mo><mi>D</mi><mo stretchy="false">)</mo><mo>&#x00B7;</mo><mo stretchy="false">(</mo><msub><mi>k</mi><mn>1</mn></msub><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo>
+      </mrow>
+      <mrow>
+        <mi>f</mi><mo stretchy="false">(</mo><msub><mi>q</mi><mi>i</mi></msub><mo>,</mo><mi>D</mi><mo stretchy="false">)</mo><mo>+</mo><msub><mi>k</mi><mn>1</mn></msub><mo>&#x00B7;</mo>
+        <mfenced open="(" close=")">
+          <mrow>
+            <mn>1</mn><mo>-</mo><mi>b</mi><mo>+</mo><mi>b</mi><mo>&#x00B7;</mo>
+            <mfrac>
+              <mrow><mo>|</mo><mi>D</mi><mo>|</mo></mrow>
+              <mtext>avgdl</mtext>
+            </mfrac>
+          </mrow>
+        </mfenced>
+      </mrow>
+    </mfrac>
+  </mrow>
+</math>'''
+
+idf_mml = '''<math xmlns="http://www.w3.org/1998/Math/MathML">
+  <mrow>
+    <mtext>với&#160;&#160;</mtext>
+    <mtext>IDF</mtext><mo stretchy="false">(</mo><msub><mi>q</mi><mi>i</mi></msub><mo stretchy="false">)</mo>
+    <mo>=</mo>
+    <mi>ln</mi>
+    <mfenced open="(" close=")">
+      <mrow>
+        <mfrac>
+          <mrow><mi>N</mi><mo>-</mo><mi>n</mi><mo stretchy="false">(</mo><msub><mi>q</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo>+</mo><mn>0.5</mn></mrow>
+          <mrow><mi>n</mi><mo stretchy="false">(</mo><msub><mi>q</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo>+</mo><mn>0.5</mn></mrow>
+        </mfrac>
+        <mo>+</mo><mn>1</mn>
+      </mrow>
+    </mfenced>
+  </mrow>
+</math>'''
+
+rrf_mml = '''<math xmlns="http://www.w3.org/1998/Math/MathML">
+  <mrow>
+    <mtext>RRF_Score</mtext><mo stretchy="false">(</mo><mi>d</mi><mo>&#x2208;</mo><mi>D</mi><mo stretchy="false">)</mo>
+    <mo>=</mo>
+    <munder>
+      <mo>&#x2211;</mo>
+      <mrow><mi>m</mi><mo>&#x2208;</mo><mi>M</mi></mrow>
+    </munder>
+    <mfrac>
+      <msub><mi>w</mi><mi>m</mi></msub>
+      <mrow><mi>k</mi><mo>+</mo><msub><mi>r</mi><mi>m</mi></msub><mo stretchy="false">(</mo><mi>d</mi><mo stretchy="false">)</mo></mrow>
+    </mfrac>
+  </mrow>
+</math>'''
+
+cosine_mml = '''<math xmlns="http://www.w3.org/1998/Math/MathML">
+  <mrow>
+    <mtext>CosineSimilarity</mtext><mo stretchy="false">(</mo><mi>u</mi><mo>,</mo><mi>v</mi><mo stretchy="false">)</mo>
+    <mo>=</mo>
+    <mfrac>
+      <mrow><mi>u</mi><mo>&#x00B7;</mo><mi>v</mi></mrow>
+      <mrow><mo>&#x2225;</mo><mi>u</mi><msub><mo>&#x2225;</mo><mn>2</mn></msub><mo>&#x00B7;</mo><mo>&#x2225;</mo><mi>v</mi><msub><mo>&#x2225;</mo><mn>2</mn></msub></mrow>
+    </mfrac>
+    <mo>=</mo>
+    <mfrac>
+      <mrow>
+        <munderover>
+          <mo>&#x2211;</mo>
+          <mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow>
+          <mi>d</mi>
+        </munderover>
+        <msub><mi>u</mi><mi>i</mi></msub><msub><mi>v</mi><mi>i</mi></msub>
+      </mrow>
+      <mrow>
+        <msqrt>
+          <munderover>
+            <mo>&#x2211;</mo>
+            <mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow>
+            <mi>d</mi>
+          </munderover>
+          <msubsup><mi>u</mi><mi>i</mi><mn>2</mn></msubsup>
+        </msqrt>
+        <mo>&#x00B7;</mo>
+        <msqrt>
+          <munderover>
+            <mo>&#x2211;</mo>
+            <mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow>
+            <mi>d</mi>
+          </munderover>
+          <msubsup><mi>v</mi><mi>i</mi><mn>2</mn></msubsup>
+        </msqrt>
+      </mrow>
+    </mfrac>
+  </mrow>
+</math>'''
+
+gpa_mml = '''<math xmlns="http://www.w3.org/1998/Math/MathML">
+  <mrow>
+    <mtext>GPA</mtext>
+    <mo>=</mo>
+    <mfrac>
+      <mrow>
+        <munderover>
+          <mo>&#x2211;</mo>
+          <mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow>
+          <mi>N</mi>
+        </munderover>
+        <msub><mi>a</mi><mi>i</mi></msub><mo>&#x00D7;</mo><msub><mi>n</mi><mi>i</mi></msub>
+      </mrow>
+      <mrow>
+        <munderover>
+          <mo>&#x2211;</mo>
+          <mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow>
+          <mi>N</mi>
+        </munderover>
+        <msub><mi>n</mi><mi>i</mi></msub>
+      </mrow>
+    </mfrac>
+  </mrow>
+</math>'''
+
 
 def create_page_break_p(doc, target_p):
     p = target_p.insert_paragraph_before("", style='Normal')
@@ -265,12 +463,13 @@ for i, p in enumerate(doc.paragraphs):
     if p.style.name == 'Heading 3' and 'Mô hình ngôn ngữ lớn' in p.text:
         for j in range(i, i+8):
             if 'Đối với giai đoạn thích nghi miền' in doc.paragraphs[j].text:
-                doc.paragraphs[j].text = (
+                set_formatted_text(
+                    doc.paragraphs[j],
                     "Đối với giai đoạn thích nghi miền (Domain Adaptation), nhóm ứng dụng kỹ thuật fine-tuning QLoRA trên nền tảng điện toán đám mây GPU Tesla T4 (16GB VRAM) với thư viện Unsloth. "
                     "Kỹ thuật này cố định mô hình nén ở định dạng 4-bit NormalFloat (NF4) và chỉ cập nhật ma trận thích ứng bậc thấp. "
-                    "Về mặt toán học, trọng số sau thích ứng được biểu diễn bởi: W = dequantize(c1, c2, W^{NF4}) + (α/r) · (A · B), "
-                    "trong đó W^{NF4} là trọng số nén 4-bit, c1 và c2 là các hằng số lượng tử hóa kép (Double Quantization), A ∈ R^{d×r} và B ∈ R^{r×k} "
-                    "là các ma trận thích ứng bậc thấp với hạng r << min(d, k), và α là hệ số tỷ lệ. Kỹ thuật này giúp tiết kiệm hơn 70% bộ nhớ GPU so với "
+                    "Về mặt toán học, trọng số sau thích ứng được biểu diễn bởi: *W* = dequantize(*c*~1~, *c*~2~, *W*^NF4^) + (*α*/*r*) · (*A* · *B*), "
+                    "trong đó *W*^NF4^ là trọng số nén 4-bit, *c*~1~ và *c*~2~ là các hằng số lượng tử hóa kép (Double Quantization), *A* ∈ ℝ^*d*×*r*^ và *B* ∈ ℝ^*r*×*k*^ "
+                    "là các ma trận thích ứng bậc thấp với hạng *r* ≪ min(*d*, *k*), và *α* là hệ số tỷ lệ. Kỹ thuật này giúp tiết kiệm hơn 70% bộ nhớ GPU so với "
                     "phương pháp fine-tune toàn phần (Full Fine-tuning), rút ngắn thời gian huấn luyện xuống dưới 40 phút mà vẫn bảo toàn đầy đủ năng lực ngôn ngữ tổng quát của mô hình gốc."
                 )
                 break
@@ -280,11 +479,22 @@ for i, p in enumerate(doc.paragraphs):
     if p.style.name == 'Heading 3' and 'Vector Embedding và độ tương đồng ngữ nghĩa' in p.text:
         doc.paragraphs[i+1].text = (
             "Embedding là kỹ thuật biểu diễn văn bản (từ, câu, đoạn văn) dưới dạng vector số thực trong không gian nhiều chiều (d chiều), sao cho các đơn vị văn bản có ngữ nghĩa tương đồng sẽ nằm gần nhau trong không gian đó. "
-            "Độ tương đồng giữa hai vector embedding u và v được xác định thông qua độ tương đồng Cosine: "
-            "CosineSimilarity(u, v) = (u · v) / (||u||_2 · ||v||_2) = (∑_{i=1}^d u_i v_i) / (√(∑_{i=1}^d u_i^2) · √(∑_{i=1}^d v_i^2)). "
+            "Độ tương đồng giữa hai vector embedding u và v được xác định thông qua độ tương đồng Cosine:"
+        )
+        p_target = doc.paragraphs[i+2]
+        p_cos = p_target.insert_paragraph_before("", style='Nội dung văn bản')
+        p_cos.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_cos.paragraph_format.space_before = Pt(6)
+        p_cos.paragraph_format.space_after = Pt(6)
+        add_omml_to_paragraph(p_cos, cosine_mml)
+        
+        p_cos_after = p_target.insert_paragraph_before("", style='Nội dung văn bản')
+        p_cos_after.text = (
             "Giá trị độ tương đồng nằm trong khoảng [-1; 1], trong đó giá trị càng tiệm cận 1 thể hiện hai đoạn văn bản càng tương đồng chặt chẽ về mặt ngữ nghĩa. "
             "Đây là nền tảng để thực hiện tìm kiếm ngữ nghĩa sâu (semantic search) thay vì chỉ tìm kiếm theo từ khoá bề mặt truyền thống."
         )
+        for r in p_cos_after.runs:
+            r.font.name = 'Times New Roman'
         break
 
 for i, p in enumerate(doc.paragraphs):
@@ -293,38 +503,47 @@ for i, p in enumerate(doc.paragraphs):
             "Thuật toán BM25 (Best Matching 25), đặc biệt là biến thể BM25Okapi, là phương pháp truy xuất thưa (Sparse Retrieval) dựa trên thống kê tần suất xuất hiện của từ (Term Frequency - TF) "
             "kết hợp với nghịch đảo tần suất xuất hiện trong tập văn bản (Inverse Document Frequency - IDF) và hiệu chỉnh theo độ dài của tài liệu:"
         )
-        doc.paragraphs[i+4].text = (
-            "BM25(D, Q) = ∑_{i=1}^n IDF(q_i) · [ f(q_i, D) · (k_1 + 1) ] / [ f(q_i, D) + k_1 · (1 - b + b · (|D| / avgdl)) ]\n"
-            "với IDF(q_i) = ln( (N - n(q_i) + 0.5) / (n(q_i) + 0.5) + 1 )"
-        )
-        doc.paragraphs[i+4].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_bm25 = doc.paragraphs[i+4]
+        p_bm25.text = ""
+        p_bm25.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_bm25.paragraph_format.space_before = Pt(6)
+        p_bm25.paragraph_format.space_after = Pt(6)
+        add_omml_to_paragraph(p_bm25, bm25_mml)
+        add_omml_to_paragraph(p_bm25, idf_mml)
         
-        doc.paragraphs[i+5].text = (
-            "Trong đó: f(q_i, D) là tần suất xuất hiện của từ truy vấn q_i trong tài liệu D; |D| là độ dài (tổng số từ) của tài liệu D; "
-            "avgdl là độ dài trung bình của các tài liệu trong toàn bộ tập ngữ liệu; N là tổng số lượng tài liệu quy chế; n(q_i) là số lượng tài liệu chứa từ q_i; "
-            "k_1 và b là các siêu tham số hiệu chuẩn tự do (nghiên cứu thiết lập k_1 = 1,5 và b = 0,75 theo chuẩn thực nghiệm quốc tế)."
+        set_formatted_text(
+            doc.paragraphs[i+5],
+            "Trong đó: *f*(*q*~i~, *D*) là tần suất xuất hiện của từ truy vấn *q*~i~ trong tài liệu *D*; |*D*| là độ dài (tổng số từ) của tài liệu *D*; "
+            "*avgdl* là độ dài trung bình của các tài liệu trong toàn bộ tập ngữ liệu; *N* là tổng số lượng tài liệu quy chế; *n*(*q*~i~) là số lượng tài liệu chứa từ *q*~i~; "
+            "*k*~1~ và *b* là các siêu tham số hiệu chuẩn tự do (nghiên cứu thiết lập *k*~1~ = 1,5 và *b* = 0,75 theo chuẩn thực nghiệm quốc tế)."
         )
         
         doc.paragraphs[i+7].text = (
             "Kỹ thuật Hybrid Search kết hợp ưu điểm của cả hai phương pháp: khả năng hiểu ngữ nghĩa khái quát của Dense Retrieval và độ chính xác đối với từ khóa pháp lý của BM25. "
             "Để dung hòa và hợp nhất thứ hạng giữa hai không gian điểm số có thang đo khác nhau, thuật toán Reciprocal Rank Fusion (RRF) được áp dụng:"
         )
-        doc.paragraphs[i+8].text = "RRF_Score(d ∈ D) = ∑_{m ∈ M} [ w_m / (k + r_m(d)) ]"
-        doc.paragraphs[i+8].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_rrf = doc.paragraphs[i+8]
+        p_rrf.text = ""
+        p_rrf.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_rrf.paragraph_format.space_before = Pt(6)
+        p_rrf.paragraph_format.space_after = Pt(6)
+        add_omml_to_paragraph(p_rrf, rrf_mml)
         
         if i+9 < len(doc.paragraphs):
-            doc.paragraphs[i+9].text = (
-                "với M = {Dense, BM25}, k là hằng số làm mượt xếp hạng (chuẩn quốc tế chọn k = 60), r_m(d) là thứ hạng vị trí của tài liệu d trong danh sách trả về của phương pháp m, "
-                "và w_m là trọng số đóng góp của từng mô-đun (mặc định thiết lập w_dense = w_bm25 = 1,0)."
+            set_formatted_text(
+                doc.paragraphs[i+9],
+                "với *M* = {Dense, BM25}, *k* là hằng số làm mượt xếp hạng (chuẩn quốc tế chọn *k* = 60), *r*~m~(*d*) là thứ hạng vị trí của tài liệu *d* trong danh sách trả về của phương pháp *m*, "
+                "và *w*~m~ là trọng số đóng góp của từng mô-đun (mặc định thiết lập *w*~dense~ = *w*~bm25~ = 1,0)."
             )
         break
 
 for i, p in enumerate(doc.paragraphs):
     if p.style.name == 'Heading 3' and 'Kiến trúc Neuro-Symbolic và Hệ thống quy tắc học vụ' in p.text:
-        doc.paragraphs[i+3].text = (
+        set_formatted_text(
+            doc.paragraphs[i+3],
             "Kiến trúc Neuro-Symbolic kết hợp giữa Neuro (LLM) và Symbolic (Rule Engine). Trong đó, các quy tắc nghiệp vụ học vụ được mô hình hóa thành các hàm logic tất định. "
             "Hệ thống mô hình hóa quá trình ra quyết định theo hàm phân định luồng xử lý: "
-            "f(x) = RuleEngine(x) khi f_route(x) = Deterministic (truy vấn tính toán định lượng); và f(x) = LLM(x, RAG(x)) khi f_route(x) = Generative (truy vấn giải thích quy định chung). "
+            "*f*(*x*) = RuleEngine(*x*) khi *f*~route~(*x*) = Deterministic (truy vấn tính toán định lượng); và *f*(*x*) = LLM(*x*, RAG(*x*)) khi *f*~route~(*x*) = Generative (truy vấn giải thích quy định chung). "
             "Bộ máy Rule Engine xử lý các phép toán số học, thẩm định điều kiện tiên quyết và đưa ra kết luận chuẩn xác, sau đó cung cấp kết quả này vào ngữ cảnh để mô hình ngôn ngữ lớn đóng vai trò trình bày, diễn đạt câu trả lời một cách tự nhiên và minh bạch cho người học."
         )
         break
@@ -341,10 +560,24 @@ for i, p in enumerate(doc.paragraphs):
                 p_renluyen = doc.paragraphs[j + 5]
                 # Insert Rule 6 after p_renluyen using add_p_before on next paragraph
                 p_next = doc.paragraphs[j + 6]
-                add_p_before(
-                    p_next,
-                    "•  Tính điểm trung bình tích lũy (GPA) và xếp loại tốt nghiệp (Điều 24 & Điều 31 Quy chế đào tạo 2021): Tự động tính toán điểm trung bình tích lũy theo công thức: GPA = (∑_{i=1}^N a_i × n_i) / (∑_{i=1}^N n_i), trong đó a_i là điểm học phần quy đổi theo thang 4 hoặc thang 10, n_i là số tín chỉ của học phần thứ i. Hệ thống hỗ trợ barem quy đổi điểm chữ chính thức (A+, A, B+, B, C+, C, D+, D, F) và tự động xác định hạng tốt nghiệp (Xuất sắc, Giỏi, Khá, Trung bình).",
-                    style_name="Nội dung văn bản"
+                p_rule6 = p_next.insert_paragraph_before("", style="Nội dung văn bản")
+                set_formatted_text(
+                    p_rule6,
+                    "**6. Tính điểm trung bình tích lũy (GPA) và xếp loại tốt nghiệp (Điều 24 & Điều 31 Quy chế đào tạo 2021):** "
+                    "Tự động tính toán điểm trung bình tích lũy theo công thức:"
+                )
+                
+                p_gpa_eq = p_next.insert_paragraph_before("", style="Nội dung văn bản")
+                p_gpa_eq.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p_gpa_eq.paragraph_format.space_before = Pt(4)
+                p_gpa_eq.paragraph_format.space_after = Pt(4)
+                add_omml_to_paragraph(p_gpa_eq, gpa_mml)
+                
+                p_rule6_exp = p_next.insert_paragraph_before("", style="Nội dung văn bản")
+                set_formatted_text(
+                    p_rule6_exp,
+                    "trong đó: *a*~i~ là điểm học phần quy đổi theo thang 4 hoặc thang 10, *n*~i~ là số tín chỉ của học phần thứ *i*. "
+                    "Hệ thống hỗ trợ barem quy đổi điểm chữ chính thức (A+, A, B+, B, C+, C, D+, D, F) và tự động xác định hạng tốt nghiệp (Xuất sắc, Giỏi, Khá, Trung bình)."
                 )
                 add_p_before(
                     p_next,
