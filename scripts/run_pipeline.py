@@ -60,6 +60,12 @@ def main():
         help="Thư mục kết quả OCR cho PDF scan (sinh bởi notebooks/05_ocr_scanned_pdfs.ipynb)",
     )
     parser.add_argument(
+        "--min-ocr-conf",
+        type=float,
+        default=80.0,
+        help="Bỏ trang OCR có độ tin cậy thấp hơn ngưỡng này (mặc định 80); trang đã sửa tay đặt \"verified\": true để giữ lại",
+    )
+    parser.add_argument(
         "--allow-missing",
         action="store_true",
         help="Vẫn ghi chunks.json khi có PDF không xử lý được (mặc định: dừng lại)",
@@ -98,6 +104,7 @@ def main():
             config_path=args.config,
             ocr_dir=args.ocr_dir,
             allow_missing=args.allow_missing,
+            min_ocr_conf=args.min_ocr_conf,
         )
     except RuntimeError as e:
         logger.error(f"❌ {e}")

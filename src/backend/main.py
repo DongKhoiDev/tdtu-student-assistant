@@ -184,8 +184,9 @@ def health_endpoint():
     if vector_loaded:
         try:
             total_chunks = collection.count()
-        except Exception:
-            pass
+        except Exception as e:
+            # Không nuốt lỗi im lặng: "0 chunk" ở health từng che mất việc kho vector không đọc được
+            logger.error("Không đọc được số chunk của vector store: %s: %s", type(e).__name__, e)
 
     return HealthResponse(
         status="ok",

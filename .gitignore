@@ -78,3 +78,6 @@ data/feedback/
 Thumbs.db
 scratch/
 
+# Dữ liệu ngôn ngữ Tesseract tải về (vie/osd ~22 MB), xem scripts/ocr_scanned_pdfs.py
+tools/tessdata/
+ocr_run.log

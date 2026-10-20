@@ -80,8 +80,8 @@ DRAFTS = {
             (P + "dieu13_khoan5", "sinh viên có thể xin phép rút môn học đã đăng ký nhưng không được ho àn trả lại học phí"),
             (P + "dieu16_khoan2", "sinh viên được xem xét hủy các môn học và không phải đóng học phí trong học kỳ"),
         ],
-        note=("CẦN OCR: data/raw/quydinhhoanphi.pdf (76 trang, bản scan) chưa có trong chunks.json, có thể chứa mức hoàn phí "
-              "chi tiết. Nếu văn bản đó quy định khác thì ưu tiên văn bản chuyên ngành."),
+        note=("Đã OCR (P0.4): quydinhhoanphi.pdf là THÔNG BÁO MỨC THU HỌC PHÍ 2025-2026 (bảng giá), KHÔNG phải quy định hoàn phí "
+              "như giả định ban đầu; nên không có căn cứ mới cho tỷ lệ hoàn học phí. Chưa tìm thấy văn bản nào về hoàn phí trong kho."),
     ),
     "A050": dict(
         verdict="Sai Điều (Điều 28 → Khoản 6 Điều 31)",
