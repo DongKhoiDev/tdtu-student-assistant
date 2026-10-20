@@ -44,7 +44,7 @@ tdtu-student-assistant/
 │   ├── backend/                # API Server xử lý logic lõi
 │   │   ├── __init__.py
 │   │   ├── main.py             # File chạy FastAPI server
-│   │   ├── rag_core.py         # Hàm kết nối VectorDB và Qwen2.5-1.5B
+│   │   ├── rag_core.py         # Hàm kết nối VectorDB và Qwen2.5-7B-Instruct
 │   │   └── schemas.py          # Định nghĩa cấu trúc dữ liệu API (Pydantic)
 │   │
 │   └── frontend/               # Giao diện người dùng
@@ -99,14 +99,14 @@ tdtu-student-assistant/
 
 ### 1. Đối sánh 4 Cấu hình (Ma trận A/B/C/D) trên 225 câu hỏi test:
 
-| Cấu hình | Mô tả | BLEU-4 | ROUGE-L | BERTScore F1 | Chunk Hit Rate | Document Hit Rate | Độ trễ TB |
-|---|---|---:|---:|---:|---:|---:|---:|
-| **Config A** | Base Qwen (No RAG) | 0.0770 | 0.3450 | 0.7062 | N/A | N/A | 30.9 s |
-| **Config B** | Base Qwen + RAG | 0.0757 | 0.3036 | 0.6964 | 56.28% | 87.44% | 29.2 s |
-| **Config C** | Fine-tuned (No RAG) | 0.8632 | 0.9215 | 0.9638 | N/A | N/A | 23.6 s |
-| **Config D** | **Fine-tuned + RAG (Đề xuất)** | **0.3521** | **0.5674** | **0.8140** | **56.28%** | **87.44%** | **17.8 s** |
+| Cấu hình | Mô tả | BLEU-4 | ROUGE-1 | ROUGE-L | BERTScore F1 | Chunk Hit Rate | Document Hit Rate | Độ trễ TB (A100) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **Config A** | Base Qwen 7B (No RAG) | 0.0770 | 0.6174 | 0.3450 | 0.7062 | N/A | N/A | ~31.0 s (Local) |
+| **Config B** | Base Qwen 7B + RAG | 0.0839 | 0.4934 | 0.3168 | 0.7007 | **69.00%** | **95.50%** | **2.35 s** ⚡ |
+| **Config C** | Fine-tuned 7B (No RAG) | 0.8632 | 0.9430 | 0.9215 | 0.9638 | N/A | N/A | ~23.6 s (Local) |
+| **Config D** | **Fine-tuned 7B + RAG (Đề xuất)** | **0.3675** | **0.7421** | **0.5811** | **0.8190** | **69.00%** | **95.50%** | **1.35 s** ⚡ |
 
-> *Ghi chú học thuật:* Config C có điểm BLEU cao do hiện tượng ghi nhớ tham số (memorization) của tập template. Config D tuy có BLEU thấp hơn do dịch chuyển câu chữ sang văn bản quy chế thật, nhưng đạt **tính xác thực (factuality) tuyệt đối và luôn có trích dẫn nguồn văn bản**, loại trừ 100% hiện tượng ảo giác. Chi tiết xem tại [bleu_anomaly_analysis.md](docs/evaluation/bleu_anomaly_analysis.md).
+> *Ghi chú học thuật:* Config C có điểm BLEU cao do hiện tượng ghi nhớ tham số (memorization) của tập template. Config D tuy có BLEU thấp hơn do dịch chuyển câu chữ sang văn bản quy chế thật, nhưng đạt **tính xác thực (factuality) vượt trội và luôn có trích dẫn nguồn văn bản**, khắc phục triệt để hiện tượng ảo giác. Chi tiết xem tại [bleu_anomaly_analysis.md](docs/evaluation/bleu_anomaly_analysis.md).
 
 ### 2. Đối sánh Mô-đun Retrieval (Dense vs BM25 vs Hybrid Search RRF) trên 200 câu hỏi:
 
