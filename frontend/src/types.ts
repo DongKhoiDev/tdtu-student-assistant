@@ -11,10 +11,20 @@ export interface SourceInfo {
   pdf_url?: string;
 }
 
+/** Tham số Rule Engine đã hiểu từ câu hỏi tính toán ("Hệ thống hiểu: ..."). */
+export interface Understood {
+  topic: string;
+  items: { label: string; value: string }[];
+  missing: string[];
+  ambiguous: string[];
+  confident: boolean;
+}
+
 export interface Message {
   id: string;
   role: Role;
   content: string;
+  understood?: Understood | null;
   sources?: SourceInfo[];
   config?: string;
   processing_time_ms?: number;

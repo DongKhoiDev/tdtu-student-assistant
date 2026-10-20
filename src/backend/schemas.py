@@ -50,6 +50,7 @@ class QueryResponse(BaseModel):
     sources: list[SourceInfo] = Field(default_factory=list, description="Danh sách nguồn")
     config: str = Field("B", description="Config thí nghiệm: A/B/C/D")
     processing_time_ms: int = Field(0, description="Thời gian xử lý (ms)")
+    understood: dict | None = Field(None, description="Tham số Rule Engine đã hiểu từ câu hỏi (nếu là câu hỏi tính toán)")
 
 
 class HealthResponse(BaseModel):

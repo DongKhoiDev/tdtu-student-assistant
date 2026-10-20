@@ -1538,6 +1538,7 @@ def rag_pipeline(
 
             return {
                 "answer": rule_answer,
+                "understood": rule_fact.get("understood"),
                 "sources": rule_sources,
                 "contexts": [rule_context],
                 "config": config_label,
@@ -1647,6 +1648,7 @@ def rag_pipeline(
         "use_finetuned": use_finetuned,
         "processing_time_ms": elapsed_ms,
         "timings_ms": timings,
+        "understood": rule_fact.get("understood") if rule_fact else None,
     }
 
     logger.info(
@@ -1734,7 +1736,7 @@ def rag_pipeline_stream(
         if should_bypass_llm(rule_fact):
             rule_answer = rule_fact["explanation"]
             rule_sources = _build_rule_engine_sources(rule_fact)
-            yield {"type": "meta", "config": config_label, "sources": rule_sources}
+            yield {"type": "meta", "config": config_label, "sources": rule_sources, "understood": rule_fact.get("understood")}
             words = rule_answer.split(" ")
             for i, word in enumerate(words):
                 suffix = " " if i < len(words) - 1 else ""
@@ -1797,6 +1799,7 @@ def rag_pipeline_stream(
         "type": "meta",
         "config": config_label,
         "sources": sources,
+        "understood": rule_fact.get("understood") if rule_fact else None,
     }
 
     # Step 2: Build chat messages (including history)

@@ -8,7 +8,9 @@ import {
   ExternalLink, 
   Layers, 
   Settings2, 
-  ChevronDown 
+  ChevronDown,
+  ScanSearch,
+  AlertTriangle
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -18,7 +20,7 @@ import 'katex/dist/katex.min.css';
 import { Sidebar } from './components/Sidebar';
 import { ChatInput } from './components/ChatInput';
 import { ArtifactPanel } from './components/ArtifactPanel';
-import { Message, ChatSession, ConfigType, ConfigOption } from './types';
+import { Message, ChatSession, ConfigType, ConfigOption, Understood } from './types';
 import { askQuestion, askQuestionStream, checkHealth } from './api';
 import { cn } from './utils';
 
@@ -70,6 +72,46 @@ function formatMathDelimiters(content: string): string {
       const body = math.trim().split('\n').map((l) => indent + l.trim()).join('\n');
       return `\n\n${indent}$$\n${body}\n${indent}$$\n\n`;
     });
+}
+
+function UnderstoodBox({ understood }: { understood: Understood }) {
+  const doubts = [...understood.missing, ...understood.ambiguous];
+  const Icon = understood.confident ? ScanSearch : AlertTriangle;
+  return (
+    <div
+      className={cn(
+        "mb-3 rounded-xl border px-3 py-2 text-xs leading-relaxed",
+        understood.confident
+          ? "border-border-subtle bg-panel text-content-secondary"
+          : "border-warn-border bg-warn-bg text-warn-text"
+      )}
+    >
+      <div className="flex items-start gap-2">
+        <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <div className="min-w-0">
+          <span className="font-semibold">Hệ thống hiểu</span>
+          <span className="text-content-tertiary"> · {understood.topic}</span>
+          {understood.items.length > 0 && (
+            <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
+              {understood.items.map((item) => (
+                <span key={item.label}>
+                  {item.label}: <span className="font-medium text-content-primary">{item.value}</span>
+                </span>
+              ))}
+            </div>
+          )}
+          {!understood.confident && doubts.length > 0 && (
+            <div className="mt-1">
+              Chưa chắc chắn: {doubts.join('; ')}. Kết luận bên dưới chỉ là tạm tính, em bổ sung thông tin để có kết quả chính xác.
+            </div>
+          )}
+          {understood.confident && (
+            <div className="mt-0.5 text-content-tertiary">Nếu hệ thống hiểu sai, em hỏi lại kèm số liệu cụ thể.</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function App() {
@@ -190,6 +232,7 @@ export default function App() {
                       ...m,
                       sources: meta.sources,
                       config: meta.config,
+                      understood: meta.understood,
                       hasArtifact: meta.sources && meta.sources.length > 0,
                     }
                   : m
@@ -512,6 +555,11 @@ export default function App() {
                       </div>
                     )}
                     
+                    {/* Hệ thống hiểu: tham số Rule Engine trích từ câu hỏi */}
+                    {msg.role === 'assistant' && msg.understood && (
+                      <UnderstoodBox understood={msg.understood} />
+                    )}
+
                     {/* Markdown Body or Streaming State */}
                     {msg.role === 'assistant' && !msg.content && isGenerating ? (
                       <div className="flex items-center gap-2 py-2 text-content-tertiary text-xs">

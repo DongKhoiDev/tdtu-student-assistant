@@ -15,6 +15,10 @@
   --color-content-primary: var(--text-primary);
   --color-content-secondary: var(--text-secondary);
   --color-content-tertiary: var(--text-tertiary);
+
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-border: var(--warn-border);
+  --color-warn-text: var(--warn-text);
 }
 
 @layer base {
@@ -28,6 +32,9 @@
     --text-primary: #1F1E1D;
     --text-secondary: #6B7280;
     --text-tertiary: #9CA3AF;
+    --warn-bg: #FEF6E7;
+    --warn-border: #F2C77B;
+    --warn-text: #7A4A06;
   }
   
   .dark {
@@ -40,6 +47,9 @@
     --text-primary: #EEEEEE;
     --text-secondary: #9CA3AF;
     --text-tertiary: #6B7280;
+    --warn-bg: #3A2E1A;
+    --warn-border: #7A5A22;
+    --warn-text: #F5D9A8;
   }
 
   body {
