@@ -7,6 +7,8 @@ data/processed/*
 !data/processed/chunks.json
 !data/processed/qa/
 !data/processed/qa/**
+# Bản sao lưu do scripts/apply_qa_corrections.py tạo (git history đã giữ bản gốc)
+data/processed/qa/backup/
 data/vector_store/
 data/feedback/
 bin/
