@@ -1,4 +1,4 @@
-import { Message, SourceInfo } from './types';
+import { Message, SourceInfo, Understood } from './types';
 
 export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000')
   .trim()
@@ -54,7 +54,7 @@ export async function askQuestion(params: AskParams): Promise<AskResponse> {
 }
 
 export interface StreamCallbacks {
-  onMeta?: (meta: { sources: SourceInfo[]; config: string }) => void;
+  onMeta?: (meta: { sources: SourceInfo[]; config: string; understood?: Understood | null }) => void;
   onDelta?: (delta: string) => void;
   /** Rule Guard phát hiện LLM sai kết luận -> thay toàn bộ nội dung đã stream. */
   onReplace?: (content: string) => void;
@@ -110,7 +110,7 @@ export async function askQuestionStream(
       try {
         const event = JSON.parse(trimmed.slice(6));
         if (event.type === 'meta') {
-          callbacks.onMeta?.({ sources: event.sources || [], config: event.config || '?' });
+          callbacks.onMeta?.({ sources: event.sources || [], config: event.config || '?', understood: event.understood ?? null });
         } else if (event.type === 'delta') {
           callbacks.onDelta?.(event.content || '');
         } else if (event.type === 'replace') {

@@ -124,6 +124,7 @@ def ask_endpoint(req: QueryRequest):
             sources=sources,
             config=result.get("config", "?"),
             processing_time_ms=result.get("processing_time_ms", 0),
+            understood=result.get("understood"),
         )
 
     except Exception as e:

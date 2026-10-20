@@ -41,6 +41,19 @@ def build_rule_context(rule_fact: Dict) -> Dict:
     rule_type = rule_fact.get("rule_type", "unknown")
     chunk_id = f"rule_engine_{rule_type}"
 
+    understood = rule_fact.get("understood") or {}
+    if understood.get("missing"):
+        # Thiếu tham số quyết định: KHÔNG đưa kết luận cuối hay số tính từ giả định (ví dụ "4/0 tín chỉ = 0%"),
+        # chỉ đưa kết luận có điều kiện để LLM trả lời theo từng trường hợp và hỏi lại.
+        return _context(rule_fact, chunk_id, "\n".join(
+            ["[KẾT QUẢ TÍNH TOÁN CÓ ĐIỀU KIỆN TỪ QUY CHẾ TDTU - CHƯA ĐỦ DỮ LIỆU ĐỂ KẾT LUẬN CHẮC CHẮN]",
+             _understood_line(understood),
+             "- [THAM SỐ CHƯA CHẮC CHẮN] Còn thiếu: " + "; ".join(understood["missing"] + understood.get("ambiguous", [])) + "."]
+            + [f"- {line}" for line in _conditional_lines(rule_fact)]
+            + ["- YÊU CẦU: KHÔNG khẳng định một kết luận duy nhất. Trình bày kết quả theo từng trường hợp ở trên, "
+               "rồi hỏi lại em thông tin còn thiếu."]
+        ), include_explanation=(rule_type == "gpa_calculation"))
+
     summary_lines = ["[KẾT QUẢ ĐÃ TÍNH TOÁN XÁC ĐỊNH TỪ QUY CHẾ TDTU - HÃY DÙNG ĐÚNG CÁC SỐ LIỆU VÀ KẾT LUẬN NÀY]"]
 
     if rule_type == "graduation_downgrade":
@@ -81,9 +94,86 @@ def build_rule_context(rule_fact: Dict) -> Dict:
             summary_lines.append(f"- Xếp loại học bổng: {tier}")
             summary_lines.append(f"- KẾT LUẬN CUỐI CÙNG: ĐẠT HỌC BỔNG LOẠI {tier}")
 
-    summary_text = "\n".join(summary_lines)
-    explanation = rule_fact.get("explanation", "").strip()
-    full_text = f"{summary_text}\n\nChi tiết căn cứ quy chế:\n{explanation}\n(Nguồn: {rule_fact.get('reference', 'Quy chế TDTU')})"
+    if understood:
+        summary_lines.append(_understood_line(understood))
+        if understood.get("ambiguous"):
+            # Đủ tham số nhưng có số chưa dùng: kết luận chỉ đúng nếu hệ thống hiểu đúng câu hỏi
+            summary_lines = [l.replace("KẾT LUẬN CUỐI CÙNG", "KẾT LUẬN TẠM TÍNH (theo cách hiểu ở trên)") for l in summary_lines]
+            summary_lines.append(
+                "- [THAM SỐ CHƯA CHẮC CHẮN] " + "; ".join(understood["ambiguous"])
+                + ". Nêu rõ cách hệ thống đã hiểu câu hỏi và đề nghị em xác nhận lại."
+            )
+
+    return _context(rule_fact, chunk_id, "\n".join(summary_lines))
+
+
+def _understood_line(understood: Dict) -> str:
+    return "- Hệ thống hiểu: " + "; ".join(f"{i['label']}: {i['value']}" for i in understood.get("items", []))
+
+
+def _fmt_vn(v) -> str:
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return str(v).replace(".", ",")
+
+
+def _conditional_lines(rule_fact: Dict) -> List[str]:
+    """Kết luận theo từng trường hợp khi còn thiếu tham số (không dựa vào giả định)."""
+    rule_type = rule_fact.get("rule_type", "")
+    params = rule_fact.get("input_params", {})
+    lines: List[str] = []
+
+    if rule_type == "graduation_downgrade":
+        retake, total, gpa = params.get("retake_credits"), params.get("total_credits"), params.get("gpa")
+        max_pct = float(rule_fact.get("threshold_percent", 5.0))
+        initial = rule_fact.get("initial_rank")
+        if gpa is not None and initial:
+            lines.append(f"Xếp loại tốt nghiệp theo ĐTBTL {_fmt_vn(gpa)}: {initial}.")
+            if initial not in ("Giỏi", "Xuất sắc"):
+                lines.append(f"Loại {initial} không thuộc diện bị hạ bậc (Khoản 6 Điều 31 chỉ áp dụng cho loại Giỏi, Xuất sắc).")
+        else:
+            lines.append("Chưa biết ĐTBTL: chỉ sinh viên xếp loại Giỏi (từ 8,00 đến cận 9,00) hoặc Xuất sắc (từ 9,00) mới có thể bị hạ bậc.")
+        if rule_fact.get("penalty_downgrade"):
+            lines.append(f"Kỷ luật mức {params.get('penalty')} (từ cảnh cáo trở lên): BỊ hạ 1 bậc, bất kể tỷ lệ học lại.")
+        if retake and not total:
+            need = retake * 100.0 / max_pct
+            lines.append(
+                f"Học lại {_fmt_vn(retake)} tín chỉ: KHÔNG vượt {max_pct:g}% nếu tổng tín chỉ CTĐT từ {_fmt_vn(round(need, 1))} trở lên; "
+                f"VƯỢT {max_pct:g}% (bị hạ 1 bậc nếu đang là loại Giỏi/Xuất sắc) nếu CTĐT dưới {_fmt_vn(round(need, 1))} tín chỉ."
+            )
+        elif retake is None:
+            limit = f" (tức tối đa {_fmt_vn(round(total * max_pct / 100, 1))} tín chỉ)" if total else ""
+            lines.append(f"Chưa biết số tín chỉ học lại: không bị hạ vì lý do học lại nếu số tín chỉ học lại không vượt {max_pct:g}% tổng tín chỉ CTĐT{limit}.")
+    elif rule_type == "academic_warning":
+        gpa = params.get("gpa")
+        if gpa is not None:
+            first = "BỊ" if gpa < 2.0 else "KHÔNG bị"
+            later = "BỊ" if gpa < 2.5 else "KHÔNG bị"
+            lines.append(f"Nếu là học kỳ đầu của khóa học (ngưỡng 2,00): {first} cảnh báo với ĐTBHK {_fmt_vn(gpa)}.")
+            lines.append(f"Nếu là các học kỳ tiếp theo (ngưỡng 2,50): {later} cảnh báo với ĐTBHK {_fmt_vn(gpa)}.")
+    elif rule_type == "scholarship":
+        from src.backend.rule_engine import _load_rules
+        sch = _load_rules().get("scholarship", {})
+        tiers = "; ".join(
+            f"{t['name']}: ĐTB ≥ {_fmt_vn(t['conditions']['gpa_min'])} và ĐRL ≥ {t['conditions']['drl_min']}"
+            for t in sch.get("tiers", [])
+        )
+        min_tc = sch.get("general_conditions", {}).get("min_semester_credits", 14)
+        lines.append(f"Điều kiện từng loại học bổng: {tiers}.")
+        lines.append(f"Điều kiện chung: đăng ký tối thiểu {min_tc} tín chỉ trong học kỳ chính, không có điểm F, không bị kỷ luật trong học kỳ xét.")
+    elif rule_type == "gpa_calculation":
+        lo, hi = rule_fact.get("gpa_10_range", [None, None])
+        if lo is not None:
+            lines.append(f"ĐTBHK nằm trong khoảng {_fmt_vn(lo)} đến {_fmt_vn(hi)}; xếp loại {rule_fact.get('rank_10', '').replace('/', ' hoặc ')} tùy điểm số cụ thể.")
+    return lines
+
+
+def _context(rule_fact: Dict, chunk_id: str, summary_text: str, include_explanation: bool = True) -> Dict:
+    explanation = rule_fact.get("explanation", "").strip() if include_explanation else ""
+    full_text = summary_text
+    if explanation:
+        full_text += f"\n\nChi tiết căn cứ quy chế:\n{explanation}"
+    full_text += f"\n(Nguồn: {rule_fact.get('reference', 'Quy chế TDTU')})"
 
     return {
         "text": full_text,
@@ -290,8 +380,18 @@ class GuardResult:
 
 
 def apply_rule_guard(answer: str, rule_fact: Dict) -> GuardResult:
-    """Kiểm tra im lặng (Silent Check): chỉ can thiệp khi LLM sai kết luận."""
+    """Kiểm tra im lặng (Silent Check): chỉ can thiệp khi LLM sai kết luận.
+
+    Khi Rule Engine KHÔNG chắc chắn về tham số (rule_fact["confident"] is False) thì không ép kết luận:
+    kết quả tất định lúc đó dựa trên giả định, nên chỉ ghi log để LLM trả lời có điều kiện và hỏi lại.
+    """
     is_verdict_ok, verdict_problem = check_boolean_verdict(answer, rule_fact)
+
+    if rule_fact.get("confident") is False:
+        problems = [verdict_problem] if verdict_problem else []
+        if problems:
+            logger.info("Rule Guard: tham số chưa chắc chắn → không ép kết luận (%s)", problems)
+        return GuardResult("keep", answer, problems)
 
     if not is_verdict_ok:
         logger.warning("Rule Guard: LLM sai kết luận (%s) -> thay thế bằng kết quả tất định", verdict_problem)
