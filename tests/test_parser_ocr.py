@@ -51,8 +51,9 @@ class TestParserOcr(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def _write_ocr(self, text=OCR_TEXT):
-        payload = {"source": SCANNED.name, "engine": "test", "pages": [{"page": 1, "text": text, "mean_conf": 90.0}]}
+    def _write_ocr(self, text=OCR_TEXT, conf=90.0, **extra):
+        page = {"page": 1, "text": text, "mean_conf": conf, **extra}
+        payload = {"source": SCANNED.name, "engine": "test", "pages": [page]}
         (self.ocr / f"{SCANNED.stem}.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
     def test_scanned_without_ocr_raises(self):
@@ -65,6 +66,42 @@ class TestParserOcr(unittest.TestCase):
         self._write_ocr()
         text = parse_pdf(str(self.raw / SCANNED.name), ocr_dir=self.ocr)
         self.assertIn("hoàn thành các môn học giáo dục thể chất", text)
+
+    def test_low_confidence_page_is_skipped_and_reported(self):
+        self._write_ocr(conf=55.0)
+        chunks = process_all_pdfs(str(self.raw), str(self.out), CONFIG, ocr_dir=str(self.ocr), allow_missing=True)
+        # trang OCR kém không vào kho; PDF scan này không còn trang nào nên bị coi là lỗi, không phải thành công im lặng
+        self.assertEqual({c["source"] for c in chunks}, {TEXT_PDF.name})
+        report = json.loads((self.tmp / "ocr_skipped_pages.json").read_text(encoding="utf-8"))
+        self.assertEqual(report, [{"source": SCANNED.name, "page": 1, "mean_conf": 55.0}])
+
+    def test_low_confidence_page_stops_pipeline_by_default(self):
+        self._write_ocr(conf=55.0)
+        with self.assertRaises(RuntimeError):
+            process_all_pdfs(str(self.raw), str(self.out), CONFIG, ocr_dir=str(self.ocr))
+        self.assertFalse(self.out.exists())
+
+    def test_verified_page_bypasses_confidence_threshold(self):
+        self._write_ocr(conf=55.0, verified=True)
+        text = parse_pdf(str(self.raw / SCANNED.name), ocr_dir=self.ocr)
+        self.assertIn("giáo dục thể chất", text)
+
+    def test_threshold_is_configurable(self):
+        self._write_ocr(conf=55.0)
+        text = parse_pdf(str(self.raw / SCANNED.name), ocr_dir=self.ocr, min_ocr_conf=50.0)
+        self.assertIn("giáo dục thể chất", text)
+
+    def test_page_missing_from_ocr_file_is_an_error(self):
+        """File OCR có nhưng thiếu trang: phải báo lỗi, không được coi là trang trống."""
+        payload = {"source": SCANNED.name, "pages": [{"page": 7, "text": OCR_TEXT, "mean_conf": 95.0}]}
+        (self.ocr / f"{SCANNED.stem}.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        with self.assertRaises(ScannedPdfError):
+            parse_pdf(str(self.raw / SCANNED.name), ocr_dir=self.ocr)
+
+    def test_blank_page_after_ocr_is_fine(self):
+        self._write_ocr(text="", conf=0.0)
+        with self.assertRaises(RuntimeError):      # PDF không còn chữ nào: lỗi ở cấp pipeline
+            process_all_pdfs(str(self.raw), str(self.out), CONFIG, ocr_dir=str(self.ocr))
 
     def test_text_pdf_does_not_need_ocr(self):
         text = parse_pdf(str(self.raw / TEXT_PDF.name), ocr_dir=self.ocr)

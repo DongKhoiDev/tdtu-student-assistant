@@ -26,6 +26,11 @@ DEFAULT_OCR_DIR = "data/processed/ocr"
 # Trang có ít hơn số ký tự này coi như không có lớp chữ (trang trắng, chỉ có số trang...)
 MIN_PAGE_CHARS = 10
 
+# Trang OCR có độ tin cậy trung bình (Tesseract, 0-100) dưới ngưỡng này KHÔNG được đưa vào kho tri thức:
+# số liệu bị đọc sai (bảng học phí, mức phí...) còn nguy hiểm hơn là thiếu thông tin. Trang bị bỏ được báo cáo;
+# sửa tay nội dung trang trong file OCR rồi đặt "verified": true để dùng bất kể điểm.
+MIN_OCR_CONF = 80.0
+
 
 class ScannedPdfError(ValueError):
     """PDF có trang không trích được chữ và chưa có kết quả OCR tương ứng."""
@@ -45,33 +50,59 @@ def ocr_sidecar_path(pdf_path: Path, ocr_dir: str | Path = DEFAULT_OCR_DIR) -> P
     return Path(ocr_dir) / f"{pdf_path.stem}.json"
 
 
-def load_ocr_pages(pdf_path: Path, ocr_dir: str | Path = DEFAULT_OCR_DIR) -> dict[int, str]:
-    """Đọc kết quả OCR của một PDF (nếu có): {số trang (1-indexed): text}."""
+def load_ocr_records(pdf_path: Path, ocr_dir: str | Path = DEFAULT_OCR_DIR) -> dict[int, dict]:
+    """Đọc kết quả OCR của một PDF (nếu có): {số trang (1-indexed): {"text", "mean_conf", "verified", ...}}."""
     path = ocr_sidecar_path(pdf_path, ocr_dir)
     if not path.exists():
         return {}
     data = json.loads(path.read_text(encoding="utf-8"))
     if data.get("source") not in (None, pdf_path.name):
         logger.warning(f"File OCR '{path.name}' ghi source='{data.get('source')}', khác '{pdf_path.name}'")
-    return {int(p["page"]): p.get("text", "") for p in data.get("pages", [])}
+    return {int(p["page"]): p for p in data.get("pages", [])}
+
+
+def load_ocr_pages(pdf_path: Path, ocr_dir: str | Path = DEFAULT_OCR_DIR) -> dict[int, str]:
+    """Như `load_ocr_records` nhưng chỉ lấy text: {số trang: text}."""
+    return {page: rec.get("text", "") for page, rec in load_ocr_records(pdf_path, ocr_dir).items()}
 
 
 # ============================================================
 # 1. Trích xuất text từ PDF
 # ============================================================
 
+def _resources_have_images(resources, depth: int = 0) -> bool:
+    """Có ảnh trong tài nguyên của trang, kể cả ảnh lồng trong Form XObject (máy scan / iText hay bọc ảnh như vậy)."""
+    resources = resources.get_object() if hasattr(resources, "get_object") else resources
+    xobjects = (resources or {}).get("/XObject") or {}
+    xobjects = xobjects.get_object() if hasattr(xobjects, "get_object") else xobjects
+    for name in xobjects:
+        obj = xobjects[name].get_object()
+        subtype = obj.get("/Subtype")
+        if subtype == "/Image":
+            return True
+        if subtype == "/Form" and depth < 3 and _resources_have_images(obj.get("/Resources"), depth + 1):
+            return True
+    return False
+
+
 def _page_has_images(page) -> bool:
     """Trang có ảnh nhúng (dấu hiệu của bản scan)."""
     try:
-        resources = page.get("/Resources") or {}
-        xobjects = resources.get("/XObject") or {}
-        return any(xobjects[name].get_object().get("/Subtype") == "/Image" for name in xobjects)
+        return _resources_have_images(page.get("/Resources"))
     except Exception:
         return False
 
 
-def _extract_pages(file_path: str, ocr_dir: str | Path = DEFAULT_OCR_DIR) -> tuple[list[tuple[int, str]], bool]:
+def _extract_pages(
+    file_path: str,
+    ocr_dir: str | Path = DEFAULT_OCR_DIR,
+    min_ocr_conf: float = MIN_OCR_CONF,
+    skipped: list | None = None,
+) -> tuple[list[tuple[int, str]], bool]:
     """Text từng trang (1-indexed, chưa clean); trang không có lớp chữ lấy từ file OCR.
+
+    Trang OCR có `mean_conf` < `min_ocr_conf` (và chưa được đánh dấu "verified") bị bỏ; mỗi trang bị bỏ được
+    thêm vào `skipped` dạng {"source", "page", "mean_conf"} để biết kho tri thức đang thiếu gì.
 
     Returns:
         (danh sách (trang, text), có dùng OCR hay không)
@@ -85,7 +116,7 @@ def _extract_pages(file_path: str, ocr_dir: str | Path = DEFAULT_OCR_DIR) -> tup
         raise FileNotFoundError(f"Không tìm thấy file PDF: {file_path}")
 
     reader = PdfReader(file_path)
-    ocr_pages: dict[int, str] | None = None
+    ocr_records: dict[int, dict] | None = None
     pages: list[tuple[int, str]] = []
     missing: list[int] = []
     used_ocr = False
@@ -100,18 +131,24 @@ def _extract_pages(file_path: str, ocr_dir: str | Path = DEFAULT_OCR_DIR) -> tup
                 else:
                     logger.warning(f"'{path.name}' trang {i}: trang trống")
                 continue
-            if ocr_pages is None:
-                ocr_pages = load_ocr_pages(path, ocr_dir)
-            ocr_text = ocr_pages.get(i, "")
-            if len(ocr_text.strip()) >= MIN_PAGE_CHARS:
-                text, used_ocr = ocr_text, True
-            elif ocr_pages:
-                # Đã OCR nhưng trang này vẫn trống (trang trắng thật): bỏ qua
-                logger.info(f"'{path.name}' trang {i}: trống cả khi OCR")
-                continue
-            else:
+            if ocr_records is None:
+                ocr_records = load_ocr_records(path, ocr_dir)
+            record = ocr_records.get(i)
+            if record is None:          # chưa OCR trang này (hoặc chưa có file OCR)
                 missing.append(i)
                 continue
+            ocr_text = record.get("text", "")
+            if len(ocr_text.strip()) < MIN_PAGE_CHARS:
+                # Đã OCR nhưng trang vẫn trống (trang trắng thật): bỏ qua
+                logger.info(f"'{path.name}' trang {i}: trống cả khi OCR")
+                continue
+            conf = float(record.get("mean_conf", 100.0))
+            if conf < min_ocr_conf and not record.get("verified"):
+                logger.warning(f"'{path.name}' trang {i}: bỏ vì OCR kém (độ tin cậy {conf:.1f} < {min_ocr_conf:g})")
+                if skipped is not None:
+                    skipped.append({"source": path.name, "page": i, "mean_conf": conf})
+                continue
+            text, used_ocr = ocr_text, True
         pages.append((i, text))
 
     if missing:
@@ -119,7 +156,7 @@ def _extract_pages(file_path: str, ocr_dir: str | Path = DEFAULT_OCR_DIR) -> tup
     return pages, used_ocr
 
 
-def parse_pdf(file_path: str, ocr_dir: str | Path = DEFAULT_OCR_DIR) -> str:
+def parse_pdf(file_path: str, ocr_dir: str | Path = DEFAULT_OCR_DIR, min_ocr_conf: float = MIN_OCR_CONF) -> str:
     """Đọc file PDF và trích xuất toàn bộ văn bản đã làm sạch.
 
     Dùng pypdf cho trang có lớp chữ; trang scan lấy từ kết quả OCR trong `ocr_dir`.
@@ -128,7 +165,7 @@ def parse_pdf(file_path: str, ocr_dir: str | Path = DEFAULT_OCR_DIR) -> str:
         FileNotFoundError: Nếu file PDF không tồn tại.
         ScannedPdfError: Nếu PDF là bản scan mà chưa có OCR.
     """
-    pages, used_ocr = _extract_pages(file_path, ocr_dir)
+    pages, used_ocr = _extract_pages(file_path, ocr_dir, min_ocr_conf)
     full_text = clean_pdf_text("\n".join(text for _, text in pages))
     logger.info(
         f"Đã trích xuất {len(pages)} trang từ '{Path(file_path).name}' ({len(full_text)} ký tự"
@@ -504,6 +541,7 @@ def process_all_pdfs(
     config_path: str = "configs/config.yaml",
     ocr_dir: str = DEFAULT_OCR_DIR,
     allow_missing: bool = False,
+    min_ocr_conf: float = MIN_OCR_CONF,
 ) -> list[dict]:
     """Xử lý toàn bộ file PDF trong thư mục raw → export chunks.json.
 
@@ -536,6 +574,7 @@ def process_all_pdfs(
 
     all_chunks: list[dict] = []
     failures: list[str] = []
+    skipped_ocr: list[dict] = []   # trang OCR bị bỏ vì độ tin cậy thấp
 
     for pdf_file in pdf_files:
         logger.info(f"\n{'='*60}")
@@ -543,7 +582,7 @@ def process_all_pdfs(
         logger.info(f"{'='*60}")
 
         try:
-            pages, used_ocr = _extract_pages(str(pdf_file), ocr_dir)
+            pages, used_ocr = _extract_pages(str(pdf_file), ocr_dir, min_ocr_conf, skipped_ocr)
             text = clean_pdf_text("\n".join(t for _, t in pages))
             chunks = smart_chunk(
                 text=text,
@@ -576,6 +615,18 @@ def process_all_pdfs(
     # Export
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
+
+    # Báo cáo trang OCR bị bỏ (luôn ghi, kể cả rỗng, để không còn báo cáo cũ)
+    skipped_report = output.with_name("ocr_skipped_pages.json")
+    skipped_report.write_text(json.dumps(skipped_ocr, ensure_ascii=False, indent=1), encoding="utf-8")
+    if skipped_ocr:
+        by_file: dict[str, list[int]] = {}
+        for item in skipped_ocr:
+            by_file.setdefault(item["source"], []).append(item["page"])
+        logger.warning(
+            f"Đã bỏ {len(skipped_ocr)} trang OCR có độ tin cậy < {min_ocr_conf:g} (chi tiết: {skipped_report}):\n  - "
+            + "\n  - ".join(f"{name}: {len(pg)} trang" for name, pg in by_file.items())
+        )
     with open(output, "w", encoding="utf-8") as f:
         json.dump(all_chunks, f, ensure_ascii=False, indent=2)
 
