@@ -5,6 +5,9 @@ data/*
 !data/processed/
 data/processed/*
 !data/processed/chunks.json
+# Kết quả OCR các PDF scan (notebooks/05_ocr_scanned_pdfs.ipynb): tốn công tạo và đã được duyệt tay
+!data/processed/ocr/
+!data/processed/ocr/**
 !data/processed/qa/
 !data/processed/qa/**
 # Bản sao lưu do scripts/apply_qa_corrections.py tạo (git history đã giữ bản gốc)
