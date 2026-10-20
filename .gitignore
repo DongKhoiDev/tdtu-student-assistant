@@ -2,6 +2,8 @@
 data/*
 !data/raw/
 !data/raw/**
+data/raw/raw_questions*
+data/raw_questions*
 !data/processed/
 data/processed/*
 !data/processed/chunks.json
@@ -81,3 +83,7 @@ scratch/
 # Dữ liệu ngôn ngữ Tesseract tải về (vie/osd ~22 MB), xem scripts/ocr_scanned_pdfs.py
 tools/tessdata/
 ocr_run.log
+
+# Câu hỏi thô thu thập từ diễn đàn sinh viên: chưa ẩn danh, KHÔNG được commit
+data/raw_questions*
+fb_student_questions*.json
