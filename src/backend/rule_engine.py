@@ -54,6 +54,52 @@ def _load_rules(rules_path: Optional[str] = None) -> Dict:
 # 2. Phát hiện Intent tính toán trong câu hỏi
 # ============================================================
 
+_NUM = r"(\d+(?:[.,]\d+)?)"
+_CREDIT_UNIT = r"(?:tín chỉ|tín|tc)"
+# Chữ đệm được phép nằm giữa từ khóa và con số: "GPA của em là 8.5", "rèn luyện chỉ 82"
+_FILLER = r"(?:\s|:|=|của|em|mình|là|đạt|được|chỉ|khoảng|tầm|có|toàn khóa|tích lũy|học kỳ|hk)*"
+
+
+def _strip_third_party(q: str) -> str:
+    """Bỏ phần nói về người khác trong câu so sánh: "bạn em GPA 8.65 còn em 7.2" → "còn em 7.2"."""
+    if not re.search(r"\bcòn\s+(?:em|mình|tôi)\b", q):
+        return q
+    return re.sub(
+        r"\b(?:bạn|anh|chị|bạn cùng lớp)\s+(?:của\s+)?(?:em|mình|tôi)\b.*?(?=\bcòn\s+(?:em|mình|tôi)\b)",
+        " ", q,
+    )
+
+
+def _normalize_course_credits(q: str) -> str:
+    """Quy về tổng số tín chỉ:
+    "4 môn (mỗi môn 3 tín)" / "2 môn mỗi môn 4 tín" → "12 tín chỉ" / "8 tín chỉ";
+    "3 môn tổng cộng 9 tín" → "9 tín chỉ" (để "tổng cộng" không bị hiểu là tổng tín chỉ CTĐT).
+    """
+    def _mul(m):
+        return f"{int(m.group(1)) * int(m.group(2))} tín chỉ"
+
+    q = re.sub(rf"(\d+)\s*môn\s*\(?\s*,?\s*mỗi\s*môn\s*(\d+)\s*{_CREDIT_UNIT}\s*\)?", _mul, q)
+    q = re.sub(rf"\d+\s*môn\s*(?:,\s*)?(?:tổng cộng|tổng|cả thảy|tất cả)\s*(\d+)\s*{_CREDIT_UNIT}", r"\1 tín chỉ", q)
+    return q
+
+
+def _number_near(q: str, keyword: str, lo: float, hi: float, skip: Tuple[float, ...] = ()) -> Optional[float]:
+    """Số đứng NGAY cạnh từ khóa (chỉ cách nhau bởi chữ đệm), nằm trong [lo, hi].
+
+    Ưu tiên số đứng sau ("GPA 8.5", "rèn luyện chỉ 82"), rồi số đứng trước ("8.5 điểm trung bình",
+    "64 điểm rèn luyện", "9.5 GPA"). Không bắc cầu qua dấu phẩy sang mệnh đề khác.
+    """
+    for m in re.finditer(keyword, q):
+        after = re.match(rf"{_FILLER}{_NUM}(?!\s*{_CREDIT_UNIT})", q[m.end():])
+        before = re.search(rf"{_NUM}\s*(?:điểm\s*)?$", q[max(0, m.start() - 15):m.start()])
+        for cand in (after, before):
+            if cand:
+                v = float(cand.group(1).replace(",", "."))
+                if lo <= v <= hi and v not in skip:
+                    return v
+    return None
+
+
 def _extract_numbers(text: str) -> List[float]:
     """Trích xuất tất cả số (int và float) từ chuỗi văn bản."""
     matches = re.findall(r'\b(\d+(?:[.,]\d+)?)\b', text)
@@ -78,7 +124,7 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
             - params: Dict chứa các tham số số học đã trích xuất.
             - raw_question: Câu hỏi gốc.
     """
-    q = question.lower().strip()
+    q = _strip_third_party(question.lower().strip())
     numbers = _extract_numbers(q)
 
     # --- Nhóm 0.1: Hỏi về công thức tính ĐTBHK / ĐTBTL / GPA (Formula Inquiry) ---
@@ -127,26 +173,29 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
     ]
     if any(kw in q for kw in scholarship_kws):
         params: Dict[str, Any] = {}
-        # Tìm GPA và DRL
-        drl_match = re.search(r'(?:rèn luyện|đrl|drl)[^\d]*(\d+(?:[.,]\d+)?)', q)
-        gpa_match = re.search(r'(?:trung bình|đtb|gpa|học tập)[^\d]*(\d+(?:[.,]\d+)?)', q)
-        if drl_match:
-            params["drl"] = float(drl_match.group(1).replace(',', '.'))
-        if gpa_match:
-            params["gpa"] = float(gpa_match.group(1).replace(',', '.'))
-
-        # Heuristic phân biệt nếu regex trên không khớp
-        if "gpa" not in params or "drl" not in params:
-            for n in numbers:
-                if n <= 10.0 and "gpa" not in params:
-                    params["gpa"] = n
-                elif n > 10.0 and "drl" not in params:
-                    params["drl"] = n
-
-        # Tìm số tín chỉ đăng ký trong kỳ (ví dụ: đăng ký 11 tín chỉ)
-        sem_tc = re.search(r'(\d+)\s*(?:tín chỉ|tín|tc)', q)
+        # Số tín chỉ đăng ký trong kỳ (ví dụ: đăng ký 11 tín chỉ)
+        sem_tc = re.search(rf'(\d+)\s*{_CREDIT_UNIT}', q)
         if sem_tc:
             params["credits"] = float(sem_tc.group(1))
+
+        # GPA và ĐRL: chỉ lấy số đứng ngay cạnh từ khóa
+        drl = _number_near(q, r'rèn luyện|đrl|drl', 0, 100)
+        gpa = _number_near(q, r'gpa|đtb|điểm trung bình|trung bình|điểm học tập|học tập', 0, 10, skip=(drl,) if drl else ())
+        if drl is not None:
+            params["drl"] = drl
+        if gpa is not None:
+            params["gpa"] = gpa
+
+        # Không có từ khóa: số ≤ 10 là GPA, số 10–100 là ĐRL (bỏ qua số tín chỉ)
+        if "gpa" not in params or "drl" not in params:
+            credit_nums = {float(n) for n in re.findall(rf'(\d+)\s*{_CREDIT_UNIT}', q)}
+            for n in numbers:
+                if n in credit_nums or n in (params.get("gpa"), params.get("drl")):
+                    continue
+                if n <= 10.0 and "gpa" not in params:
+                    params["gpa"] = n
+                elif 10.0 < n <= 100 and "drl" not in params:
+                    params["drl"] = n
 
         # Tìm điểm F hoặc rớt môn (xử lý chính xác cả thể phủ định và thể khẳng định)
         neg_f_pattern = r'(?:không|chưa|chẳng|ko|k|0)\s*(?:có\s*)?(?:môn\s*(?:nào\s*)?)?(?:bị\s*|dính\s*)?(?:điểm\s*f|f\b|rớt(?:\s*môn)?|nợ(?:\s*môn)?|học\s*lại)(?:\s*nào)?'
@@ -177,8 +226,11 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
         "hạ bậc", "hạ 1 bậc", "hạ một bậc", "tốt nghiệp",
         "xếp loại tốt nghiệp", "hạng tốt nghiệp", "tín chỉ học lại", "tín chỉ rớt",
         "loại tốt nghiệp", "xét tốt nghiệp",
+        "hạ bằng", "hạ loại", "xuống hạng", "xuống loại", "giảm hạng", "giảm bậc",
     ]
     if any(kw in q for kw in grad_kws):
+        q = _normalize_course_credits(q)
+        numbers = _extract_numbers(q)
         params = {"raw_question": question}
         # 1. Tín chỉ học lại / rớt (bắt chính xác số đi liền với tín chỉ, kiểm tra số âm)
         neg_retake = re.search(r'(?:học lại|rớt|nợ|không đạt)[^\d\n]*?(?:âm|-)\s*(\d+)', q)
@@ -189,14 +241,14 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
             params["retake_is_negative"] = True
         else:
             # Kiểm tra dạng tỉ lệ: học lại 10/140 tín chỉ hoặc 10 trên 140 tín chỉ
-            frac_match = re.search(r'(?:học lại|rớt|nợ|không đạt)[^\d\n]*?(\d+)\s*(?:/|trên)\s*(\d+)\s*(?:tín chỉ|tín|tc)?', q)
+            frac_match = re.search(r'(?:học lại|rớt|nợ|không đạt)[^\d\n]*?(\d+)\s*(?:tín chỉ|tín|tc)?\s*(?:/|trên)\s*(\d+)\s*(?:tín chỉ|tín|tc)?', q)
             if not frac_match:
-                frac_match = re.search(r'(\d+)\s*(?:/|trên)\s*(\d+)\s*(?:tín chỉ|tín|tc)[^\d\n]*?(?:học lại|rớt|nợ|không đạt)', q)
+                frac_match = re.search(r'(\d+)\s*(?:tín chỉ|tín|tc)?\s*(?:/|trên)\s*(\d+)\s*(?:tín chỉ|tín|tc)[^\d\n]*?(?:học lại|rớt|nợ|không đạt)', q)
             if frac_match:
                 params["retake_credits"] = float(frac_match.group(1))
                 params["total_credits"] = float(frac_match.group(2))
             # Kiểm tra cụm từ phủ định (không có tín chỉ học lại, 0 tín chỉ học lại...)
-            elif re.search(r'(?:không|chưa|chẳng|ko|k|0)\s*(?:có\s*)?(?:tín chỉ|tc)?\s*(?:nào\s*)?(?:học lại|rớt|nợ|không đạt|điểm f)', q):
+            elif re.search(r'(?:không|chưa|chẳng|ko|k|0)\s*(?:có\s*|phải\s*|bị\s*)?(?:tín chỉ|tc)?\s*(?:nào\s*)?(?:học lại|rớt|nợ|không đạt|điểm f)', q):
                 params["retake_credits"] = 0.0
             else:
                 retake_tc = re.search(r'(?:học lại|rớt|nợ|không đạt|điểm f|thi lại)[^\d.,\n]*?(?:(\d+)\s*môn[^\d.,\n]*)?(\d+)\s*(?:tín chỉ|tín|tc)', q)
@@ -250,11 +302,21 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
         "cảnh báo", "buộc thôi học", "bị đuổi học", "đuổi học", "nghỉ học",
     ]
     has_anomaly_sign = bool(re.search(r'(?:âm|-)\s*\d', q))
-    if any(kw in q for kw in warning_kws) and (numbers or has_anomaly_sign):
+    # Số đếm ("cảnh báo 2 lần liên tiếp") không phải điểm
+    q_scores = re.sub(r'\d+\s*(?:lần|đợt)\b', ' ', q)
+    score_numbers = _extract_numbers(q_scores)
+    # Câu hỏi ngầm về hệ quả của điểm học kỳ: "học kỳ 1 em được 0.9 điểm trung bình thì sao ạ?"
+    implicit_warning = bool(
+        re.search(r'(?<!\w)(?:học kỳ|kỳ|hk)\s*(?:thứ\s*)?(?:\d+|nhất|một|hai|ba|tư|bốn|đầu)', q)
+        and re.search(r'điểm trung bình|đtbhk|đtb', q)
+        and re.search(r'thì sao|có sao (?:không|ko)|có bị (?:gì|sao)|ảnh hưởng gì|có ổn (?:không|ko)', q)
+    )
+    if (any(kw in q for kw in warning_kws) or implicit_warning) and (score_numbers or has_anomaly_sign):
+        q = q_scores
         params: Dict[str, Any] = {"raw_question": question}
 
-        # 1. Phát hiện học kỳ (semester)
-        sem_match = re.search(r'(?:học kỳ|kỳ|hk)\s*(\d+|nhất|một|hai|ba|tư|bốn|đầu(?: tiên)?)', q)
+        # 1. Phát hiện học kỳ (semester), kể cả "học kỳ thứ 3"
+        sem_match = re.search(r'(?<!\w)(?:học kỳ|kỳ|hk)\s*(?:thứ\s*)?(\d+|nhất|một|hai|ba|tư|bốn|đầu(?: tiên)?)', q)
         if sem_match:
             s_val = sem_match.group(1).lower()
             word_to_sem = {"nhất": 1, "một": 1, "đầu": 1, "đầu tiên": 1, "hai": 2, "ba": 3, "tư": 4, "bốn": 4}
@@ -267,10 +329,12 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
         if year_match:
             y_val = year_match.group(1).lower()
             word_to_year = {"nhất": 1, "một": 1, "hai": 2, "ba": 3, "tư": 4, "bốn": 4}
-            params["year"] = word_to_year.get(y_val, int(y_val) if y_val.isdigit() else 1)
+            year = word_to_year.get(y_val, int(y_val) if y_val.isdigit() else 1)
+            if 1 <= year <= 6:  # bỏ "năm 2025" (năm dương lịch)
+                params["year"] = year
 
         # 3. Làm sạch chuỗi trước khi trích xuất điểm để tránh ăn nhầm số thứ tự kỳ/năm
-        clean_q = re.sub(r'(?:học kỳ|kỳ|hk)\s*(\d+|nhất|một|hai|ba|tư|bốn|đầu(?: tiên)?)', '', q, flags=re.IGNORECASE)
+        clean_q = re.sub(r'(?<!\w)(?:học kỳ|kỳ|hk)\s*(?:thứ\s*)?(\d+|nhất|một|hai|ba|tư|bốn|đầu(?: tiên)?)', '', q, flags=re.IGNORECASE)
         clean_q = re.sub(r'(?:năm|năm thứ)\s*(\d+|nhất|một|hai|ba|tư|bốn)', '', clean_q, flags=re.IGNORECASE)
 
         # Bắt điểm âm (Adversarial Anomaly)
@@ -715,7 +779,12 @@ def _evaluate_academic_warning(params: Dict, rules: Dict) -> Optional[Dict]:
         }
 
     # 2. Trường hợp xét theo từng học kỳ
-    if semester == 1:
+    if semester == 1 and year > 1:
+        # "Học kỳ 1 năm hai" không phải "học kỳ đầu của khóa học" → ngưỡng các học kỳ tiếp theo
+        threshold = subsequent_min
+        sem_desc = f"học kỳ 1 của năm thứ {year} (các học kỳ tiếp theo, không phải học kỳ đầu của khóa học)"
+        rule_clause = "Điểm a Khoản 1 Điều 17"
+    elif semester == 1:
         threshold = first_min
         sem_desc = "học kỳ đầu tiên của khóa học"
         rule_clause = "Điểm a Khoản 1 Điều 17"
