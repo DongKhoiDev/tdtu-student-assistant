@@ -52,3 +52,20 @@ def test_cau_hinh_khop_ma_tran_pipeline():
     from src.core.pipeline import CONFIG_MATRIX
     for name, conf in run_eval.CONFIGS.items():
         assert CONFIG_MATRIX[(conf["use_rag"], conf["use_finetuned"])] == name
+
+
+def test_bang_ablation_khoang_tin_cay_va_so_sanh_cap(tmp_path):
+    rows = [{"_meta": {"created": "x", "hardware": {}}}]
+    for i in range(12):
+        ref = f"Ngưỡng là {i + 5}%"
+        for cfg, right in (("L0", False), ("L1", i % 2 == 0), ("L2", True), ("A", False), ("B", True)):
+            rows.append(_rec(f"q{i}", cfg, "tra cứu", ref if right else "không rõ", ref))
+    raw = tmp_path / "raw.jsonl"
+    raw.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8")
+    out = tmp_path / "out"
+    assert make_tables.main(["--raw", str(raw), "--out", str(out)]) == 0
+    md = (out / "results_v2.md").read_text(encoding="utf-8")
+    assert "## 5. Ablation" in md and "L2 · + Hybrid BM25" in md
+    assert "## 6. Khoảng tin cậy 95%" in md and "## 7. So sánh cặp" in md
+    assert "L0 → L1" in md and "L1 → L2" in md and "A → B" in md
+    assert "+100.0 điểm %" in md or "+100.0" in md            # A → B: 0% → 100% trên cùng 12 câu
