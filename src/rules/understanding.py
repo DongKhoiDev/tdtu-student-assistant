@@ -13,6 +13,7 @@ _TOPICS = {
     "grade_conversion": "Quy đổi điểm môn học",
     "drl_classification": "Xếp loại điểm rèn luyện",
     "gpa_calculation": "Tính điểm trung bình học kỳ",
+    "gpa_projection": "ĐTB tích lũy sau khi thêm môn mới",
 }
 
 
@@ -121,6 +122,15 @@ def describe_understanding(rule_type: str, params: Dict[str, Any], result: Dict[
         add("Điểm môn học", _fmt(result.get("gpa10", params.get("gpa10"))))
     elif rule_type == "drl_classification":
         add("Điểm rèn luyện", _fmt(params.get("drl")))
+    elif rule_type == "gpa_projection":
+        add("ĐTBTL hiện tại", f"{_fmt(params.get('current_gpa'))} ({_fmt(params.get('current_credits'))} tín chỉ)")
+        add("Môn mới", f"{_fmt(params.get('new_credits'))} tín chỉ, điểm {_fmt(params.get('new_grade'))}")
+        if params.get("target") is not None:
+            add("Mục tiêu ĐTBTL", _fmt(params["target"]))
+        if params.get("program_credits") is not None:
+            add("Tổng tín chỉ chương trình", _fmt(params["program_credits"]))
+        if params.get("remaining_credits") is not None:
+            add("Tín chỉ còn lại (chưa tính)", _fmt(params["remaining_credits"]))
     elif rule_type == "gpa_calculation":
         for c in params.get("courses", []):
             add(c.get("course", "Môn học"), f"{c.get('credits')} tín chỉ, điểm {_fmt(c.get('grade'))}")

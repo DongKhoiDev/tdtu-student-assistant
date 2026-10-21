@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # Giá trị do Rule Engine TÍNH RA mà câu trả lời nên đối chiếu.
 _NUMERIC_ANCHOR_KEYS = (
-    "gpa_10", "gpa4", "threshold_gpa", "actual_percent", "threshold_percent",
+    "gpa_10", "gpa4", "threshold_gpa", "actual_percent", "threshold_percent", "new_gpa",
 )
 _DERIVED_TOTAL_CREDITS_RULES = ("gpa_calculation",)
 
@@ -83,6 +83,18 @@ def build_rule_context(rule_fact: Dict) -> Dict:
         summary_lines.append(f"- Điểm xét cảnh báo: {gpa} (Học kỳ: {sem})")
         summary_lines.append(f"- Ngưỡng cảnh báo quy định: {thresh}")
         summary_lines.append(f"- KẾT LUẬN CUỐI CÙNG: {'BỊ CẢNH BÁO HỌC VỤ' if is_warned else 'KHÔNG BỊ CẢNH BÁO HỌC VỤ'}")
+
+    elif rule_type == "gpa_projection":
+        summary_lines.append(f"- ĐTBTL mới sau khi thêm môn: {rule_fact.get('new_gpa'):.2f} (xếp loại học lực {rule_fact.get('rank_10')})")
+        summary_lines.append(f"- ĐTBTL cao nhất có thể đạt nếu môn mới được 10 điểm: {rule_fact.get('max_gpa'):.2f}")
+        if rule_fact.get("target") is not None:
+            tgt = rule_fact["target"]
+            if rule_fact.get("reaches_target"):
+                summary_lines.append(f"- KẾT LUẬN CUỐI CÙNG: ĐẠT mục tiêu {tgt:g} (ĐTBTL mới {rule_fact['new_gpa']:.2f})")
+            elif rule_fact.get("target_feasible"):
+                summary_lines.append(f"- KẾT LUẬN CUỐI CÙNG: CHƯA ĐẠT mục tiêu {tgt:g}; cần điểm môn mới tối thiểu {rule_fact.get('required_grade'):.2f}")
+            else:
+                summary_lines.append(f"- KẾT LUẬN CUỐI CÙNG: CHƯA ĐẠT mục tiêu {tgt:g} và KHÔNG THỂ đạt chỉ bằng môn này (dù được 10 điểm cũng chỉ {rule_fact.get('max_gpa'):.2f})")
 
     elif rule_type == "scholarship":
         disq = rule_fact.get("disqualified")
@@ -212,13 +224,36 @@ def _anchor_numbers(rule_fact: Dict) -> Dict[str, float]:
     return anchors
 
 
+# Cụm hỏi lại/nhắc lại câu hỏi ("có bị hạ bậc hay không", "liệu có bị cảnh báo không"): KHÔNG phải khẳng định kết luận.
+_QUESTION_FORM = re.compile(
+    r"(?:có|liệu)\s+(?:bị\s+)?(?:hạ(?:\s+1)?\s+bậc|cảnh\s+báo|bị\s+cảnh\s+báo)[^.\n:;]{0,25}?(?:hay\s+(?:không|chưa)|không\s*\?|không\s+ạ)"
+)
+_CONCLUSION_MARK = re.compile(r"kết\s+luận")
+
+
+def _verdict_text(answer: str) -> str:
+    """Phần câu trả lời dùng để xác định hướng kết luận.
+
+    Bỏ các cụm nhắc lại câu hỏi; nếu câu trả lời có mục "Kết luận" thì chỉ xét phần từ mục kết luận CUỐI CÙNG trở đi
+    (các đoạn phân tích phía trước thường chứa cả "không bị hạ bậc" lẫn "bị hạ bậc" ở dạng điều kiện/nhắc lại).
+    """
+    a = _QUESTION_FORM.sub(" ", answer.lower())
+    marks = list(_CONCLUSION_MARK.finditer(a))
+    if marks:
+        tail = a[marks[-1].start():]
+        # Chỉ dùng phần kết luận nếu nó thực sự chứa một phát biểu về hạ bậc / cảnh báo; nếu không dùng toàn văn.
+        if re.search(r"hạ(\s+1)?\s+bậc|cảnh\s+báo|giảm\s+đi\s+một\s+mức|hạ\s+xuống", tail):
+            return tail
+    return a
+
+
 def check_boolean_verdict(answer: str, fact: Dict) -> Tuple[bool, Optional[str]]:
     """Kiểm tra hướng kết luận theo logic boolean (ngữ nghĩa), không so chuỗi cứng.
 
     Returns:
         (is_correct, reason_if_wrong)
     """
-    a = answer.lower()
+    a = _verdict_text(answer) if fact.get("rule_type") in ("graduation_downgrade", "academic_warning") else answer.lower()
     rule_type = fact.get("rule_type", "")
 
     if rule_type == "graduation_downgrade":
@@ -286,6 +321,30 @@ def check_boolean_verdict(answer: str, fact: Dict) -> Tuple[bool, Optional[str]]
             if tier and tier not in a:
                 return False, f"Rule Engine xếp loại học bổng '{fact.get('tier')}' nhưng câu trả lời không nêu."
 
+        return True, None
+
+    elif rule_type == "gpa_projection" and "reaches_target" in fact:
+        expected = bool(fact["reaches_target"])
+        target = float(fact["target"])
+
+        def _claims(scope: str):
+            neg = bool(re.search(r"(không|chưa)\s+(thể\s+|đủ\s+)?(đạt|đủ|kéo|nâng|lên|vượt|tới|đến)", scope))
+            pos = False
+            for m in re.finditer(r"(kéo|nâng|đưa|tăng|lên|đạt|vượt)[^.\n]{0,40}?(?:trên|từ|đạt|đến|tới|lên)\s*(?:mức\s*)?(\d+(?:[.,]\d+)?)", scope):
+                val = float(m.group(2).replace(",", "."))
+                if val >= target - 0.005 and not re.search(r"(không|chưa|nếu|khi)\s*$", scope[max(0, m.start() - 25):m.start()]):
+                    pos = True
+                    break
+            return pos, neg
+
+        marks = list(_CONCLUSION_MARK.finditer(a))
+        pos, neg = _claims(a[marks[-1].start():]) if marks else (False, False)
+        if not pos and not neg:
+            pos, neg = _claims(a)
+        if expected and neg and not pos:
+            return False, "Rule Engine kết luận ĐẠT mục tiêu nhưng câu trả lời nói CHƯA đạt."
+        if not expected and pos and not neg:
+            return False, "Rule Engine kết luận CHƯA đạt mục tiêu nhưng câu trả lời nói đạt."
         return True, None
 
     elif rule_type == "gpa_calculation":
@@ -356,6 +415,11 @@ def build_fact_line(rule_fact: Dict) -> str:
         )
     if rule_type == "academic_warning" and rule_fact.get("gpa") is not None:
         return f"Điểm xét cảnh báo: {rule_fact.get('gpa')} (ngưỡng {rule_fact.get('threshold_gpa')})."
+    if rule_type == "gpa_projection" and rule_fact.get("new_gpa") is not None:
+        line = f"ĐTBTL mới: {rule_fact['new_gpa']:.2f}"
+        if rule_fact.get("target") is not None:
+            line += f" ({'đạt' if rule_fact.get('reaches_target') else 'chưa đạt'} mục tiêu {rule_fact['target']:g})"
+        return line + "."
     if rule_type == "gpa_calculation" and rule_fact.get("gpa_10") is not None:
         line = f"Điểm trung bình: {rule_fact.get('gpa_10')} (hệ 10)"
         if rule_fact.get("gpa4") is not None:

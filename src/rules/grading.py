@@ -256,6 +256,81 @@ def _evaluate_gpa_calculation(params: Dict, rules: Dict) -> Optional[Dict]:
     }
 
 
+def _evaluate_gpa_projection(params: Dict, rules: Dict) -> Optional[Dict]:
+    """ĐTBTL sau khi thêm một môn mới (Khoản 3 Điều 27: trung bình có trọng số theo tín chỉ).
+
+    params: current_gpa, current_credits, new_credits, new_grade, target (tùy chọn).
+    Kết quả: ĐTBTL mới (làm tròn 2 chữ số), mức tối đa nếu môn mới được 10, điểm cần có để đạt mục tiêu.
+    """
+    try:
+        g_cur = float(params["current_gpa"])
+        c_cur = float(params["current_credits"])
+        c_new = float(params["new_credits"])
+        g_new = float(params["new_grade"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    target = params.get("target")
+    reference = "2021_Quy chế tổ chức và quản lý đào tạo.pdf, Khoản 3 và Khoản 4 Điều 27 (Cách tính điểm trung bình tích lũy)"
+
+    bad = []
+    if not 0.0 <= g_cur <= 10.0:
+        bad.append(f"ĐTBTL hiện tại {g_cur:g} không hợp lệ (thang 10 chỉ từ 0 đến 10).")
+    if not 0.0 <= g_new <= 10.0:
+        bad.append(f"Điểm môn mới {g_new:g} không hợp lệ (thang 10 chỉ từ 0 đến 10).")
+    if c_cur <= 0 or c_new <= 0:
+        bad.append("Số tín chỉ phải lớn hơn 0.")
+    if bad:
+        return {"rule_type": "gpa_projection", "is_anomaly": True, "reference": reference, "input_params": params,
+                "explanation": "**DỮ LIỆU ĐẦU VÀO KHÔNG HỢP LỆ**\n" + "\n".join(f"- {b}" for b in bad)}
+
+    decimals = int(rules.get("academic_classification", {}).get("gpa_decimals", 2))
+    total = c_cur + c_new
+    raw = (g_cur * c_cur + g_new * c_new) / total
+    new_gpa = _round_half_up(raw, decimals)
+    max_gpa = _round_half_up((g_cur * c_cur + 10.0 * c_new) / total, decimals)
+    rank = _academic_rank(new_gpa, rules)
+    delta = round(new_gpa - g_cur, 2)
+
+    sum_cur, sum_new = g_cur * c_cur, g_new * c_new
+    formula = (
+        "$$\n\\text{ĐTBTL mới} = \\frac{\\text{ĐTBTL}_{\\text{cũ}} \\times \\text{TC}_{\\text{cũ}} + \\text{điểm}_{\\text{mới}} \\times \\text{TC}_{\\text{mới}}}"
+        "{\\text{TC}_{\\text{cũ}} + \\text{TC}_{\\text{mới}}} = "
+        f"\\frac{{{g_cur:g} \\times {c_cur:g} + {g_new:g} \\times {c_new:g}}}{{{c_cur:g} + {c_new:g}}} = "
+        f"\\frac{{{sum_cur + sum_new:.2f}}}{{{total:g}}} \\approx {new_gpa:.2f}\n$$\n\n"
+    )
+    lines = [
+        f"1. **Dữ kiện**: ĐTBTL hiện tại **{g_cur:g}** (đã tích lũy **{c_cur:g}** tín chỉ); môn mới **{c_new:g}** tín chỉ, điểm **{g_new:g}**.\n",
+        "2. **Công thức (Khoản 3 và Khoản 4 Điều 27 Quy chế đào tạo)**: ĐTBTL là trung bình các điểm chính thức của môn học, "
+        "trọng số là số tín chỉ, làm tròn đến 2 chữ số thập phân.\n\n" + formula,
+        f"3. **Kết quả**: ĐTBTL mới ≈ **{new_gpa:.2f}** ({'tăng' if delta >= 0 else 'giảm'} {abs(delta):.2f} so với {g_cur:g}), xếp loại học lực **{rank}**.",
+        f"- Nếu môn mới đạt điểm tối đa 10 thì ĐTBTL cao nhất chỉ đạt **{max_gpa:.2f}**.",
+    ]
+    result = {
+        "rule_type": "gpa_projection",
+        "new_gpa": new_gpa,
+        "max_gpa": max_gpa,
+        "rank_10": rank,
+        "input_params": params,
+        "reference": reference,
+    }
+    if target is not None:
+        target = float(target)
+        reached = new_gpa >= target
+        # Điểm môn mới tối thiểu để ĐTBTL (sau làm tròn) đạt mục tiêu: raw ≥ target − 0,005
+        need = ((target - 0.5 * 10 ** -decimals) * total - sum_cur) / c_new
+        feasible = need <= 10.0 + 1e-9
+        result.update({"target": target, "reaches_target": reached, "required_grade": round(max(need, 0.0), 2), "target_feasible": feasible})
+        if reached:
+            lines.append(f"4. **So với mục tiêu {target:g}**: ĐTBTL mới {new_gpa:.2f} **ĐẠT** mục tiêu.")
+        elif feasible:
+            lines.append(f"4. **So với mục tiêu {target:g}**: ĐTBTL mới {new_gpa:.2f} **CHƯA ĐẠT**; cần điểm môn mới tối thiểu **{need:.2f}** mới đạt.")
+        else:
+            lines.append(f"4. **So với mục tiêu {target:g}**: ĐTBTL mới {new_gpa:.2f} **CHƯA ĐẠT**, và dù môn mới được 10 điểm thì cũng chỉ đạt {max_gpa:.2f} "
+                         f"(cần điểm {need:.2f} > 10, **không thể** đạt chỉ bằng môn này).")
+    result["explanation"] = "\n".join(lines)
+    return result
+
+
 def _letter_gpa4(course: Dict, scale: List[Dict]) -> float:
     g = str(course.get("grade", "")).strip().upper()
     for e in scale:

@@ -23,6 +23,7 @@ from src.rules.grading import (
     _evaluate_drl_classification,
     _evaluate_gpa_calculation,
     _evaluate_gpa_formula,
+    _evaluate_gpa_projection,
     _evaluate_grade_conversion,
 )
 from src.rules.graduation import _evaluate_graduation_downgrade
@@ -45,6 +46,7 @@ _EVALUATORS = {
     "drl_classification": _evaluate_drl_classification,
     "gpa_calculation": _evaluate_gpa_calculation,
     "gpa_formula": _evaluate_gpa_formula,
+    "gpa_projection": _evaluate_gpa_projection,
 }
 
 
