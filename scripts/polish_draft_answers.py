@@ -23,16 +23,16 @@ RULES = [
     (r"Quy chế trong kho không", "Quy chế hiện hành không"),
     (r"Kho quy chế không nêu", "Quy chế hiện hành không nêu"),
     (r"Kho quy chế không", "Quy chế hiện hành không"),
-    (r"Quy chế trong kho", "Quy chế hiện hành"),
+    (r"Quy chế trong kho(?!\w)", "Quy chế hiện hành"),
     (r"Kho không có", "Quy chế hiện hành không có"),
     (r"Kho không nêu", "Quy chế hiện hành không nêu"),
     (r"Kho không", "Quy chế hiện hành không"),
     (r"kho không nêu", "quy chế hiện hành không nêu"),
     (r"kho không có", "quy chế hiện hành không có"),
     (r"kho không", "quy chế hiện hành không"),
-    (r"không có trong kho", "chưa có trong quy chế hiện hành"),
-    (r"có trong kho", "có trong quy chế hiện hành"),
-    (r"trong kho", "trong quy chế hiện hành"),
+    (r"không có trong kho(?!\w)", "chưa có trong quy chế hiện hành"),
+    (r"có trong kho(?!\w)", "có trong quy chế hiện hành"),
+    (r"trong kho(?!\w)", "trong quy chế hiện hành"),
 ]
 
 
