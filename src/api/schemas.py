@@ -28,6 +28,7 @@ class QueryRequest(BaseModel):
     top_k: int = Field(5, ge=1, le=30, description="Số chunks truy xuất")
     temperature: float = Field(0.3, ge=0.0, le=1.5, description="Nhiệt độ generation")
     history: list[ChatMessage] = Field(default_factory=list, description="Lịch sử hội thoại các lượt trước")
+    options: dict | None = Field(None, description="Công tắc ablation: hybrid, rerank, rule_engine, guard (None = hệ thống đầy đủ)")
 
 
 class SourceInfo(BaseModel):

@@ -98,6 +98,7 @@ def ask_endpoint(req: QueryRequest):
             top_k=req.top_k,
             temperature=req.temperature,
             history=history_list,
+            options=req.options,
         )
 
         # Convert sources to SourceInfo

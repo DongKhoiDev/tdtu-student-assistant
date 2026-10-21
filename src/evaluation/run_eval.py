@@ -36,6 +36,31 @@ CONFIGS = {
 }
 
 
+# Ablation study: bóc dần từng thành phần của hệ thống đầy đủ (mô hình base; thêm hậu tố "-ft" để dùng bản fine-tuned).
+# Rule Engine / Guard tắt hẳn ở các mức thấp để L0 là LLM thuần (khác cấu hình A, vốn vẫn có Rule Engine).
+_OFF = {"hybrid": False, "rerank": False, "rule_engine": False, "guard": False}
+ABLATIONS = {
+    "L0": {"use_rag": False, "options": {**_OFF}, "description": "LLM thuần (không RAG, không Rule Engine, không Guard)"},
+    "L1": {"use_rag": True, "options": {**_OFF}, "description": "+ RAG dense (embedding)"},
+    "L2": {"use_rag": True, "options": {**_OFF, "hybrid": True}, "description": "+ Hybrid (dense + BM25, RRF)"},
+    "L3": {"use_rag": True, "options": {**_OFF, "hybrid": True, "rerank": True}, "description": "+ Reranker"},
+    "L4": {"use_rag": True, "options": {**_OFF, "hybrid": True, "rerank": True, "rule_engine": True}, "description": "+ Rule Engine (số liệu tính sẵn trong prompt)"},
+    "L5": {"use_rag": True, "options": {"hybrid": True, "rerank": True, "rule_engine": True, "guard": True}, "description": "+ Rule Guard (hệ thống đầy đủ)"},
+}
+
+
+def resolve_config(name: str) -> Dict[str, Any]:
+    """"B" → cấu hình A/B/C/D; "L3" / "L3-ft" → mức ablation (base / fine-tuned)."""
+    if name in CONFIGS:
+        return {**CONFIGS[name], "options": None}
+    base, _, suffix = name.partition("-")
+    if base in ABLATIONS and suffix in ("", "ft"):
+        c = ABLATIONS[base]
+        return {"use_rag": c["use_rag"], "use_finetuned": suffix == "ft", "options": c["options"],
+                "description": c["description"] + (" · fine-tuned" if suffix == "ft" else "")}
+    raise ValueError(f"cấu hình không hợp lệ: {name}")
+
+
 def load_test(path: Path) -> List[Dict]:
     with open(path, encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
@@ -112,7 +137,7 @@ def ask_in_process(question: str, conf: Dict, args) -> Dict:
     from src.core.pipeline import rag_pipeline
     return rag_pipeline(
         question=question, use_rag=conf["use_rag"], use_finetuned=conf["use_finetuned"],
-        top_k=args.top_k, temperature=args.temperature,
+        top_k=args.top_k, temperature=args.temperature, options=conf.get("options"),
     )
 
 
@@ -121,7 +146,7 @@ def ask_http(question: str, conf: Dict, args) -> Dict:
     resp = requests.post(
         args.base_url.rstrip("/") + "/api/ask",
         json={"question": question, "use_rag": conf["use_rag"], "use_finetuned": conf["use_finetuned"],
-              "top_k": args.top_k, "temperature": args.temperature},
+              "top_k": args.top_k, "temperature": args.temperature, "options": conf.get("options")},
         timeout=args.timeout,
     )
     resp.raise_for_status()
@@ -129,9 +154,9 @@ def ask_http(question: str, conf: Dict, args) -> Dict:
 
 
 def evaluate_one(item: Dict, config: str, args) -> Dict:
-    conf = CONFIGS[config]
+    conf = resolve_config(config)
     rec: Dict[str, Any] = {
-        "question_id": item["id"], "config": config, "config_description": conf["description"],
+        "question_id": item["id"], "config": config, "config_description": conf["description"], "options": conf.get("options"),
         "group": item.get("group"), "type": item.get("type"), "question": item["question"],
         "reference_answer": item.get("reference_answer", ""), "evidence": item.get("evidence", []),
         "should_refuse": item.get("should_refuse", False),
@@ -160,7 +185,8 @@ def evaluate_one(item: Dict, config: str, args) -> Dict:
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--test", default=str(ROOT / "data/test_v2.jsonl"))
-    ap.add_argument("--configs", nargs="+", default=["A", "B", "C", "D"], choices=list(CONFIGS))
+    ap.add_argument("--configs", nargs="+", default=["A", "B", "C", "D"],
+                    help="A B C D và/hoặc mức ablation L0..L5 (thêm -ft để dùng model fine-tuned, ví dụ L3-ft)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--base-url", default="")
     ap.add_argument("--top-k", type=int, default=5)
@@ -171,6 +197,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--label", default="", help="nhãn lần chạy (ví dụ a100-fp16, gtx1650-q4)")
     args = ap.parse_args(argv)
+    for c in args.configs:
+        resolve_config(c)        # báo lỗi sớm nếu gõ sai tên
 
     logging.disable(logging.CRITICAL)
     sys.path.insert(0, str(ROOT))

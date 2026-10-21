@@ -36,6 +36,9 @@ CONFIG_MATRIX = {
     (True, True):   "D",  # Fine-tuned, RAG (Full system)
 }
 
+# Công tắc ablation: giá trị mặc định = hệ thống đầy đủ (None = theo configs/config.yaml)
+ABLATION_DEFAULTS = {"hybrid": None, "rerank": None, "rule_engine": True, "guard": True}
+
 # Nhịp stream giả lập cho câu trả lời tất định (không qua LLM) để giao diện hiện chữ mượt
 _SMALLTALK_DELAY_S = 0.015
 _RULE_ANSWER_DELAY_S = 0.012
@@ -100,8 +103,14 @@ def _run(
     config_path: str,
     history: Optional[List[Dict]],
     streaming: bool,
+    options: Optional[Dict] = None,
 ) -> Generator[Dict, None, Dict]:
-    """Luồng xử lý duy nhất. Khi `streaming` thì phát sự kiện; luôn `return` dict kết quả đầy đủ."""
+    """Luồng xử lý duy nhất. Khi `streaming` thì phát sự kiện; luôn `return` dict kết quả đầy đủ.
+
+    `options` dùng cho ablation study (mặc định: hệ thống đầy đủ): hybrid / rerank (None = theo config),
+    rule_engine (False = bỏ Rule Engine), guard (False = có Rule Engine nhưng không đối chiếu kết luận).
+    """
+    opts = {**ABLATION_DEFAULTS, **(options or {})}
     start = time.time()
     config_label = CONFIG_MATRIX.get((use_rag, use_finetuned), "?")
     endpoint = "/api/ask/stream" if streaming else "/api/ask"
@@ -130,7 +139,7 @@ def _run(
     # Bước 0.5: Rule Engine
     timings: Dict[str, int] = {}
     t_step = time.perf_counter()
-    calc_intent, rule_fact = _detect_rule(question)
+    calc_intent, rule_fact = _detect_rule(question) if opts["rule_engine"] else (None, None)
     timings["rule_engine_ms"] = _ms_since(t_step)
 
     # Bước 1: truy xuất (nếu bật RAG)
@@ -138,7 +147,10 @@ def _run(
     contexts: List[Dict] = []
     if use_rag:
         search_query = contextualize_query(question, history)
-        raw_contexts = retrieve_context(query=search_query, top_k=top_k, config_path=config_path)
+        raw_contexts = retrieve_context(
+            query=search_query, top_k=top_k, config_path=config_path,
+            use_hybrid=opts["hybrid"], use_rerank=opts["rerank"],
+        )
         rule_type_val = calc_intent.get("rule_type") if (rule_fact and calc_intent) else None
         max_retrieved = 4 if rule_fact else min(top_k or 5, 5)
         contexts = filter_irrelevant_contexts(
@@ -251,7 +263,7 @@ def _run(
                 if target["model"] != target["requested"]:
                     gen_info.setdefault("fallback_from", target["requested"])
                 answer = "".join(streamed_tokens)
-                if rule_fact and rule_context:
+                if rule_fact and rule_context and opts["guard"]:
                     t_step = time.perf_counter()
                     guard = apply_rule_guard(answer, rule_fact)
                     rule_fact = {**rule_fact, "llm_guard": _guard_log(guard, answer)}
@@ -282,7 +294,7 @@ def _run(
         timings["generation_ms"] = _ms_since(t_step)
         raw_answer = normalize_math_delimiters(raw_answer)   # \( \) \[ \] -> $ $$ (khớp bộ hiển thị và bộ chấm điểm)
         answer = raw_answer
-        if rule_fact and rule_context:
+        if rule_fact and rule_context and opts["guard"]:
             t_step = time.perf_counter()
             guard = apply_rule_guard(raw_answer, rule_fact)
             rule_fact = {**rule_fact, "llm_guard": _guard_log(guard, raw_answer)}
@@ -327,6 +339,7 @@ def _run(
         "timings_ms": timings,
         "understood": understood,
         "model_used": model_used,
+        "options": opts,
         "rule_type": rule_fact.get("rule_type") if rule_fact else None,
         "guard": rule_fact.get("llm_guard") if rule_fact else None,   # {action, verified, problems, raw_answer} hoặc None
     }
@@ -348,6 +361,7 @@ def rag_pipeline(
     temperature: float = 0.3,
     config_path: str = "configs/config.yaml",
     history: Optional[List[Dict]] = None,
+    options: Optional[Dict] = None,
 ) -> Dict:
     """Pipeline tổng hợp: Rule Engine → Retrieval → Prompt → Generation → Rule Guard (hỗ trợ chat history).
 
@@ -359,11 +373,12 @@ def rag_pipeline(
         temperature: Nhiệt độ generation.
         config_path: Đường dẫn config.yaml.
         history: Lịch sử hội thoại các lượt trước.
+        options: Công tắc ablation (hybrid, rerank, rule_engine, guard); None = hệ thống đầy đủ.
 
     Returns:
         Dict kết quả: answer, sources, contexts, config, processing_time_ms, timings_ms, understood, model_used...
     """
-    return _drain(_run(question, use_rag, use_finetuned, top_k, temperature, config_path, history, streaming=False))
+    return _drain(_run(question, use_rag, use_finetuned, top_k, temperature, config_path, history, streaming=False, options=options))
 
 
 def rag_pipeline_stream(
@@ -374,6 +389,7 @@ def rag_pipeline_stream(
     temperature: float = 0.3,
     config_path: str = "configs/config.yaml",
     history: Optional[List[Dict]] = None,
+    options: Optional[Dict] = None,
 ):
     """Generator streaming của pipeline (xem sự kiện `meta`/`delta`/`replace`/`done` ở docstring module)."""
-    yield from _run(question, use_rag, use_finetuned, top_k, temperature, config_path, history, streaming=True)
+    yield from _run(question, use_rag, use_finetuned, top_k, temperature, config_path, history, streaming=True, options=options)

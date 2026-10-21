@@ -17,10 +17,18 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from src.evaluation import metrics
+from src.evaluation import metrics, stats
 
 CONFIG_ORDER = ["A", "B", "C", "D"]
-CONFIG_NAME = {"A": "A · Base, không RAG", "B": "B · Base + RAG", "C": "C · Fine-tuned, không RAG", "D": "D · Fine-tuned + RAG"}
+ABLATION_ORDER = ["L0", "L1", "L2", "L3", "L4", "L5", "L0-ft", "L1-ft", "L2-ft", "L3-ft", "L4-ft", "L5-ft"]
+CONFIG_NAME = {"A": "A · Base, không RAG", "B": "B · Base + RAG", "C": "C · Fine-tuned, không RAG", "D": "D · Fine-tuned + RAG",
+               "L0": "L0 · LLM thuần", "L1": "L1 · + RAG dense", "L2": "L2 · + Hybrid BM25", "L3": "L3 · + Reranker",
+               "L4": "L4 · + Rule Engine", "L5": "L5 · + Rule Guard (đầy đủ)"}
+
+
+def config_name(c: str) -> str:
+    base, _, suffix = c.partition("-")
+    return CONFIG_NAME.get(base, c) + (" · fine-tuned" if suffix == "ft" else "")
 
 # (khóa, tiêu đề cột, kiểu hiển thị)
 MAIN_COLUMNS = [
@@ -99,6 +107,73 @@ def judge_summary(judged: List[Dict]) -> Dict[str, Dict]:
     return out
 
 
+CI_METRICS = [("number_recall", "Đúng số liệu"), ("citation_article_recall", "Nêu đúng Điều"),
+              ("retrieval_hit", "Trúng chunk chuẩn"), ("hallucinated_citation", "Bịa Điều")]
+DIFF_METRICS = [("number_recall", "Đúng số liệu"), ("retrieval_hit", "Trúng chunk chuẩn"),
+                ("citation_article_recall", "Nêu đúng Điều"), ("judge_correctness", "Judge: đúng (1–5)")]
+
+
+def _qvals(rows: List[Dict], key: str) -> Dict[str, float]:
+    return {r["id"]: float(r[key]) for r in rows if r.get(key) is not None}
+
+
+def _pairs(present: List[str]) -> List[Tuple[str, str]]:
+    wanted = [("A", "B"), ("C", "D"), ("A", "C"), ("B", "D")]
+    for suffix in ("", "-ft"):
+        chain = [f"L{i}{suffix}" for i in range(6)]
+        wanted += list(zip(chain, chain[1:]))
+    wanted.append(("L5", "L5-ft"))
+    return [(a, b) for a, b in wanted if a in present and b in present]
+
+
+def _stats_sections(by_cfg, configs, ablation, judged, summary) -> List[str]:
+    out: List[str] = []
+    all_cfgs = configs + ablation
+
+    if ablation:
+        out.append("\n## 5. Ablation: thêm dần từng thành phần\n")
+        out.append(md_table(["Mức"] + [h for _, h, _ in MAIN_COLUMNS],
+                            [[config_name(c)] + [_fmt(summary["by_config"][c][k], kind) for k, _, kind in MAIN_COLUMNS] for c in ablation]))
+
+    out.append("\n## 6. Khoảng tin cậy 95% (bootstrap theo câu, 5000 lần)\n")
+    rows = []
+    for c in all_cfgs:
+        row = [config_name(c)]
+        for key, _ in CI_METRICS:
+            row.append(stats.fmt_ci(stats.bootstrap_ci(list(_qvals(by_cfg[c], key).values()))))
+        rows.append(row)
+    out.append(md_table(["Cấu hình"] + [lbl for _, lbl in CI_METRICS], rows))
+    out.append("\n> Mỗi ô: trung bình [cận dưới; cận trên]. Bộ test nhỏ nên khoảng tin cậy rộng; chênh lệch nhỏ hơn bề rộng này không kết luận được.")
+
+    judged_q: Dict[str, Dict[str, float]] = {}
+    for j in judged or []:
+        if j.get("judge_ok"):
+            judged_q.setdefault(j["config"], {})[j["question_id"]] = float(j["correctness"])
+
+    pairs = _pairs(all_cfgs)
+    if pairs:
+        out.append("\n## 7. So sánh cặp giữa các cấu hình (cùng bộ câu hỏi, hiệu = vế sau − vế trước)\n")
+        rows = []
+        for a, b in pairs:
+            for key, label in DIFF_METRICS:
+                if key == "judge_correctness":
+                    va, vb = judged_q.get(a, {}), judged_q.get(b, {})
+                else:
+                    va, vb = _qvals(by_cfg[a], key), _qvals(by_cfg[b], key)
+                res = stats.paired_bootstrap_diff(va, vb)
+                if not res:
+                    continue
+                sig = "*" if res["p_value"] < 0.05 and (res["ci_low"] > 0 or res["ci_high"] < 0) else ""
+                scale = 1 if key == "judge_correctness" else 100
+                unit = "" if key == "judge_correctness" else " điểm %"
+                rows.append([f"{a} → {b}", label, str(res["n"]),
+                             f"{res['mean_diff'] * scale:+.1f}{unit} [{res['ci_low'] * scale:+.1f}; {res['ci_high'] * scale:+.1f}]",
+                             f"{res['p_value']:.3f}{sig}"])
+        out.append(md_table(["So sánh", "Chỉ số", "Số câu chung", "Hiệu [KTC 95%]", "p"], rows))
+        out.append("\n> `*` = p < 0,05 và khoảng tin cậy không chứa 0. Nhiều so sánh cùng lúc nên p chỉ mang tính tham khảo (chưa hiệu chỉnh đa so sánh).")
+    return out
+
+
 def build_report(records: List[Dict], metas: List[Dict], judged: Optional[List[Dict]] = None) -> Tuple[str, Dict]:
     errors = defaultdict(int)
     for r in records:
@@ -107,9 +182,10 @@ def build_report(records: List[Dict], metas: List[Dict], judged: Optional[List[D
     scores = score_all(records)
     by_cfg = metrics.group_by(scores, "config")
     configs = [c for c in CONFIG_ORDER if c in by_cfg]
+    ablation = [c for c in ABLATION_ORDER if c in by_cfg]
 
     summary: Dict = {"meta": metas, "errors": dict(errors), "by_config": {}, "by_type": {}, "judge": {}}
-    for c in configs:
+    for c in configs + ablation:
         summary["by_config"][c] = metrics.summarize(by_cfg[c])
         for t, rows in metrics.group_by(by_cfg[c], "type").items():
             summary["by_type"].setdefault(c, {})[t] = metrics.summarize(rows)
@@ -126,9 +202,9 @@ def build_report(records: List[Dict], metas: List[Dict], judged: Optional[List[D
         )
     md.append("")
 
-    md.append("## 1. Thước đo xác định theo cấu hình\n")
+    md.append("## 1. Thước đo xác định theo cấu hình A/B/C/D\n")
     md.append(md_table(["Cấu hình"] + [h for _, h, _ in MAIN_COLUMNS],
-                       [[CONFIG_NAME[c]] + [_fmt(summary["by_config"][c][k], kind) for k, _, kind in MAIN_COLUMNS] for c in configs]))
+                       [[config_name(c)] + [_fmt(summary["by_config"][c][k], kind) for k, _, kind in MAIN_COLUMNS] for c in configs]))
     if errors:
         md.append("\n> Có lỗi khi chạy (không tính vào số câu trả lời hợp lệ): " + ", ".join(f"{c}: {n}" for c, n in sorted(errors.items())))
 
@@ -139,23 +215,25 @@ def build_report(records: List[Dict], metas: List[Dict], judged: Optional[List[D
                              ("refusal_correct_rate", "Từ chối đúng (câu ngoài phạm vi)", "pct"),
                              ("false_refusal_rate", "Từ chối nhầm (câu có đáp án)", "pct")):
         md.append(f"### {title}\n")
-        md.append(md_table(["Loại câu"] + [CONFIG_NAME[c].split(" · ")[0] for c in configs],
+        md.append(md_table(["Loại câu"] + [config_name(c).split(" · ")[0] for c in configs],
                            [[t] + [_fmt(summary["by_type"].get(c, {}).get(t, {}).get(key), kind) +
                                    f" (n={summary['by_type'].get(c, {}).get(t, {}).get('n', 0)})" for c in configs] for t in types]))
         md.append("")
 
     md.append("## 3. Hành động của Rule Guard (chỉ câu có Rule Engine)\n")
     md.append(md_table(["Cấu hình", "keep", "append", "replace", "Tỉ lệ can thiệp"],
-                       [[CONFIG_NAME[c]] + [str(summary["by_config"][c]["guard_actions"].get(a, 0)) for a in ("keep", "append", "replace")]
+                       [[config_name(c)] + [str(summary["by_config"][c]["guard_actions"].get(a, 0)) for a in ("keep", "append", "replace")]
                         + [_fmt(summary["by_config"][c]["guard_intervention_rate"], "pct")] for c in configs]))
 
     if judged:
         summary["judge"] = judge_summary(judged)
         md.append("\n## 4. LLM-as-judge (thang 1–5)\n")
         md.append(md_table(["Cấu hình", "Số câu", "Đúng", "Trung thực", "Đầy đủ", "Bịa thông tin", "Từ chối phù hợp"],
-                           [[CONFIG_NAME[c], str(j["n"]), str(j["correctness"]), str(j["faithfulness"]), str(j["completeness"]),
+                           [[config_name(c), str(j["n"]), str(j["correctness"]), str(j["faithfulness"]), str(j["completeness"]),
                              _fmt(j["hallucination_rate"], "pct"), _fmt(j["should_refuse_ok_rate"], "pct")]
                             for c in configs for j in [summary["judge"].get(c)] if j]))
+
+    md.extend(_stats_sections(by_cfg, configs, ablation, judged, summary))
 
     md.append("\n---\n*Số liệu trong file này được tính lại từ kết quả thô bằng `src/evaluation/metrics.py`; không chỉnh tay.*\n")
     return "\n".join(md), summary
