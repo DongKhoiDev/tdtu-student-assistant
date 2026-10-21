@@ -327,6 +327,8 @@ def _run(
         "timings_ms": timings,
         "understood": understood,
         "model_used": model_used,
+        "rule_type": rule_fact.get("rule_type") if rule_fact else None,
+        "guard": rule_fact.get("llm_guard") if rule_fact else None,   # {action, verified, problems, raw_answer} hoặc None
     }
     if gen_info.get("fallback_from"):
         result["model_fallback_from"] = gen_info["fallback_from"]
