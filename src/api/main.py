@@ -121,6 +121,10 @@ def ask_endpoint(req: QueryRequest):
             config=result.get("config", "?"),
             processing_time_ms=result.get("processing_time_ms", 0),
             understood=result.get("understood"),
+            model_used=result.get("model_used", ""),
+            timings_ms=result.get("timings_ms"),
+            rule_type=result.get("rule_type"),
+            guard=result.get("guard"),
         )
 
     except Exception as e:

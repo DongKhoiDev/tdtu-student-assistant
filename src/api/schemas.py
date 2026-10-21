@@ -51,6 +51,10 @@ class QueryResponse(BaseModel):
     config: str = Field("B", description="Config thí nghiệm: A/B/C/D")
     processing_time_ms: int = Field(0, description="Thời gian xử lý (ms)")
     understood: dict | None = Field(None, description="Tham số Rule Engine đã hiểu từ câu hỏi (nếu là câu hỏi tính toán)")
+    model_used: str = Field("", description="Model Ollama thực sự đã dùng (có thể khác cấu hình nếu fallback)")
+    timings_ms: dict | None = Field(None, description="Thời gian từng bước của pipeline (ms)")
+    rule_type: str | None = Field(None, description="Loại tính toán của Rule Engine nếu có")
+    guard: dict | None = Field(None, description="Kết quả Rule Guard: action keep/append/replace, problems, raw_answer của LLM")
 
 
 class HealthResponse(BaseModel):

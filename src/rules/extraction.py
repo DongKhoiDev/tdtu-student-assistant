@@ -302,12 +302,14 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
             params["gpa"] = float(gpa_match.group(1).replace(',', '.'))
         else:
             # GPA ngoài từ khóa (thang 10 hoặc 4): chỉ nhận số thập phân ("8.65"),
-            # không nhận số nguyên tự do như "tháng 10", "5 năm", "24 tuổi"
-            for raw in re.findall(r'\d+[.,]\d+', q):
-                n = float(raw.replace(',', '.'))
-                if 2.0 <= n <= 10.0 and n != params.get("retake_credits") and n != params.get("total_credits") and n != params.get("drl"):
-                    params["gpa"] = n
-                    break
+            # không nhận số nguyên tự do như "tháng 10", "5 năm", "24 tuổi". Câu phải nhắc tới điểm/GPA, nếu không
+            # số thập phân có thể là kết quả sinh viên tự tính ("5% của 145 là 7,25 tín chỉ") chứ không phải ĐTBTL.
+            if re.search(r"gpa|đtb|tbtl|điểm|tích\s*l\w{1,2}y|học lực|xếp loại", question.lower()):
+                for raw in re.findall(r'\d+[.,]\d+', q):
+                    n = float(raw.replace(',', '.'))
+                    if 2.0 <= n <= 10.0 and n != params.get("retake_credits") and n != params.get("total_credits") and n != params.get("drl"):
+                        params["gpa"] = n
+                        break
 
         # 5. Kỷ luật
         for pen in ["buộc thôi học", "đình chỉ", "cảnh cáo", "khiển trách"]:
