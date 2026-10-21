@@ -25,6 +25,7 @@ from src.core.conversation import check_conversational_intent
 from src.core.query import contextualize_query, filter_irrelevant_contexts
 from src.core.retrieval import retrieve_context
 from src.core.sources import _build_rule_engine_sources, build_sources
+from src.core.text_utils import normalize_math_delimiters
 
 logger = logging.getLogger(__name__)
 
@@ -279,6 +280,7 @@ def _run(
             info=gen_info,
         )
         timings["generation_ms"] = _ms_since(t_step)
+        raw_answer = normalize_math_delimiters(raw_answer)   # \( \) \[ \] -> $ $$ (khớp bộ hiển thị và bộ chấm điểm)
         answer = raw_answer
         if rule_fact and rule_context:
             t_step = time.perf_counter()
