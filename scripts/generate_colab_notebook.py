@@ -67,7 +67,9 @@ except Exception as e:
 # 3. Dọn dẹp thư mục cũ và clone mã nguồn mới nhất từ GitHub
 !rm -rf /content/tdtu-student-assistant
 print("\\n⏳ Đang clone mã nguồn từ GitHub với Token xác thực...")
-!git clone https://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@github.com/DongKhoiDev/tdtu-student-assistant.git /content/tdtu-student-assistant
+from google.colab import userdata
+GITHUB_TOKEN = userdata.get('GITHUB_TOKEN')  # Colab Secrets (Add new secret), khong dan token vao day
+!git clone https://{GITHUB_TOKEN}@github.com/DongKhoiDev/tdtu-student-assistant.git /content/tdtu-student-assistant
 
 %cd /content/tdtu-student-assistant
 
@@ -190,7 +192,8 @@ else:
     else:
         # 3. Fallback: Dùng Unsloth hợp nhất LoRA Adapter từ Hugging Face Hub
         print("ℹ️ Không tìm thấy GGUF trên Google Drive. Tiến hành hợp nhất LoRA qua Unsloth (~15-20 phút)...")
-        HF_TOKEN = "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"
+        from google.colab import userdata
+        HF_TOKEN = userdata.get('HF_TOKEN')  # Colab Secrets
         ADAPTER_REPO = "decoyy/qwen2.5-7b-tdtu-lora"
         OUTPUT_DIR = "/content/qwen2.5-tdtu-model"
 
@@ -373,7 +376,8 @@ from huggingface_hub import hf_hub_download
 test_path = Path("data/processed/qa/test_manual.jsonl")
 test_path.parent.mkdir(parents=True, exist_ok=True)
 
-HF_TOKEN = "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"
+from google.colab import userdata
+HF_TOKEN = userdata.get('HF_TOKEN')  # Colab Secrets
 DATASET_REPO = "decoyy/tdtu-student-qa"
 
 # Tự động nạp bộ test từ repo hoặc Google Drive
