@@ -212,7 +212,7 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
             courses = []
             for m in course_matches:
                 raw_name = m.group("course").strip(" :,;")
-                clean_name = re.sub(r'^(?:học kỳ này\s+)?(?:em\s+)?(?:học\s+)?(?:\d+\s+môn\s*[:\s]*)?', '', raw_name, flags=re.IGNORECASE).strip(" :,;")
+                clean_name = re.sub(r'^(?:(?:học )?kỳ này\s+|kỳ vừa rồi\s+)?(?:em\s+)?(?:có\s+|học\s+)?(?:các\s+)?(?:\d+\s+)?(?:môn(?!\s*học)\s*[:\s]*)?', '', raw_name, flags=re.IGNORECASE).strip(" :,;")
                 tc = int(m.group("credits"))
                 grade_str = (m.group("grade") or m.groupdict().get("grade2") or "").strip().upper().replace(",", ".")
                 courses.append({"course": clean_name, "credits": tc, "grade": grade_str})

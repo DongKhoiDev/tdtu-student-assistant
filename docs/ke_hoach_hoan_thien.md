@@ -114,6 +114,8 @@ archive/               # đổi tên từ bin/; thêm src/frontend (Streamlit c�
 
 ### P4. Fine-tune lại (trên A100) · khoảng 2–3 ngày
 
+> **Cập nhật 2026-10-25:** dữ liệu v2 (`scripts/build_finetune_data.py`) và notebook (`notebooks/06_qlora_finetuning_v2_rag.ipynb`) đã xong; còn chạy train 7B và 3B trên A100. Khi dựng dữ liệu đã tìm và sửa thêm một lỗi Rule Guard: ĐTB/ĐRL chưa chạm ngưỡng học bổng nào bị ghi "ĐẠT HỌC BỔNG LOẠI None".
+
 Làm theo [`finetune_todo.md`](finetune_todo.md). Tóm tắt:
 - Câu trả lời có cấu trúc (Kết luận / Số liệu / Căn cứ), xưng "em", nhãn đúng sau P0.
 - **Train có ngữ cảnh RAG** (dựng bằng `build_chat_messages`), trộn 20–30% mẫu không ngữ cảnh, `max_seq_length = 4096`, chỉ tính loss phần trả lời.
