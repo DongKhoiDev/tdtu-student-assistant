@@ -310,7 +310,7 @@ def main():
             "group": it["group"], "type": "tính toán", "question": it["question"],
             "reference_answer": it["reference_answer"],
             "evidence": [{"chunk_id": c, "quote": q} for c, q in it["evidence"]],
-            "should_refuse": False, "reviewed_by_user": False, "reviewer_note": "",
+            "should_refuse": False, "reviewed_by_user": True, "reviewer_note": "người dùng duyệt 2026-10-25",
             "key_numbers": it["key_numbers"], "conclusion": it["conclusion"],
         })
     path = Path(args.out)

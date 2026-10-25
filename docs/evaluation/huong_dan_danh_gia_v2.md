@@ -8,6 +8,8 @@ python scripts/build_test_v2.py          # -> data/eval/test_v2.jsonl (76 câu t
 ```
 
 ## 2. Chạy 4 cấu hình (A/B/C/D)
+> Bộ test đầy đủ = `test_v2.jsonl` (76 câu thật) + `test_v2_calc.jsonl` (40 câu tính toán): truyền `--test data/eval/test_v2.jsonl data/eval/test_v2_calc.jsonl`. Trên Colab dùng sẵn `notebooks/07_danh_gia_v2_a100.ipynb`.
+
 Trên máy có Ollama và vector store (chậm: ≈1,5–2,5 phút/câu trên GTX 1650):
 ```bash
 python scripts/run_eval.py --configs A B C D --out data/eval/raw_results_v2_gtx1650.jsonl --label gtx1650-q4
@@ -65,6 +67,6 @@ hành động Rule Guard, độ trễ p50/p90. LaTeX được bỏ trước khi 
 BLEU/ROUGE/BERTScore chỉ là thước đo phụ.
 
 ## Giới hạn cần nêu trong báo cáo
-- Đáp án chuẩn do AI soạn từ chunk, người duyệt mới xem 10 câu (cột `reviewed_by_user`).
+- Đáp án chuẩn do AI soạn từ chunk; người dùng đã duyệt cả 76 câu của `test_v2` và 40 câu của `test_v2_calc` (2026-10-25, cột `reviewed_by_user`). Nên nêu rõ trong báo cáo: duyệt bởi một người, chưa có người thứ hai.
 - Câu hỏi thật chưa ẩn danh hoàn toàn nên bộ test không công khai.
 - Bộ test có ít câu tính toán; độ đúng tính toán xem thêm ở `scripts/eval_rule_engine.py` (64 ca).
