@@ -64,7 +64,9 @@ def test_cac_muc_ablation_tang_dan_thanh_phan():
     assert levels[5]["options"] == {"hybrid": True, "rerank": True, "rule_engine": True, "guard": True}
     ft = run_eval.resolve_config("L3-ft")
     assert ft["use_finetuned"] is True and ft["options"] == levels[3]["options"]
-    assert run_eval.resolve_config("D")["options"] is None
+    # A/B/C/D là hệ thống đầy đủ như L5 (có reranker), không phụ thuộc rerank trong config.yaml
+    for name in "ABCD":
+        assert run_eval.resolve_config(name)["options"] == levels[5]["options"]
     with pytest.raises(ValueError):
         run_eval.resolve_config("L9")
 
