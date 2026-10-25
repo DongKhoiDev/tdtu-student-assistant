@@ -106,12 +106,12 @@ def hardware_info() -> Dict[str, Any]:
     return info
 
 
-def build_meta(args, test_path: Path, cfg: Dict) -> Dict[str, Any]:
+def build_meta(args, test_paths: List[Path], cfg: Dict) -> Dict[str, Any]:
     return {
         "_meta": {
             "created": datetime.now().isoformat(timespec="seconds"),
-            "test_file": str(test_path.name),
-            "test_sha256": _sha256(test_path),
+            "test_file": " + ".join(p.name for p in test_paths),
+            "test_sha256": "+".join(_sha256(p) for p in test_paths),
             "git_commit": _run(["git", "rev-parse", "--short", "HEAD"]),
             "git_dirty": bool(_run(["git", "status", "--porcelain", "--untracked-files=no"])),
             "mode": f"http:{args.base_url}" if args.base_url else "in-process",
@@ -184,7 +184,8 @@ def evaluate_one(item: Dict, config: str, args) -> Dict:
 
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--test", default=str(ROOT / "data/test_v2.jsonl"))
+    ap.add_argument("--test", nargs="+", default=[str(ROOT / "data/eval/test_v2.jsonl")],
+                    help="một hoặc nhiều file JSONL (ví dụ test_v2.jsonl test_v2_calc.jsonl)")
     ap.add_argument("--configs", nargs="+", default=["A", "B", "C", "D"],
                     help="A B C D và/hoặc mức ablation L0..L5 (thêm -ft để dùng model fine-tuned, ví dụ L3-ft)")
     ap.add_argument("--out", required=True)
@@ -204,8 +205,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     sys.path.insert(0, str(ROOT))
     from src.common.io_utils import load_config
 
-    test_path = Path(args.test)
-    items = load_test(test_path)
+    test_paths = [Path(p) for p in args.test]
+    items = [i for p in test_paths for i in load_test(p)]
     if args.types:
         items = [i for i in items if i.get("type") in args.types]
     if args.limit:
@@ -216,7 +217,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     done = load_done(out_path)
     if not out_path.exists() or out_path.stat().st_size == 0:
         with open(out_path, "w", encoding="utf-8") as f:
-            f.write(json.dumps(build_meta(args, test_path, load_config(str(ROOT / "configs/config.yaml"))), ensure_ascii=False) + "\n")
+            f.write(json.dumps(build_meta(args, test_paths, load_config(str(ROOT / "configs/config.yaml"))), ensure_ascii=False) + "\n")
 
     todo = [(it, c) for c in args.configs for it in items if (it["id"], c) not in done]
     print(f"{len(items)} câu × {len(args.configs)} cấu hình; đã có {len(done)}; còn {len(todo)} lượt chạy.", flush=True)

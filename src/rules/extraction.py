@@ -14,7 +14,7 @@ _CREDIT_UNIT = r"(?:tín chỉ|tín|tc)"
 
 
 # Chữ đệm được phép nằm giữa từ khóa và con số: "GPA của em là 8.5", "rèn luyện chỉ 82"
-_FILLER = r"(?:\s|:|=|của|em|mình|là|đạt|được|chỉ|khoảng|tầm|có|toàn khóa|tích lũy|học kỳ|hk|này|nay|năm nay|hiện tại|vừa rồi)*"
+_FILLER = r"(?:\s|:|=|của|em|mình|là|đạt|được|chỉ|khoảng|tầm|có|toàn khóa|tích lũy|học kỳ|hk|này|nay|năm nay|hiện tại|hiện giờ|bây giờ|hiện nay|vừa rồi)*"
 # Số đi kèm đơn vị này KHÔNG phải điểm: "suốt 4 năm", "24 tuổi", "lần 3"
 _NOT_A_SCORE_UNIT = rf"(?:{_CREDIT_UNIT}|năm|tháng|ngày|tuổi|lần|đợt|buổi|môn|tuần|học kỳ|hk)\b"
 
@@ -82,30 +82,37 @@ def _detect_gpa_projection(q: str, question: str) -> Optional[Dict[str, Any]]:
     """
     if any(kw in q for kw in ("hạ bậc", "học bổng", "cảnh báo", "thôi học", "rèn luyện")):
         return None
-    m_cur = re.search(rf"{_TICHLUY}\s*(?:được|đủ)?\s*(\d+)\s*{_CREDIT_UNIT}", q) or re.search(rf"(\d+)\s*{_CREDIT_UNIT}\s*{_TICHLUY}", q)
-    if not m_cur:
-        return None
-    cur_credits = float(m_cur.group(1))
     cur_gpa = _number_near(
-        q, rf"điểm trung bình {_TICHLUY}|đtbtl|đtb {_TICHLUY}|gpa {_TICHLUY}|điểm {_TICHLUY}|gpa", 0, 10)
+        q, rf"điểm trung bình {_TICHLUY}|đtbtl|đtb {_TICHLUY}|gpa {_TICHLUY}|điểm {_TICHLUY}|gpa|đtb|điểm trung bình|\bđang", 0, 10)
     if cur_gpa is None:
         return None
+    m_cur = re.search(rf"{_TICHLUY}\s*(?:được|đủ)?\s*(\d+)\s*{_CREDIT_UNIT}", q) or re.search(rf"(\d+)\s*{_CREDIT_UNIT}\s*{_TICHLUY}", q)
+    if not m_cur:
+        # Không nói "tích lũy" nhưng số tín chỉ đứng ngay sau ĐTBTL: "ĐTBTL 6.89 với 147 tín chỉ", "8.50 sau 110 tín chỉ"
+        m_cur = re.search(rf"{_NUM}\s*(?:,|với|và|sau|trên|qua)?\s*(\d+)\s*{_CREDIT_UNIT}", q)
+        if not m_cur or float(m_cur.group(1).replace(",", ".")) != cur_gpa:
+            return None
+        cur_credits = float(m_cur.group(2))
+    else:
+        cur_credits = float(m_cur.group(1))
 
     new = None
     patterns = (
         # "vừa xong môn TSNN và được 8.0, môn này là 5 tín chỉ"
         (rf"(?:vừa|mới)\s+(?:thực hiện\s+)?(?:xong|thi|học|hoàn thành)[^.\n]{{0,60}}?(?:được|đạt|điểm)\s*{_NUM}[^.\n]{{0,40}}?(\d+)\s*{_CREDIT_UNIT}", "grade_first"),
         # "kỳ này học 15 tín chỉ và đạt 9.0" / "môn TSNN 5 tín chỉ được 8"
-        (rf"(?:học|đăng ký|thêm|môn[^,.\n]{{0,25}}?)\s*(\d+)\s*{_CREDIT_UNIT}[^.\n]{{0,25}}?(?:được|đạt|điểm(?:\s*trung bình)?)\s*{_NUM}", "credits_first"),
+        # "học thêm 20 tín chỉ, nếu được trung bình 9.0" / "nếu 12 tín chỉ này được 9.5"
+        (rf"(?:học|đăng ký|thêm|nếu|môn[^,.\n]{{0,25}}?)\s*(\d+)\s*{_CREDIT_UNIT}[^.\n]{{0,25}}?(?:được|đạt|điểm)(?:\s*trung bình)?\s*{_NUM}", "credits_first"),
     )
+    new_span = None
     for pat, order in patterns:
         for m in re.finditer(pat, q):
             if order == "grade_first":
-                grade, credits = float(m.group(1).replace(",", ".")), float(m.group(2))
+                grade, credits, g_idx = float(m.group(1).replace(",", ".")), float(m.group(2)), 1
             else:
-                credits, grade = float(m.group(1)), float(m.group(2).replace(",", "."))
+                credits, grade, g_idx = float(m.group(1)), float(m.group(2).replace(",", ".")), 2
             if credits != cur_credits and 0 < credits <= 30 and 0 <= grade <= 20:
-                new = (credits, grade)
+                new, new_span = (credits, grade), m.span(g_idx)
                 break
         if new:
             break
@@ -119,6 +126,13 @@ def _detect_gpa_projection(q: str, question: str) -> Optional[Dict[str, Any]]:
     tm = re.search(rf"(?:kéo|nâng|đưa|tăng|lên|đạt)[^\n?]{{0,40}}?\blên\s*{_NUM}", q)
     if tm:
         params["target"] = float(tm.group(1).replace(",", "."))
+    else:
+        # Mục tiêu ở cuối câu hỏi: "có lên 8.0 không", "còn giữ được trên 8.0", "có đạt 7.0 không", "còn từ 8.0"
+        # (bỏ số vừa được hiểu là điểm môn mới)
+        cands = [c for c in re.finditer(rf"(?:\blên|\bđạt|\btrên|\btừ)\s*{_NUM}(?!\s*(?:{_CREDIT_UNIT}|%))", q)
+                 if c.start(1) != new_span[0] and 0 < float(c.group(1).replace(",", ".")) <= 10]
+        if cands:
+            params["target"] = float(cands[-1].group(1).replace(",", "."))
     pc = re.search(rf"tổng\s+(?:số\s+)?tín(?:\s*chỉ)?\s*(?:{_TICHLUY})?[^\d\n]{{0,15}}(\d+)", q)
     if pc and float(pc.group(1)) != cur_credits:
         params["program_credits"] = float(pc.group(1))
@@ -166,18 +180,41 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
     # Không áp dụng cho các câu hỏi về tốt nghiệp / hạ bậc
     is_grad_query = any(kw in q for kw in ["tốt nghiệp", "xét tốt nghiệp", "hạ bậc", "hạng tốt nghiệp", "loại tốt nghiệp"])
     if not is_grad_query:
+        # Điểm đứng sau "điểm/đạt/được/:" hoặc đứng trơn sau số tín chỉ (khi đó phải là số thập phân hoặc điểm chữ có dấu +)
         course_matches = list(re.finditer(
-            r'(?P<course>[^,;()]+?)\s*\(?\s*(?P<credits>\d+)\s*(?:tín chỉ|tín|tc)[^\w\n]*?(?:điểm|đạt|:)\s*(?P<grade>[A-Fa-f][+]|\b[A-Fa-f]\b|\b10(?:\.0)?\b|\b[0-9](?:[.,]\d+)?\b)\s*\)?',
+            r'(?P<course>[^,;()]+?)\s*\(?\s*(?P<credits>\d+)\s*(?:tín chỉ|tín|tc)[^\w\n]*?'
+            r'(?:(?:điểm|đạt|được|:)\s*(?P<grade>[A-Fa-f][+]|\b[A-Fa-f]\b|\b10(?:\.0)?\b|\b[0-9](?:[.,]\d+)?\b)'
+            r'|(?P<grade2>[A-Fa-f][+]|\b10[.,]\d+\b|\b\d[.,]\d+\b))\s*\)?',
             question,
             re.IGNORECASE
         ))
+        # "5 tín chỉ môn Cơ sở dữ liệu được 7.8, 3 tín chỉ môn Mạng máy tính được 8.4"
+        credits_first = list(re.finditer(
+            r'(?P<credits>\d+)\s*(?:tín chỉ|tín|tc)\s*môn\s+(?P<course>[^,;.()\d]+?)\s*(?:điểm|đạt|được|:)\s*(?P<grade>\d{1,2}(?:[.,]\d+)?)',
+            question, re.IGNORECASE))
+        if len(credits_first) >= 2 and len(credits_first) > len(course_matches):
+            course_matches = credits_first
+        # "3 môn 3 tín chỉ mỗi môn, điểm lần lượt 8.0, 7.0 và 5.0"
+        each = re.search(
+            r'(\d+)\s*môn[^.\n]*?(\d+)\s*(?:tín chỉ|tín|tc)\s*(?:mỗi|một)\s*môn[^.\n]*?(?:lần lượt|là|:)\s*(\d+(?:[.,]\d+)?(?:\s*(?:,|và)\s*\d+(?:[.,]\d+)?)+)',
+            q)
+        if each and not course_matches:
+            grades = re.findall(r'\d+(?:[.,]\d+)?', each.group(3))
+            if len(grades) == int(each.group(1)):
+                courses = [{"course": f"Môn {i}", "credits": int(each.group(2)), "grade": g.replace(",", ".")}
+                           for i, g in enumerate(grades, 1)]
+                return {
+                    "rule_type": "gpa_calculation",
+                    "params": {"courses": courses, "raw_question": question},
+                    "raw_question": question,
+                }
         if len(course_matches) >= 2 or (course_matches and any(kw in q for kw in ["tính giúp", "học kỳ", "đtbhk", "hệ 4", "thang 4", "điểm trung bình"])):
             courses = []
             for m in course_matches:
                 raw_name = m.group("course").strip(" :,;")
                 clean_name = re.sub(r'^(?:học kỳ này\s+)?(?:em\s+)?(?:học\s+)?(?:\d+\s+môn\s*[:\s]*)?', '', raw_name, flags=re.IGNORECASE).strip(" :,;")
                 tc = int(m.group("credits"))
-                grade_str = m.group("grade").strip().upper()
+                grade_str = (m.group("grade") or m.groupdict().get("grade2") or "").strip().upper().replace(",", ".")
                 courses.append({"course": clean_name, "credits": tc, "grade": grade_str})
             if courses:
                 return {
@@ -334,7 +371,7 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
     score_numbers = _extract_numbers(q_scores)
     # Câu hỏi ngầm về hệ quả của điểm học kỳ: "học kỳ 1 em được 0.9 điểm trung bình thì sao ạ?"
     implicit_warning = bool(
-        re.search(r'(?<!\w)(?:học kỳ|kỳ|hk)\s*(?:thứ\s*)?(?:\d+|nhất|một|hai|ba|tư|bốn|đầu)', q)
+        re.search(r'(?<!\w)(?:học kỳ|kỳ|hk)\s*(?:thứ\s*)?(?:\d+(?!\d|[.,]\d)|nhất|một|hai|ba|tư|bốn|đầu)', q)
         and re.search(r'điểm trung bình|đtbhk|đtb', q)
         and re.search(r'thì sao|có sao (?:không|ko)|có bị (?:gì|sao)|ảnh hưởng gì|có ổn (?:không|ko)', q)
     )
@@ -343,7 +380,8 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
         params: Dict[str, Any] = {"raw_question": question}
 
         # 1. Phát hiện học kỳ (semester), kể cả "học kỳ thứ 3"
-        sem_match = re.search(r'(?<!\w)(?:học kỳ|kỳ|hk)\s*(?:thứ\s*)?(\d+|nhất|một|hai|ba|tư|bốn|đầu(?: tiên)?)', q)
+        # "học kỳ 2.50" là điểm 2.50, không phải học kỳ 2
+        sem_match = re.search(r'(?<!\w)(?:học kỳ|kỳ|hk)\s*(?:thứ\s*)?(\d+(?!\d|[.,]\d)|nhất|một|hai|ba|tư|bốn|đầu(?: tiên)?)', q)
         if sem_match:
             s_val = sem_match.group(1).lower()
             word_to_sem = {"nhất": 1, "một": 1, "đầu": 1, "đầu tiên": 1, "hai": 2, "ba": 3, "tư": 4, "bốn": 4}
@@ -361,7 +399,9 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
                 params["year"] = year
 
         # 3. Làm sạch chuỗi trước khi trích xuất điểm để tránh ăn nhầm số thứ tự kỳ/năm
-        clean_q = re.sub(r'(?<!\w)(?:học kỳ|kỳ|hk)\s*(?:thứ\s*)?(\d+|nhất|một|hai|ba|tư|bốn|đầu(?: tiên)?)', '', q, flags=re.IGNORECASE)
+        clean_q = re.sub(r'(?<!\w)(?:học kỳ|kỳ|hk)\s*(?:thứ\s*)?(\d+(?!\d|[.,]\d)|nhất|một|hai|ba|tư|bốn|đầu(?: tiên)?)', '', q, flags=re.IGNORECASE)
+        # Nhãn thang điểm ("hệ 4", "thang 10") không phải điểm: "điểm trung bình (hệ 4) 1.95"
+        clean_q = re.sub(r'(?:hệ|thang(?: điểm)?)\s*(?:4|10)(?![\d.,]\d)\b', ' ', clean_q)
         clean_q = re.sub(r'(?:năm|năm thứ)\s*(\d+|nhất|một|hai|ba|tư|bốn)', '', clean_q, flags=re.IGNORECASE)
 
         # Bắt điểm âm (Adversarial Anomaly)
