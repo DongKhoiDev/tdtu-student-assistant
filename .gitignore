@@ -16,6 +16,10 @@ data/processed/*
 data/processed/qa/backup/
 data/vector_store/
 data/feedback/
+# Bộ câu tính toán sinh tự động (không chứa dữ liệu thật) được commit; test_v2.jsonl (câu hỏi thật) thì không
+!data/eval/
+data/eval/*
+!data/eval/test_v2_calc.jsonl
 bin/
 
 # Models (File lớn ~4.8GB KHÔNG đưa lên GitHub)
