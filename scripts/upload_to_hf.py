@@ -65,7 +65,7 @@ def main():
     parser.add_argument("--upload-dataset", action="store_true", help="Upload QA dataset")
     parser.add_argument("--upload-all", action="store_true", help="Upload both model & dataset")
     parser.add_argument("--private", action="store_true", help="Make repos private")
-    parser.add_argument("--token", default=os.getenv("HF_TOKEN", "***REMOVED***"), help="Hugging Face API token")
+    parser.add_argument("--token", default=os.getenv("HF_TOKEN"), help="Hugging Face API token")
     args = parser.parse_args()
 
     api = HfApi(token=args.token)
