@@ -102,6 +102,10 @@ def build_rule_context(rule_fact: Dict) -> Dict:
         if disq:
             summary_lines.append("- Điều kiện: KHÔNG ĐỦ ĐIỀU KIỆN (do không đạt tiêu chuẩn về tín chỉ hoặc kỷ luật/ĐRL)")
             summary_lines.append("- KẾT LUẬN CUỐI CÙNG: KHÔNG ĐẠT HỌC BỔNG")
+        elif not tier:
+            # Không vi phạm điều kiện chung nhưng ĐTB/ĐRL chưa chạm ngưỡng của loại nào (matched=False)
+            summary_lines.append("- Điều kiện: ĐTB hoặc điểm rèn luyện chưa đạt ngưỡng tối thiểu của bất kỳ loại học bổng nào")
+            summary_lines.append("- KẾT LUẬN CUỐI CÙNG: KHÔNG ĐẠT HỌC BỔNG")
         else:
             summary_lines.append(f"- Xếp loại học bổng: {tier}")
             summary_lines.append(f"- KẾT LUẬN CUỐI CÙNG: ĐẠT HỌC BỔNG LOẠI {tier}")
@@ -310,7 +314,8 @@ def check_boolean_verdict(answer: str, fact: Dict) -> Tuple[bool, Optional[str]]
         return True, None
 
     elif rule_type == "scholarship":
-        disqualified = bool(fact.get("disqualified"))
+        # matched=False: không vi phạm điều kiện chung nhưng ĐTB/ĐRL chưa chạm ngưỡng loại nào -> cũng là KHÔNG được học bổng
+        disqualified = bool(fact.get("disqualified")) or fact.get("matched") is False
         said_not_eligible = bool(re.search(r"(không|chưa)\s+(đủ|đạt|được)\s+(điều\s+kiện|tiêu\s+chuẩn|nhận|học\s+bổng)", a))
         said_eligible = bool(re.search(r"(được|đạt)\s+(nhận\s+)?học\s+bổng", a)) and not said_not_eligible
 

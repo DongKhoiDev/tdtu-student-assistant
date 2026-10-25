@@ -77,6 +77,17 @@ class TestRuleGuard(unittest.TestCase):
         ok = "Bạn không đủ điều kiện vì chỉ đăng ký 12 tín chỉ, dưới mức tối thiểu 14."
         self.assertEqual(verify_rule_answer(ok, fact), [])
 
+    def test_scholarship_below_every_threshold_is_not_eligible(self):
+        """ĐRL 60 < 65: không vi phạm điều kiện chung nhưng cũng không đạt loại nào (matched=False)."""
+        fact = _fact("Em GPA 8.1, rèn luyện 60, đăng ký 15 tín chỉ, có học bổng không?")
+        self.assertFalse(fact["matched"])
+        self.assertFalse(fact.get("disqualified"))
+        text = build_rule_context(fact)["text"]
+        self.assertIn("KẾT LUẬN CUỐI CÙNG: KHÔNG ĐẠT HỌC BỔNG", text)
+        self.assertNotIn("ĐẠT HỌC BỔNG LOẠI", text)
+        self.assertTrue(verify_rule_answer("Em được nhận học bổng loại Giỏi.", fact))
+        self.assertEqual(verify_rule_answer("Em chưa đủ điều kiện vì điểm rèn luyện 60 chưa đạt mức tối thiểu 65.", fact), [])
+
     def test_anomaly_bypasses_llm(self):
         fact = _fact(Q_ANOMALY)
         self.assertTrue(should_bypass_llm(fact))
