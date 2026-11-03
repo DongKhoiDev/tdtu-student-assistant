@@ -25,7 +25,7 @@ from src.core.conversation import check_conversational_intent
 from src.core.query import contextualize_query, filter_irrelevant_contexts
 from src.core.retrieval import retrieve_context
 from src.core.sources import _build_rule_engine_sources, build_sources
-from src.core.text_utils import normalize_math_delimiters
+from src.core.text_utils import clean_answer, normalize_math_delimiters
 
 logger = logging.getLogger(__name__)
 
@@ -263,6 +263,10 @@ def _run(
                 if target["model"] != target["requested"]:
                     gen_info.setdefault("fallback_from", target["requested"])
                 answer = "".join(streamed_tokens)
+                cleaned = clean_answer(answer)
+                if cleaned != answer:
+                    yield {"type": "replace", "content": cleaned}
+                    answer = cleaned
                 if rule_fact and rule_context and opts["guard"]:
                     t_step = time.perf_counter()
                     guard = apply_rule_guard(answer, rule_fact)
@@ -293,6 +297,7 @@ def _run(
         )
         timings["generation_ms"] = _ms_since(t_step)
         raw_answer = normalize_math_delimiters(raw_answer)   # \( \) \[ \] -> $ $$ (khớp bộ hiển thị và bộ chấm điểm)
+        raw_answer = clean_answer(raw_answer)
         answer = raw_answer
         if rule_fact and rule_context and opts["guard"]:
             t_step = time.perf_counter()
