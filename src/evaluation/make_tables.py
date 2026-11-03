@@ -20,10 +20,12 @@ from typing import Dict, Iterable, List, Optional, Tuple
 from src.evaluation import metrics, stats
 
 CONFIG_ORDER = ["A", "B", "C", "D"]
-ABLATION_ORDER = ["L0", "L1", "L2", "L3", "L4", "L5", "L0-ft", "L1-ft", "L2-ft", "L3-ft", "L4-ft", "L5-ft"]
+_LEVELS = [f"L{i}" for i in range(8)]
+ABLATION_ORDER = _LEVELS + [f"{c}-ft" for c in _LEVELS]
 CONFIG_NAME = {"A": "A · Base, không RAG", "B": "B · Base + RAG", "C": "C · Fine-tuned, không RAG", "D": "D · Fine-tuned + RAG",
                "L0": "L0 · LLM thuần", "L1": "L1 · + RAG dense", "L2": "L2 · + Hybrid BM25", "L3": "L3 · + Reranker",
-               "L4": "L4 · + Rule Engine", "L5": "L5 · + Rule Guard (đầy đủ)"}
+               "L4": "L4 · + Rule Engine", "L5": "L5 · + Rule Guard", "L6": "L6 · + Doc Grader",
+               "L7": "L7 · + Tự kiểm tra (đề xuất)"}
 
 
 def config_name(c: str) -> str:
@@ -120,7 +122,7 @@ def _qvals(rows: List[Dict], key: str) -> Dict[str, float]:
 def _pairs(present: List[str]) -> List[Tuple[str, str]]:
     wanted = [("A", "B"), ("C", "D"), ("A", "C"), ("B", "D")]
     for suffix in ("", "-ft"):
-        chain = [f"L{i}{suffix}" for i in range(6)]
+        chain = [f"{c}{suffix}" for c in _LEVELS]
         wanted += list(zip(chain, chain[1:]))
     wanted.append(("L5", "L5-ft"))
     return [(a, b) for a, b in wanted if a in present and b in present]
@@ -134,6 +136,17 @@ def _stats_sections(by_cfg, configs, ablation, judged, summary) -> List[str]:
         out.append("\n## 5. Ablation: thêm dần từng thành phần\n")
         out.append(md_table(["Mức"] + [h for _, h, _ in MAIN_COLUMNS],
                             [[config_name(c)] + [_fmt(summary["by_config"][c][k], kind) for k, _, kind in MAIN_COLUMNS] for c in ablation]))
+        agentic = [c for c in ablation if summary["by_config"][c]["grader_verdicts"]]
+        if agentic:
+            out.append("\n### Doc Grader và tự kiểm tra\n")
+            out.append(md_table(
+                ["Mức", "CORRECT", "AMBIGUOUS", "INCORRECT", "UNVERIFIED", "Viết lại truy vấn", "Độ chính xác (đoạn giữ)",
+                 "Độ bao phủ (chunk chuẩn)", "Tự kiểm tra viết lại"],
+                [[config_name(c)] + [str(s["grader_verdicts"].get(v, 0)) for v in ("CORRECT", "AMBIGUOUS", "INCORRECT", "UNVERIFIED")]
+                 + [_fmt(s[k], "pct") for k in ("grader_rewrite_rate", "grader_precision", "grader_recall", "reflection_rewrite_rate")]
+                 for c in agentic for s in [summary["by_config"][c]]]))
+            out.append("\n> Độ chính xác / độ bao phủ so với chunk chuẩn, chỉ tính trên các ứng viên đã đưa vào Doc Grader "
+                       "(không tính lỗi của bước truy xuất). UNVERIFIED = LLM trả JSON hỏng, giữ đoạn theo thứ hạng rerank.")
 
     out.append("\n## 6. Khoảng tin cậy 95% (bootstrap theo câu, 5000 lần)\n")
     rows = []

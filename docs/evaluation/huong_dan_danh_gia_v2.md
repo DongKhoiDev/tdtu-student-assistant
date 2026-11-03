@@ -24,7 +24,7 @@ python scripts/run_eval.py --base-url https://<địa-chỉ-backend> --configs A
 - Đo độ trễ riêng trên GTX 1650: `--types "tính toán" --limit 20 --label gtx1650-latency` (mặc định có 1 câu khởi động).
 
 ### Ablation study (bóc dần từng thành phần)
-Các mức `L0`…`L5` (thêm `-ft` để dùng model fine-tuned, ví dụ `L5-ft`):
+Các mức `L0`…`L7` (thêm `-ft` để dùng model fine-tuned, ví dụ `L5-ft`):
 
 | Mức | Thành phần |
 |---|---|
@@ -33,14 +33,30 @@ Các mức `L0`…`L5` (thêm `-ft` để dùng model fine-tuned, ví dụ `L5-f
 | L2 | + Hybrid (dense + BM25, RRF) |
 | L3 | + Reranker (bge-reranker-v2-m3; lần đầu tải ≈2 GB) |
 | L4 | + Rule Engine (số liệu tính sẵn trong prompt) |
-| L5 | + Rule Guard = hệ thống đầy đủ |
+| L5 | + Rule Guard (hệ thống trước khi có agentic, = A/B/C/D) |
+| L6 | + Doc Grader (chấm 15 đoạn, giữ ≤ 5) + viết lại truy vấn 1 lần khi thiếu căn cứ + quy tắc theo chủ đề |
+| L7 | + Tự kiểm tra câu tra cứu (sai thì viết lại 1 lần) = hệ thống đề xuất |
 
 ```bash
-python scripts/run_eval.py --configs L0 L1 L2 L3 L4 L5 --out data/eval/raw_results_v2_ablation_base.jsonl --label a100-ablation-base
+python scripts/run_eval.py --configs L0 L1 L2 L3 L4 L5 L6 L7 --out data/eval/raw_results_v2_ablation_base.jsonl --label a100-ablation-base
 python scripts/run_eval.py --configs L5-ft L0-ft --out data/eval/raw_results_v2_ablation_ft.jsonl --label a100-ablation-ft
 ```
 Cấu hình A/B/C/D vẫn như cũ (lưu ý A và C vẫn có Rule Engine; L0 mới là LLM thuần).
-Công tắc truyền qua `options` của `rag_pipeline` / `/api/ask`: `hybrid`, `rerank`, `rule_engine`, `guard`.
+Công tắc truyền qua `options` của `rag_pipeline` / `/api/ask`: `hybrid`, `rerank`, `rule_engine`, `guard`, `grader`,
+`reflection`, `topic_rules`. Ba công tắc cuối mặc định tắt (giao diện demo không đổi), chỉ bật ở L6/L7.
+
+**Đo Doc Grader và tự kiểm tra.** Mỗi dòng kết quả của L6/L7 có thêm `grader` (`verdict`, `labels`, `candidates`, `kept`,
+`rounds`, `rewritten_query`) và `reflection` (`passed`, `critique`, `rewritten`, `draft`). `make_tables.py` tự thêm bảng
+"Doc Grader và tự kiểm tra" ở mục 5: số câu theo từng kết luận, tỉ lệ viết lại truy vấn, độ chính xác của các đoạn giữ lại
+và độ bao phủ chunk chuẩn (chỉ tính trên các ứng viên đã đưa vào grader, nên tách được lỗi grader khỏi lỗi truy xuất),
+tỉ lệ tự kiểm tra phải viết lại. Mục 7 có so sánh cặp L5 → L6 → L7. Độ trễ của các bước nằm trong `timings_ms`
+(`retrieval_ms` gồm cả chấm và truy xuất lại; `reflection_ms`).
+
+Chỉnh prompt của Doc Grader trên **bộ dev**, không trên bộ test:
+```bash
+python scripts/run_eval.py --test data/eval/dev.jsonl --configs L5 L6 L7 --out data/eval/raw_results_dev.jsonl --label dev
+python scripts/make_tables.py --raw data/eval/raw_results_dev.jsonl --out docs/evaluation/dev
+```
 
 ## 3. Chấm bằng LLM-as-judge (A100)
 ```bash

@@ -28,9 +28,10 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# Hệ thống đầy đủ, ghi rõ từng công tắc thay vì theo configs/config.yaml (ở đó rerank đang tắt để demo chạy nhanh),
-# nên A/B/C/D và mức L5 của ablation luôn là cùng một hệ thống.
-_FULL = {"hybrid": True, "rerank": True, "rule_engine": True, "guard": True}
+# Hệ thống trước khi có bước agentic, ghi rõ từng công tắc thay vì theo configs/config.yaml (ở đó rerank đang tắt để
+# demo chạy nhanh), nên A/B/C/D và mức L5 của ablation luôn là cùng một hệ thống.
+_AGENTIC_OFF = {"grader": False, "reflection": False, "topic_rules": False}
+_FULL = {"hybrid": True, "rerank": True, "rule_engine": True, "guard": True, **_AGENTIC_OFF}
 
 CONFIGS = {
     "A": {"use_rag": False, "use_finetuned": False, "options": _FULL, "description": "Base, No RAG"},
@@ -42,14 +43,18 @@ CONFIGS = {
 
 # Ablation study: bóc dần từng thành phần của hệ thống đầy đủ (mô hình base; thêm hậu tố "-ft" để dùng bản fine-tuned).
 # Rule Engine / Guard tắt hẳn ở các mức thấp để L0 là LLM thuần (khác cấu hình A, vốn vẫn có Rule Engine).
-_OFF = {"hybrid": False, "rerank": False, "rule_engine": False, "guard": False}
+_OFF = {"hybrid": False, "rerank": False, "rule_engine": False, "guard": False, **_AGENTIC_OFF}
 ABLATIONS = {
     "L0": {"use_rag": False, "options": {**_OFF}, "description": "LLM thuần (không RAG, không Rule Engine, không Guard)"},
     "L1": {"use_rag": True, "options": {**_OFF}, "description": "+ RAG dense (embedding)"},
     "L2": {"use_rag": True, "options": {**_OFF, "hybrid": True}, "description": "+ Hybrid (dense + BM25, RRF)"},
     "L3": {"use_rag": True, "options": {**_OFF, "hybrid": True, "rerank": True}, "description": "+ Reranker"},
     "L4": {"use_rag": True, "options": {**_OFF, "hybrid": True, "rerank": True, "rule_engine": True}, "description": "+ Rule Engine (số liệu tính sẵn trong prompt)"},
-    "L5": {"use_rag": True, "options": {**_FULL}, "description": "+ Rule Guard (hệ thống đầy đủ)"},
+    "L5": {"use_rag": True, "options": {**_FULL}, "description": "+ Rule Guard (trước khi có agentic)"},
+    "L6": {"use_rag": True, "options": {**_FULL, "grader": True, "topic_rules": True},
+           "description": "+ Doc Grader, viết lại truy vấn, quy tắc theo chủ đề"},
+    "L7": {"use_rag": True, "options": {**_FULL, "grader": True, "topic_rules": True, "reflection": True},
+           "description": "+ Tự kiểm tra câu tra cứu (hệ thống đề xuất)"},
 }
 
 
@@ -178,6 +183,8 @@ def evaluate_one(item: Dict, config: str, args) -> Dict:
             "model_used": out.get("model_used"),
             "rule_type": out.get("rule_type"),
             "guard": out.get("guard"),
+            "grader": out.get("grader"),
+            "reflection": out.get("reflection"),
             "understood": out.get("understood"),
             "wall_time_ms": int((time.time() - t0) * 1000),
         })
@@ -191,7 +198,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--test", nargs="+", default=[str(ROOT / "data/eval/test_v2.jsonl")],
                     help="một hoặc nhiều file JSONL (ví dụ test_v2.jsonl test_v2_calc.jsonl)")
     ap.add_argument("--configs", nargs="+", default=["A", "B", "C", "D"],
-                    help="A B C D và/hoặc mức ablation L0..L5 (thêm -ft để dùng model fine-tuned, ví dụ L3-ft)")
+                    help="A B C D và/hoặc mức ablation L0..L7 (thêm -ft để dùng model fine-tuned, ví dụ L3-ft)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--base-url", default="")
     ap.add_argument("--top-k", type=int, default=5)
