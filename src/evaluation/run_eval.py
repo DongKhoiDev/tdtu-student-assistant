@@ -28,11 +28,15 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# Hệ thống đầy đủ, ghi rõ từng công tắc thay vì theo configs/config.yaml (ở đó rerank đang tắt để demo chạy nhanh),
+# nên A/B/C/D và mức L5 của ablation luôn là cùng một hệ thống.
+_FULL = {"hybrid": True, "rerank": True, "rule_engine": True, "guard": True}
+
 CONFIGS = {
-    "A": {"use_rag": False, "use_finetuned": False, "description": "Base, No RAG"},
-    "B": {"use_rag": True, "use_finetuned": False, "description": "Base, RAG"},
-    "C": {"use_rag": False, "use_finetuned": True, "description": "Fine-tuned, No RAG"},
-    "D": {"use_rag": True, "use_finetuned": True, "description": "Fine-tuned, RAG (đầy đủ)"},
+    "A": {"use_rag": False, "use_finetuned": False, "options": _FULL, "description": "Base, No RAG"},
+    "B": {"use_rag": True, "use_finetuned": False, "options": _FULL, "description": "Base, RAG"},
+    "C": {"use_rag": False, "use_finetuned": True, "options": _FULL, "description": "Fine-tuned, No RAG"},
+    "D": {"use_rag": True, "use_finetuned": True, "options": _FULL, "description": "Fine-tuned, RAG (đầy đủ)"},
 }
 
 
@@ -45,14 +49,14 @@ ABLATIONS = {
     "L2": {"use_rag": True, "options": {**_OFF, "hybrid": True}, "description": "+ Hybrid (dense + BM25, RRF)"},
     "L3": {"use_rag": True, "options": {**_OFF, "hybrid": True, "rerank": True}, "description": "+ Reranker"},
     "L4": {"use_rag": True, "options": {**_OFF, "hybrid": True, "rerank": True, "rule_engine": True}, "description": "+ Rule Engine (số liệu tính sẵn trong prompt)"},
-    "L5": {"use_rag": True, "options": {"hybrid": True, "rerank": True, "rule_engine": True, "guard": True}, "description": "+ Rule Guard (hệ thống đầy đủ)"},
+    "L5": {"use_rag": True, "options": {**_FULL}, "description": "+ Rule Guard (hệ thống đầy đủ)"},
 }
 
 
 def resolve_config(name: str) -> Dict[str, Any]:
     """"B" → cấu hình A/B/C/D; "L3" / "L3-ft" → mức ablation (base / fine-tuned)."""
     if name in CONFIGS:
-        return {**CONFIGS[name], "options": None}
+        return {**CONFIGS[name], "options": {**CONFIGS[name]["options"]}}
     base, _, suffix = name.partition("-")
     if base in ABLATIONS and suffix in ("", "ft"):
         c = ABLATIONS[base]
