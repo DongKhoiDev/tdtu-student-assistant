@@ -17,6 +17,22 @@ _CREDIT_UNIT = r"(?:tín chỉ|tín|tc)"
 _FILLER = r"(?:\s|:|=|của|em|mình|là|đạt|được|chỉ|khoảng|tầm|có|toàn khóa|tích lũy|học kỳ|hk|này|nay|năm nay|hiện tại|hiện giờ|bây giờ|hiện nay|vừa rồi)*"
 # Số đi kèm đơn vị này KHÔNG phải điểm: "suốt 4 năm", "24 tuổi", "lần 3"
 _NOT_A_SCORE_UNIT = rf"(?:{_CREDIT_UNIT}|năm|tháng|ngày|tuổi|lần|đợt|buổi|môn|tuần|học kỳ|hk)\b"
+# Ngưỡng quy định mà người hỏi trích lại, không phải điểm của chính họ: "GPA>7.0", "drl>65", "từ 5 trở lên", "phải đạt 8.0"
+_THRESHOLD = re.compile(rf"(?:[<>≥≤]=?\s*|(?:phải|cần)\s+(?:đạt\s+)?(?:trên\s+|từ\s+)?){_NUM}|(?:từ\s+)?{_NUM}\s*(?:điểm\s*)?trở lên")
+_PENALTIES = ("buộc thôi học", "đình chỉ", "cảnh cáo", "khiển trách")
+
+
+def _mask_thresholds(q: str) -> str:
+    return _THRESHOLD.sub(" ", q)
+
+
+def _penalty(q: str) -> Optional[str]:
+    """Mức kỷ luật người hỏi bị; bỏ qua khi phủ định ("không bị khiển trách", "không từ khiển trách trở lên")."""
+    for pen in _PENALTIES:
+        if pen in q and not re.search(
+                r'(?:không|chưa|chẳng|ko|k)\s*(?:bị\s*)?(?:xử lý\s*)?(?:kỷ luật\s*)?(?:từ\s*)?(?:mức\s*)?' + re.escape(pen), q):
+            return pen
+    return None
 
 
 def _strip_third_party(q: str) -> str:
@@ -47,10 +63,14 @@ def _number_near(q: str, keyword: str, lo: float, hi: float, skip: Tuple[float, 
 
     Ưu tiên số đứng sau ("GPA 8.5", "rèn luyện chỉ 82"), rồi số đứng trước ("8.5 điểm trung bình",
     "64 điểm rèn luyện", "9.5 GPA"). Không bắc cầu qua dấu phẩy sang mệnh đề khác.
+    Số bị trừ đứng trước không phải điểm: "-5 đrl", "bị trừ 5drl".
     """
     for m in re.finditer(keyword, q):
         after = re.match(rf"{_FILLER}{_NUM}(?!\s*{_NOT_A_SCORE_UNIT})", q[m.end():])
-        before = re.search(rf"{_NUM}\s*(?:điểm\s*)?$", q[max(0, m.start() - 15):m.start()])
+        start = max(0, m.start() - 15)
+        before = re.search(rf"{_NUM}\s*(?:điểm\s*)?$", q[start:m.start()])
+        if before and re.search(r"(?:trừ|-)\s*$", q[:start + before.start(1)]):
+            before = None
         for cand in (after, before):
             if cand:
                 v = float(cand.group(1).replace(",", "."))
@@ -223,6 +243,9 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
                     "raw_question": question,
                 }
 
+    # Từ đây số chỉ ngưỡng quy định không được hiểu là điểm của người hỏi
+    q = _mask_thresholds(q)
+
     # --- Nhóm 1: Học bổng khuyến khích học tập ---
     scholarship_kws = [
         "học bổng", "hb ", "hbkkht", "khuyến khích học tập",
@@ -266,12 +289,9 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
         elif has_neg_f:
             params["has_f"] = False
 
-        # Tìm mức kỷ luật (kiểm tra không bị phủ định)
-        for pen in ["buộc thôi học", "đình chỉ", "cảnh cáo", "khiển trách"]:
-            if pen in q:
-                if not re.search(r'(?:không|chưa|chẳng|ko|k)\s*(?:bị\s*)?' + re.escape(pen), q):
-                    params["penalty"] = pen
-                    break
+        penalty = _penalty(q)
+        if penalty:
+            params["penalty"] = penalty
 
         if "gpa" in params or "drl" in params:
             params["raw_question"] = question
@@ -349,15 +369,18 @@ def detect_calculation_intent(question: str) -> Optional[Dict[str, Any]]:
                         break
 
         # 5. Kỷ luật
-        for pen in ["buộc thôi học", "đình chỉ", "cảnh cáo", "khiển trách"]:
-            if pen in q:
-                params["penalty"] = pen
-                break
+        penalty = _penalty(q)
+        if penalty:
+            params["penalty"] = penalty
 
-        # Phải có dữ kiện tính toán thật. Mức kỷ luật đơn lẻ chỉ đủ khi người hỏi nói rõ chuyện hạ bậc.
+        # Phải có dữ kiện tính toán thật: tín chỉ học lại, ĐRL toàn khóa, hỏi rõ chuyện hạ bậc, hoặc hỏi xếp loại kèm ĐTBTL.
+        # Chỉ nhắc "tốt nghiệp" kèm ĐTBTL ("GPA 7.5 lên loại giỏi được không", "tốt nghiệp sẽ có mấy loại bằng")
+        # là câu tra cứu/tư vấn: luật hạ bậc không tính được gì mà còn chèn kết luận "không bị hạ bậc" lạc đề.
         asks_downgrade = bool(re.search(r'hạ (?:1 |một )?bậc|hạ bằng|hạ loại|hạ hạng|xuống (?:hạng|loại)|giảm (?:hạng|bậc)', q))
-        if ("retake_credits" in params or "gpa" in params or "total_credits" in params
-                or "drl" in params or ("penalty" in params and asks_downgrade)):
+        asks_class = bool(re.search(r'loại (?:gì|nào)|(?:xếp|được) (?:loại|bằng) (?:gì|nào)', q))
+        has_data = any(k in params for k in ("retake_credits", "gpa", "total_credits", "drl", "penalty"))
+        if ("retake_credits" in params or "drl" in params or (asks_downgrade and has_data)
+                or (asks_class and "gpa" in params)):
             return {"rule_type": "graduation_downgrade", "params": params, "raw_question": question}
 
     # --- Nhóm 3: Cảnh báo học vụ & Buộc thôi học (Điều 17 Quy chế đào tạo) ---

@@ -3,6 +3,16 @@
 from typing import Dict, Optional
 
 
+def _scores(gpa: Optional[float], drl: Optional[float]) -> str:
+    """"ĐTB 8.2 và ĐRL 85"; giá trị nào người hỏi chưa nêu thì ghi là chưa biết thay vì in None."""
+    pairs = (("ĐTB", gpa), ("ĐRL", drl))
+    known = " và ".join(f"{label} {v}" for label, v in pairs if v is not None)
+    unknown = ", ".join(label for label, v in pairs if v is None)
+    if not known:
+        return f"chưa biết {unknown}"
+    return known + (f" (chưa biết {unknown})" if unknown else "")
+
+
 def _evaluate_scholarship(params: Dict, rules: Dict) -> Optional[Dict]:
     """Xét loại học bổng khuyến khích học tập."""
     gpa = params.get("gpa")
@@ -38,7 +48,7 @@ def _evaluate_scholarship(params: Dict, rules: Dict) -> Optional[Dict]:
             "tier": None,
             "disqualified": True,
             "explanation": (
-                f"Với ĐTB {gpa} và ĐRL {drl}, dù điểm số đạt mức xét nhưng sinh viên **KHÔNG ĐỦ ĐIỀU KIỆN** "
+                f"Với {_scores(gpa, drl)}, dù điểm số đạt mức xét nhưng sinh viên **KHÔNG ĐỦ ĐIỀU KIỆN** "
                 f"nhận học bổng khuyến khích học tập do vi phạm điều kiện xét:\n"
                 + "\n".join([f"- {d}" for d in disqualifications])
             ),
@@ -85,14 +95,18 @@ def _evaluate_scholarship(params: Dict, rules: Dict) -> Optional[Dict]:
         reasons.append(f"ĐTB {gpa} chưa đạt mức tối thiểu {lowest_conds['gpa_min']}")
     if drl is not None and drl < lowest_conds.get("drl_min", 0):
         reasons.append(f"ĐRL {drl} chưa đạt mức tối thiểu {lowest_conds['drl_min']}")
-    reason_str = " và ".join(reasons) if reasons else "chưa đạt ngưỡng tối thiểu"
+    if not reasons and (gpa is None or drl is None):
+        # Giá trị đã nêu đều đạt ngưỡng thấp nhất, chỉ thiếu dữ kiện: không được kết luận "chưa đủ điều kiện"
+        explanation = (f"Với {_scores(gpa, drl)}, chưa đủ dữ kiện để kết luận về học bổng khuyến khích học tập; "
+                       f"cần thêm {'ĐTB học kỳ' if gpa is None else 'điểm rèn luyện'}.")
+    else:
+        reason_str = " và ".join(reasons) if reasons else "chưa đạt ngưỡng tối thiểu"
+        explanation = (f"Với {_scores(gpa, drl)}, sinh viên **chưa đủ điều kiện** "
+                       f"nhận học bổng khuyến khích học tập vì {reason_str}.")
 
     return {
         "matched": False,
         "tier": None,
-        "explanation": (
-            f"Với ĐTB {gpa} và ĐRL {drl}, sinh viên **chưa đủ điều kiện** "
-            f"nhận học bổng khuyến khích học tập vì {reason_str}."
-        ),
+        "explanation": explanation,
         "reference": reference,
     }
