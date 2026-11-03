@@ -140,9 +140,15 @@ def make_warn(i, q, sem, gpa):
     ans = (f"Ngưỡng cảnh báo cho {kind} là ĐTBHK dưới {vn(thr)} (Điều 17). "
            f"ĐTBHK của em là {vn(gpa)} " + ("< " if warned else ">= ") + f"{vn(thr)}, nên "
            + ("BỊ cảnh báo kết quả học tập." if warned else "KHÔNG bị cảnh báo kết quả học tập (theo tiêu chí điểm trung bình học kỳ)."))
+    keys = [thr]
+    # Điểm a Khoản 1 Điều 17 còn cảnh báo khi ĐTBHK dưới 3,00 ở 2 học kỳ liên tiếp: chỉ có một học kỳ thì kết luận có điều kiện
+    if sem > 1 and not warned and gpa < 3.0:
+        ans += (" Tuy nhiên, quy chế còn cảnh báo khi ĐTBHK dưới 3,00 ở 2 học kỳ liên tiếp: nếu học kỳ trước đó của em "
+                "cũng dưới 3,00 thì em BỊ cảnh báo.")
+        keys = [thr, 3.0]
     exp = {"rule_type": "academic_warning", "is_warned": warned}
     return dict(id=f"calc_warn_{i:02d}", group="cảnh báo học vụ", question=q, reference_answer=ans,
-                evidence=[(C_WARN, Q_WARN)], key_numbers=[thr],
+                evidence=[(C_WARN, Q_WARN)], key_numbers=keys,
                 conclusion="BỊ cảnh báo" if warned else "KHÔNG bị cảnh báo", expected=exp)
 
 
