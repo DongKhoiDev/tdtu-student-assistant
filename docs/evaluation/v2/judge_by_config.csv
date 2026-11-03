@@ -1,0 +1,5 @@
+﻿config,n,correctness,faithfulness,completeness,hallucination_rate,should_refuse_ok_rate
+A,116,3.466,3.612,3.431,0.5517,1.0
+B,116,3.483,3.716,3.466,0.5603,0.75
+C,116,2.983,3.034,2.853,0.6293,0.75
+D,116,3.164,3.328,3.086,0.6121,1.0
