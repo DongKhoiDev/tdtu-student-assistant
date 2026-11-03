@@ -57,11 +57,15 @@ def test_hybrid_va_rerank_duoc_truyen_xuong_truy_xuat():
 
 
 def test_cac_muc_ablation_tang_dan_thanh_phan():
-    levels = [run_eval.resolve_config(f"L{i}") for i in range(6)]
+    levels = [run_eval.resolve_config(f"L{i}") for i in range(8)]
     assert levels[0]["use_rag"] is False and levels[0]["options"]["rule_engine"] is False
     on = [sum(bool(v) for v in c["options"].values()) for c in levels]
-    assert on[0] == 0 and on[1] == 0 and on[2:] == [1, 2, 3, 4]       # L2 +hybrid, L3 +rerank, L4 +rule engine, L5 +guard
-    assert levels[5]["options"] == {"hybrid": True, "rerank": True, "rule_engine": True, "guard": True}
+    # L2 +hybrid, L3 +rerank, L4 +rule engine, L5 +guard, L6 +grader +topic_rules, L7 +reflection
+    assert on[0] == 0 and on[1] == 0 and on[2:] == [1, 2, 3, 4, 6, 7]
+    assert levels[5]["options"] == {"hybrid": True, "rerank": True, "rule_engine": True, "guard": True,
+                                    "grader": False, "reflection": False, "topic_rules": False}
+    assert levels[7]["options"] == {k: True for k in levels[7]["options"]}
+    assert set(levels[0]["options"]) == set(pipeline.ABLATION_DEFAULTS)    # mọi mức ghi đủ công tắc
     ft = run_eval.resolve_config("L3-ft")
     assert ft["use_finetuned"] is True and ft["options"] == levels[3]["options"]
     # A/B/C/D là hệ thống đầy đủ như L5 (có reranker), không phụ thuộc rerank trong config.yaml

@@ -1,4 +1,4 @@
-"""Pipeline RAG hợp nhất: Rule Engine → Truy xuất → Prompt → Sinh câu trả lời → Rule Guard.
+"""Pipeline RAG hợp nhất: Rule Engine → Truy xuất → [Doc Grader] → Prompt → Sinh câu trả lời → Rule Guard / [tự kiểm tra].
 
 MỘT generator `_run()` thực hiện toàn bộ luồng; hai điểm vào chỉ khác cách dùng:
 - `rag_pipeline()`        : chạy hết rồi trả về dict kết quả (endpoint /api/ask).
@@ -16,10 +16,10 @@ import logging
 import time
 from typing import Dict, Generator, List, Optional
 
-from src.core.prompts import build_chat_messages
+from src.core.prompts import build_chat_messages, estimate_tokens
 from src.rules.rule_guard import apply_rule_guard, build_rule_context, should_bypass_llm
 from src.common.io_utils import load_config
-from src.core import generation
+from src.core import agentic, generation
 from src.core.config import resolve_config_path
 from src.core.conversation import check_conversational_intent
 from src.core.query import contextualize_query, filter_irrelevant_contexts
@@ -36,8 +36,10 @@ CONFIG_MATRIX = {
     (True, True):   "D",  # Fine-tuned, RAG (Full system)
 }
 
-# Công tắc ablation: giá trị mặc định = hệ thống đầy đủ (None = theo configs/config.yaml)
-ABLATION_DEFAULTS = {"hybrid": None, "rerank": None, "rule_engine": True, "guard": True}
+# Công tắc ablation (None = theo configs/config.yaml). Các bước agentic (grader, reflection, topic_rules) mặc định tắt
+# vì mỗi bước thêm một lượt gọi LLM (demo trên GTX 1650 đã mất 1,5–2,5 phút/câu); run_eval bật ở mức L6/L7.
+ABLATION_DEFAULTS = {"hybrid": None, "rerank": None, "rule_engine": True, "guard": True,
+                     "grader": False, "reflection": False, "topic_rules": False}
 
 # Nhịp stream giả lập cho câu trả lời tất định (không qua LLM) để giao diện hiện chữ mượt
 _SMALLTALK_DELAY_S = 0.015
@@ -94,6 +96,39 @@ def _detect_rule(question: str):
     return None, None
 
 
+def _grade_and_rewrite(question: str, retrieve, max_keep: int, config_path: str) -> tuple:
+    """Doc Grader trên GRADER_DEPTH đoạn; thiếu căn cứ thì viết lại truy vấn, truy xuất và chấm lại một lần,
+    giữ vòng tốt hơn. Returns (contexts, grader_log)."""
+    llm = agentic.make_llm(config_path)
+    grade = agentic.grade_documents(question, retrieve(question, agentic.GRADER_DEPTH), llm, max_keep)
+    log: Dict = {"rounds": 1}
+    if agentic.needs_rewrite(grade):
+        new_query = agentic.rewrite_query(question, grade.missing, llm)
+        if new_query:
+            second = agentic.grade_documents(question, retrieve(new_query, agentic.GRADER_DEPTH), llm, max_keep)
+            log.update({"rounds": 2, "rewritten_query": new_query, "first_verdict": grade.verdict})
+            grade = agentic.best_grade(grade, second)
+    log.update(grade.log())
+    return grade.contexts, log
+
+
+def _regenerate(cfg: Dict, use_finetuned: bool, messages: List[Dict], temperature: float, max_new_tokens: int) -> str:
+    """Sinh lại (bước sửa của tự kiểm tra) bằng đúng model sinh câu trả lời; "" nếu không gọi được Ollama."""
+    if cfg.get("model", {}).get("llm_provider", "ollama") != "ollama":
+        return ""
+    target = generation.resolve_ollama_target(cfg, use_finetuned)
+    if not target["available"]:
+        return ""
+    try:
+        return generation._generate_with_ollama(
+            messages=messages, model=target["model"], base_url=target["base_url"], temperature=temperature,
+            max_new_tokens=max_new_tokens, timeout=target["timeout"],
+        )
+    except Exception as e:
+        logger.warning("Sinh lại sau tự kiểm tra lỗi: %s", e)
+        return ""
+
+
 def _run(
     question: str,
     use_rag: bool,
@@ -107,8 +142,9 @@ def _run(
 ) -> Generator[Dict, None, Dict]:
     """Luồng xử lý duy nhất. Khi `streaming` thì phát sự kiện; luôn `return` dict kết quả đầy đủ.
 
-    `options` dùng cho ablation study (mặc định: hệ thống đầy đủ): hybrid / rerank (None = theo config),
-    rule_engine (False = bỏ Rule Engine), guard (False = có Rule Engine nhưng không đối chiếu kết luận).
+    `options` dùng cho ablation study: hybrid / rerank (None = theo config),
+    rule_engine (False = bỏ Rule Engine), guard (False = có Rule Engine nhưng không đối chiếu kết luận),
+    grader (Doc Grader + viết lại truy vấn), reflection (tự kiểm tra câu tra cứu), topic_rules (quy tắc theo chủ đề).
     """
     opts = {**ABLATION_DEFAULTS, **(options or {})}
     start = time.time()
@@ -145,21 +181,29 @@ def _run(
     # Bước 1: truy xuất (nếu bật RAG)
     t_step = time.perf_counter()
     contexts: List[Dict] = []
+    grader_log: Optional[Dict] = None
     if use_rag:
         search_query = contextualize_query(question, history)
-        raw_contexts = retrieve_context(
-            query=search_query, top_k=top_k, config_path=config_path,
-            use_hybrid=opts["hybrid"], use_rerank=opts["rerank"],
-        )
         rule_type_val = calc_intent.get("rule_type") if (rule_fact and calc_intent) else None
         max_retrieved = 4 if rule_fact else min(top_k or 5, 5)
-        contexts = filter_irrelevant_contexts(
-            question=question,
-            contexts=raw_contexts,
-            rule_type=rule_type_val,
-            max_retrieved=max_retrieved,
-        )
-    timings["retrieval_ms"] = _ms_since(t_step)
+
+        def _retrieve(query: str, k: Optional[int], keep: Optional[int] = None) -> List[Dict]:
+            raw_contexts = retrieve_context(
+                query=query, top_k=k, config_path=config_path,
+                use_hybrid=opts["hybrid"], use_rerank=opts["rerank"],
+            )
+            return filter_irrelevant_contexts(
+                question=question,
+                contexts=raw_contexts,
+                rule_type=rule_type_val,
+                max_retrieved=keep or k,
+            )
+
+        if opts["grader"]:
+            contexts, grader_log = _grade_and_rewrite(search_query, _retrieve, max_retrieved, config_path)
+        else:
+            contexts = _retrieve(search_query, top_k, max_retrieved)
+    timings["retrieval_ms"] = _ms_since(t_step)   # có Doc Grader: gồm cả lượt chấm, viết lại và truy xuất lại
 
     # Bước 1.5: facts của Rule Engine.
     #  - Dữ liệu đầu vào phi lý (is_anomaly): từ chối tất định, KHÔNG qua LLM.
@@ -223,6 +267,7 @@ def _run(
         use_rag=effective_use_rag,
         history=history,
         max_prompt_tokens=generation._prompt_token_budget(cfg, max_new_tokens),
+        topic_rules=opts["topic_rules"],
     )
 
     answer: Optional[str] = None
@@ -294,6 +339,7 @@ def _run(
             config_path=config_path,
             history=history,
             info=gen_info,
+            topic_rules=opts["topic_rules"],
         )
         timings["generation_ms"] = _ms_since(t_step)
         raw_answer = normalize_math_delimiters(raw_answer)   # \( \) \[ \] -> $ $$ (khớp bộ hiển thị và bộ chấm điểm)
@@ -307,6 +353,27 @@ def _run(
             timings["guard_ms"] = _ms_since(t_step)
         if streaming:
             yield {"type": "delta", "content": answer}
+
+    # Bước 4: tự kiểm tra cho câu tra cứu (câu tính toán đã có Rule Guard đối chiếu bằng code)
+    reflection_log: Optional[Dict] = None
+    if opts["reflection"] and rule_fact is None and contexts and answer:
+        t_step = time.perf_counter()
+        check = agentic.reflect(question, contexts, answer, agentic.make_llm(config_path))
+        reflection_log = {**check, "rewritten": False}
+        if not check["passed"] and check["critique"]:
+            tail = agentic.correction_messages([], answer, check["critique"])
+            base = build_chat_messages(
+                question=question, contexts=contexts, use_rag=True, history=history,
+                max_prompt_tokens=max(512, generation._prompt_token_budget(cfg, max_new_tokens) - estimate_tokens(tail)),
+                topic_rules=opts["topic_rules"],
+            )
+            corrected = _regenerate(cfg, use_finetuned, base + tail, temperature, max_new_tokens)
+            if corrected.strip():
+                reflection_log.update({"rewritten": True, "draft": answer})
+                answer = clean_answer(normalize_math_delimiters(corrected))
+                if streaming:
+                    yield {"type": "replace", "content": answer}
+        timings["reflection_ms"] = _ms_since(t_step)
 
     elapsed_ms = int((time.time() - start) * 1000)
     configured_model = (
@@ -347,6 +414,8 @@ def _run(
         "options": opts,
         "rule_type": rule_fact.get("rule_type") if rule_fact else None,
         "guard": rule_fact.get("llm_guard") if rule_fact else None,   # {action, verified, problems, raw_answer} hoặc None
+        "grader": grader_log,           # {verdict, coverage, missing, candidates, labels, kept, rounds, rewritten_query?} hoặc None
+        "reflection": reflection_log,   # {passed, critique, error, rewritten, draft?} hoặc None
     }
     if gen_info.get("fallback_from"):
         result["model_fallback_from"] = gen_info["fallback_from"]
