@@ -1,0 +1,1502 @@
+{
+ "meta": [
+  {
+   "created": "2026-11-03T04:37:31",
+   "test_file": "test_v2.jsonl + test_v2_calc.jsonl",
+   "test_sha256": "f0abf755b10c7a00+a8ef3ef7bde32a79",
+   "git_commit": "9a2b5ae",
+   "git_dirty": true,
+   "mode": "http:http://127.0.0.1:8000",
+   "configs": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "top_k": 5,
+   "temperature": 0.3,
+   "ollama_model": "qwen2.5:7b",
+   "ollama_finetuned_model": "qwen2.5-tdtu",
+   "ollama_num_ctx": 4096,
+   "max_new_tokens": 512,
+   "hardware": {
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python": "3.13.16",
+    "cpu": "x86_64",
+    "gpu": [
+     "NVIDIA A100-SXM4-40GB, 40960 MiB"
+    ],
+    "ram_gb": 89.6
+   },
+   "label": "a100"
+  },
+  {
+   "created": "2026-10-25T16:39:38",
+   "test_file": "test_v2.jsonl + test_v2_calc.jsonl",
+   "test_sha256": "f0abf755b10c7a00+a8ef3ef7bde32a79",
+   "git_commit": "adfeecf",
+   "git_dirty": true,
+   "mode": "http:http://127.0.0.1:8000",
+   "configs": [
+    "L0",
+    "L1",
+    "L2",
+    "L3",
+    "L4",
+    "L5"
+   ],
+   "top_k": 5,
+   "temperature": 0.3,
+   "ollama_model": "qwen2.5:7b",
+   "ollama_finetuned_model": "qwen2.5-tdtu",
+   "ollama_num_ctx": 4096,
+   "max_new_tokens": 512,
+   "hardware": {
+    "platform": "Linux-6.6.122+-x86_64-with-glibc2.39",
+    "python": "3.13.16",
+    "cpu": "x86_64",
+    "gpu": [
+     "NVIDIA A100-SXM4-40GB, 40960 MiB"
+    ],
+    "ram_gb": 89.6
+   },
+   "label": "a100-ablation-base"
+  },
+  {
+   "created": "2026-11-03T04:58:06",
+   "test_file": "test_v2.jsonl + test_v2_calc.jsonl",
+   "test_sha256": "f0abf755b10c7a00+a8ef3ef7bde32a79",
+   "git_commit": "9a2b5ae",
+   "git_dirty": true,
+   "mode": "http:http://127.0.0.1:8000",
+   "configs": [
+    "L5-ft",
+    "L0-ft"
+   ],
+   "top_k": 5,
+   "temperature": 0.3,
+   "ollama_model": "qwen2.5:7b",
+   "ollama_finetuned_model": "qwen2.5-tdtu",
+   "ollama_num_ctx": 4096,
+   "max_new_tokens": 512,
+   "hardware": {
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python": "3.13.16",
+    "cpu": "x86_64",
+    "gpu": [
+     "NVIDIA A100-SXM4-40GB, 40960 MiB"
+    ],
+    "ram_gb": 89.6
+   },
+   "label": "a100-ablation-ft"
+  }
+ ],
+ "errors": {},
+ "by_config": {
+  "A": {
+   "n": 116,
+   "answered_rate": 1.0,
+   "refusal_correct_rate": 0.5,
+   "false_refusal_rate": 0.0538,
+   "number_recall": 0.7036,
+   "citation_article_recall": 0.3976,
+   "hallucinated_citation_rate": 0.0948,
+   "retrieval_hit_rate": 0.0,
+   "latex_valid_rate": 1.0,
+   "guard_actions": {
+    "none": 55,
+    "keep": 58,
+    "replace": 2,
+    "append": 1
+   },
+   "guard_intervention_rate": 0.0492,
+   "latency_p50_ms": 1997.0,
+   "latency_p90_ms": 3475.0,
+   "latency_mean_ms": 2188.6
+  },
+  "B": {
+   "n": 116,
+   "answered_rate": 1.0,
+   "refusal_correct_rate": 0.5,
+   "false_refusal_rate": 0.1075,
+   "number_recall": 0.7342,
+   "citation_article_recall": 0.6611,
+   "hallucinated_citation_rate": 0.1034,
+   "retrieval_hit_rate": 0.7117,
+   "latex_valid_rate": 1.0,
+   "guard_actions": {
+    "none": 55,
+    "keep": 58,
+    "replace": 2,
+    "append": 1
+   },
+   "guard_intervention_rate": 0.0492,
+   "latency_p50_ms": 3293.0,
+   "latency_p90_ms": 4825.0,
+   "latency_mean_ms": 3603.7
+  },
+  "C": {
+   "n": 116,
+   "answered_rate": 1.0,
+   "refusal_correct_rate": 0.25,
+   "false_refusal_rate": 0.0538,
+   "number_recall": 0.5587,
+   "citation_article_recall": 0.4119,
+   "hallucinated_citation_rate": 0.1724,
+   "retrieval_hit_rate": 0.0,
+   "latex_valid_rate": 1.0,
+   "guard_actions": {
+    "none": 55,
+    "keep": 60,
+    "append": 1
+   },
+   "guard_intervention_rate": 0.0164,
+   "latency_p50_ms": 1622.0,
+   "latency_p90_ms": 2571.0,
+   "latency_mean_ms": 1623.9
+  },
+  "D": {
+   "n": 116,
+   "answered_rate": 1.0,
+   "refusal_correct_rate": 0.25,
+   "false_refusal_rate": 0.0968,
+   "number_recall": 0.6105,
+   "citation_article_recall": 0.677,
+   "hallucinated_citation_rate": 0.1293,
+   "retrieval_hit_rate": 0.7117,
+   "latex_valid_rate": 1.0,
+   "guard_actions": {
+    "none": 55,
+    "keep": 61
+   },
+   "guard_intervention_rate": 0.0,
+   "latency_p50_ms": 2349.0,
+   "latency_p90_ms": 3314.0,
+   "latency_mean_ms": 2399.3
+  },
+  "L0": {
+   "n": 116,
+   "answered_rate": 1.0,
+   "refusal_correct_rate": 0.0,
+   "false_refusal_rate": 0.0323,
+   "number_recall": 0.4231,
+   "citation_article_recall": 0.0,
+   "hallucinated_citation_rate": 0.0,
+   "retrieval_hit_rate": 0.0,
+   "latex_valid_rate": 1.0,
+   "guard_actions": {
+    "none": 116
+   },
+   "guard_intervention_rate": null,
+   "latency_p50_ms": 1639.0,
+   "latency_p90_ms": 2929.0,
+   "latency_mean_ms": 1849.4
+  },
+  "L1": {
+   "n": 116,
+   "answered_rate": 1.0,
+   "refusal_correct_rate": 0.25,
+   "false_refusal_rate": 0.1398,
+   "number_recall": 0.541,
+   "citation_article_recall": 0.4444,
+   "hallucinated_citation_rate": 0.1466,
+   "retrieval_hit_rate": 0.5405,
+   "latex_valid_rate": 1.0,
+   "guard_actions": {
+    "none": 116
+   },
+   "guard_intervention_rate": null,
+   "latency_p50_ms": 2685.0,
+   "latency_p90_ms": 4249.0,
+   "latency_mean_ms": 2925.7
+  },
+  "L2": {
+   "n": 116,
+   "answered_rate": 1.0,
+   "refusal_correct_rate": 0.5,
+   "false_refusal_rate": 0.086,
+   "number_recall": 0.5655,
+   "citation_article_recall": 0.5587,
+   "hallucinated_citation_rate": 0.0776,
+   "retrieval_hit_rate": 0.6306,
+   "latex_valid_rate": 0.9828,
+   "guard_actions": {
+    "none": 116
+   },
+   "guard_intervention_rate": null,
+   "latency_p50_ms": 2773.0,
+   "latency_p90_ms": 4171.0,
+   "latency_mean_ms": 2994.1
+  },
+  "L3": {
+   "n": 116,
+   "answered_rate": 1.0,
+   "refusal_correct_rate": 0.25,
+   "false_refusal_rate": 0.0538,
+   "number_recall": 0.5741,
+   "citation_article_recall": 0.569,
+   "hallucinated_citation_rate": 0.0431,
+   "retrieval_hit_rate": 0.7207,
+   "latex_valid_rate": 1.0,
+   "guard_actions": {
+    "none": 116
+   },
+   "guard_intervention_rate": null,
+   "latency_p50_ms": 3275.0,
+   "latency_p90_ms": 4985.0,
+   "latency_mean_ms": 3503.1
+  },
+  "L4": {
+   "n": 116,
+   "answered_rate": 1.0,
+   "refusal_correct_rate": 0.5,
+   "false_refusal_rate": 0.0753,
+   "number_recall": 0.7574,
+   "citation_article_recall": 0.6992,
+   "hallucinated_citation_rate": 0.1121,
+   "retrieval_hit_rate": 0.7117,
+   "latex_valid_rate": 0.9914,
+   "guard_actions": {
+    "none": 55,
+    "unknown": 61
+   },
+   "guard_intervention_rate": 0.0,
+   "latency_p50_ms": 3337.0,
+   "latency_p90_ms": 4475.0,
+   "latency_mean_ms": 3399.0
+  },
+  "L5": {
+   "n": 116,
+   "answered_rate": 1.0,
+   "refusal_correct_rate": 0.5,
+   "false_refusal_rate": 0.1075,
+   "number_recall": 0.7444,
+   "citation_article_recall": 0.6714,
+   "hallucinated_citation_rate": 0.1207,
+   "retrieval_hit_rate": 0.7117,
+   "latex_valid_rate": 1.0,
+   "guard_actions": {
+    "none": 55,
+    "keep": 57,
+    "replace": 3,
+    "append": 1
+   },
+   "guard_intervention_rate": 0.0656,
+   "latency_p50_ms": 3379.0,
+   "latency_p90_ms": 4364.0,
+   "latency_mean_ms": 3381.5
+  },
+  "L0-ft": {
+   "n": 116,
+   "answered_rate": 1.0,
+   "refusal_correct_rate": 0.0,
+   "false_refusal_rate": 0.0215,
+   "number_recall": 0.1483,
+   "citation_article_recall": 0.0381,
+   "hallucinated_citation_rate": 0.2241,
+   "retrieval_hit_rate": 0.0,
+   "latex_valid_rate": 1.0,
+   "guard_actions": {
+    "none": 116
+   },
+   "guard_intervention_rate": null,
+   "latency_p50_ms": 874.0,
+   "latency_p90_ms": 1538.0,
+   "latency_mean_ms": 1031.9
+  },
+  "L5-ft": {
+   "n": 116,
+   "answered_rate": 1.0,
+   "refusal_correct_rate": 0.25,
+   "false_refusal_rate": 0.086,
+   "number_recall": 0.6305,
+   "citation_article_recall": 0.6484,
+   "hallucinated_citation_rate": 0.1552,
+   "retrieval_hit_rate": 0.7117,
+   "latex_valid_rate": 1.0,
+   "guard_actions": {
+    "none": 55,
+    "keep": 61
+   },
+   "guard_intervention_rate": 0.0,
+   "latency_p50_ms": 2300.0,
+   "latency_p90_ms": 3400.0,
+   "latency_mean_ms": 2484.0
+  }
+ },
+ "by_type": {
+  "A": {
+   "tra cứu": {
+    "n": 53,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0513,
+    "number_recall": 0.4474,
+    "citation_article_recall": 0.0931,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 42,
+     "keep": 11
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 1728.0,
+    "latency_p90_ms": 2573.0,
+    "latency_mean_ms": 1803.5
+   },
+   "tính toán": {
+    "n": 46,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0,
+    "number_recall": 0.9459,
+    "citation_article_recall": 0.8182,
+    "hallucinated_citation_rate": 0.2391,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "keep": 42,
+     "none": 1,
+     "replace": 2,
+     "append": 1
+    },
+    "guard_intervention_rate": 0.0667,
+    "latency_p50_ms": 2900.0,
+    "latency_p90_ms": 4020.0,
+    "latency_mean_ms": 2696.1
+   },
+   "mơ hồ": {
+    "n": 5,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0,
+    "number_recall": null,
+    "citation_article_recall": 0.2,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "keep": 3,
+     "none": 2
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 2347.0,
+    "latency_p90_ms": 2592.0,
+    "latency_mean_ms": 2125.4
+   },
+   "thủ tục": {
+    "n": 8,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.4286,
+    "number_recall": null,
+    "citation_article_recall": 0.0,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 8
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 1308.0,
+    "latency_p90_ms": 2407.0,
+    "latency_mean_ms": 1389.9
+   },
+   "ngoài phạm vi": {
+    "n": 4,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": 0.5,
+    "false_refusal_rate": null,
+    "number_recall": null,
+    "citation_article_recall": null,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": null,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 2,
+     "keep": 2
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 3840.0,
+    "latency_p90_ms": 4305.0,
+    "latency_mean_ms": 3131.5
+   }
+  },
+  "B": {
+   "tra cứu": {
+    "n": 53,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.1282,
+    "number_recall": 0.5389,
+    "citation_article_recall": 0.5082,
+    "hallucinated_citation_rate": 0.0755,
+    "retrieval_hit_rate": 0.7925,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 42,
+     "keep": 11
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 3242.0,
+    "latency_p90_ms": 4440.0,
+    "latency_mean_ms": 3678.1
+   },
+   "tính toán": {
+    "n": 46,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0222,
+    "number_recall": 0.9189,
+    "citation_article_recall": 0.8864,
+    "hallucinated_citation_rate": 0.1522,
+    "retrieval_hit_rate": 0.6957,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "keep": 42,
+     "none": 1,
+     "replace": 2,
+     "append": 1
+    },
+    "guard_intervention_rate": 0.0667,
+    "latency_p50_ms": 3493.0,
+    "latency_p90_ms": 4825.0,
+    "latency_mean_ms": 3474.1
+   },
+   "mơ hồ": {
+    "n": 5,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0,
+    "number_recall": null,
+    "citation_article_recall": 0.4,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.4,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "keep": 3,
+     "none": 2
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 3598.0,
+    "latency_p90_ms": 4092.0,
+    "latency_mean_ms": 3565.4
+   },
+   "thủ tục": {
+    "n": 8,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.5714,
+    "number_recall": null,
+    "citation_article_recall": 0.5,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.4286,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 8
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 3013.0,
+    "latency_p90_ms": 5131.0,
+    "latency_mean_ms": 3309.9
+   },
+   "ngoài phạm vi": {
+    "n": 4,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": 0.5,
+    "false_refusal_rate": null,
+    "number_recall": null,
+    "citation_article_recall": null,
+    "hallucinated_citation_rate": 0.25,
+    "retrieval_hit_rate": null,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 2,
+     "keep": 2
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 5896.0,
+    "latency_p90_ms": 5918.0,
+    "latency_mean_ms": 4743.0
+   }
+  },
+  "C": {
+   "tra cứu": {
+    "n": 53,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0769,
+    "number_recall": 0.1922,
+    "citation_article_recall": 0.1127,
+    "hallucinated_citation_rate": 0.2453,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 42,
+     "keep": 11
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 1023.0,
+    "latency_p90_ms": 2481.0,
+    "latency_mean_ms": 1380.2
+   },
+   "tính toán": {
+    "n": 46,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0222,
+    "number_recall": 0.9054,
+    "citation_article_recall": 0.8295,
+    "hallucinated_citation_rate": 0.1304,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "keep": 44,
+     "none": 1,
+     "append": 1
+    },
+    "guard_intervention_rate": 0.0222,
+    "latency_p50_ms": 1994.0,
+    "latency_p90_ms": 2957.0,
+    "latency_mean_ms": 2063.5
+   },
+   "mơ hồ": {
+    "n": 5,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.5,
+    "number_recall": null,
+    "citation_article_recall": 0.2,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "keep": 3,
+     "none": 2
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 1491.0,
+    "latency_p90_ms": 2232.0,
+    "latency_mean_ms": 1424.4
+   },
+   "thủ tục": {
+    "n": 8,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0,
+    "number_recall": null,
+    "citation_article_recall": 0.0,
+    "hallucinated_citation_rate": 0.125,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 8
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 841.0,
+    "latency_p90_ms": 1626.0,
+    "latency_mean_ms": 877.0
+   },
+   "ngoài phạm vi": {
+    "n": 4,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": 0.25,
+    "false_refusal_rate": null,
+    "number_recall": null,
+    "citation_article_recall": null,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": null,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 2,
+     "keep": 2
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 2015.0,
+    "latency_p90_ms": 2337.0,
+    "latency_mean_ms": 1539.5
+   }
+  },
+  "D": {
+   "tra cứu": {
+    "n": 53,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.1026,
+    "number_recall": 0.313,
+    "citation_article_recall": 0.5408,
+    "hallucinated_citation_rate": 0.1321,
+    "retrieval_hit_rate": 0.7925,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 42,
+     "keep": 11
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 2019.0,
+    "latency_p90_ms": 2790.0,
+    "latency_mean_ms": 2153.2
+   },
+   "tính toán": {
+    "n": 46,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0667,
+    "number_recall": 0.8919,
+    "citation_article_recall": 0.9091,
+    "hallucinated_citation_rate": 0.1739,
+    "retrieval_hit_rate": 0.6957,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "keep": 45,
+     "none": 1
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 2766.0,
+    "latency_p90_ms": 3382.0,
+    "latency_mean_ms": 2702.1
+   },
+   "mơ hồ": {
+    "n": 5,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.5,
+    "number_recall": null,
+    "citation_article_recall": 0.4,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.4,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "keep": 3,
+     "none": 2
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 2556.0,
+    "latency_p90_ms": 2944.0,
+    "latency_mean_ms": 2348.6
+   },
+   "thủ tục": {
+    "n": 8,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.1429,
+    "number_recall": null,
+    "citation_article_recall": 0.3,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.4286,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 8
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 1968.0,
+    "latency_p90_ms": 2085.0,
+    "latency_mean_ms": 1907.9
+   },
+   "ngoài phạm vi": {
+    "n": 4,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": 0.25,
+    "false_refusal_rate": null,
+    "number_recall": null,
+    "citation_article_recall": null,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": null,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 2,
+     "keep": 2
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 3314.0,
+    "latency_p90_ms": 4052.0,
+    "latency_mean_ms": 3223.2
+   }
+  },
+  "L0": {
+   "tra cứu": {
+    "n": 53,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0256,
+    "number_recall": 0.3133,
+    "citation_article_recall": 0.0,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 53
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 1481.0,
+    "latency_p90_ms": 2403.0,
+    "latency_mean_ms": 1600.3
+   },
+   "tính toán": {
+    "n": 46,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0222,
+    "number_recall": 0.527,
+    "citation_article_recall": 0.0,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 46
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 1929.0,
+    "latency_p90_ms": 3686.0,
+    "latency_mean_ms": 2030.7
+   },
+   "mơ hồ": {
+    "n": 5,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0,
+    "number_recall": null,
+    "citation_article_recall": 0.0,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 5
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 1917.0,
+    "latency_p90_ms": 2305.0,
+    "latency_mean_ms": 1929.0
+   },
+   "thủ tục": {
+    "n": 8,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.1429,
+    "number_recall": null,
+    "citation_article_recall": 0.0,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 8
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 1409.0,
+    "latency_p90_ms": 3913.0,
+    "latency_mean_ms": 1898.9
+   },
+   "ngoài phạm vi": {
+    "n": 4,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": 0.0,
+    "false_refusal_rate": null,
+    "number_recall": null,
+    "citation_article_recall": null,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": null,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 4
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 3228.0,
+    "latency_p90_ms": 3431.0,
+    "latency_mean_ms": 2865.0
+   }
+  },
+  "L1": {
+   "tra cứu": {
+    "n": 53,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.2051,
+    "number_recall": 0.613,
+    "citation_article_recall": 0.4837,
+    "hallucinated_citation_rate": 0.1887,
+    "retrieval_hit_rate": 0.6415,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 53
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 2577.0,
+    "latency_p90_ms": 3702.0,
+    "latency_mean_ms": 2715.3
+   },
+   "tính toán": {
+    "n": 46,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0222,
+    "number_recall": 0.473,
+    "citation_article_recall": 0.4318,
+    "hallucinated_citation_rate": 0.1304,
+    "retrieval_hit_rate": 0.4783,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 46
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 2952.0,
+    "latency_p90_ms": 4578.0,
+    "latency_mean_ms": 3037.4
+   },
+   "mơ hồ": {
+    "n": 5,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.5,
+    "number_recall": null,
+    "citation_article_recall": 0.3,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.2,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 5
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 3613.0,
+    "latency_p90_ms": 4249.0,
+    "latency_mean_ms": 3659.4
+   },
+   "thủ tục": {
+    "n": 8,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.4286,
+    "number_recall": null,
+    "citation_article_recall": 0.3,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.4286,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 8
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 2501.0,
+    "latency_p90_ms": 5327.0,
+    "latency_mean_ms": 2724.9
+   },
+   "ngoài phạm vi": {
+    "n": 4,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": 0.25,
+    "false_refusal_rate": null,
+    "number_recall": null,
+    "citation_article_recall": null,
+    "hallucinated_citation_rate": 0.25,
+    "retrieval_hit_rate": null,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 4
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 4796.0,
+    "latency_p90_ms": 5427.0,
+    "latency_mean_ms": 3914.5
+   }
+  },
+  "L2": {
+   "tra cứu": {
+    "n": 53,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0769,
+    "number_recall": 0.5063,
+    "citation_article_recall": 0.5719,
+    "hallucinated_citation_rate": 0.0755,
+    "retrieval_hit_rate": 0.7358,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 53
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 2626.0,
+    "latency_p90_ms": 4002.0,
+    "latency_mean_ms": 2825.7
+   },
+   "tính toán": {
+    "n": 46,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0222,
+    "number_recall": 0.6216,
+    "citation_article_recall": 0.6136,
+    "hallucinated_citation_rate": 0.0435,
+    "retrieval_hit_rate": 0.587,
+    "latex_valid_rate": 0.9565,
+    "guard_actions": {
+     "none": 46
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 2839.0,
+    "latency_p90_ms": 4172.0,
+    "latency_mean_ms": 3072.2
+   },
+   "mơ hồ": {
+    "n": 5,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0,
+    "number_recall": null,
+    "citation_article_recall": 0.2,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.2,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 5
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 3285.0,
+    "latency_p90_ms": 3988.0,
+    "latency_mean_ms": 3242.0
+   },
+   "thủ tục": {
+    "n": 8,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.5714,
+    "number_recall": null,
+    "citation_article_recall": 0.3,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.4286,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 8
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 2511.0,
+    "latency_p90_ms": 4239.0,
+    "latency_mean_ms": 2603.8
+   },
+   "ngoài phạm vi": {
+    "n": 4,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": 0.5,
+    "false_refusal_rate": null,
+    "number_recall": null,
+    "citation_article_recall": null,
+    "hallucinated_citation_rate": 0.75,
+    "retrieval_hit_rate": null,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 4
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 5259.0,
+    "latency_p90_ms": 5434.0,
+    "latency_mean_ms": 4798.2
+   }
+  },
+  "L3": {
+   "tra cứu": {
+    "n": 53,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0769,
+    "number_recall": 0.6096,
+    "citation_article_recall": 0.5539,
+    "hallucinated_citation_rate": 0.0566,
+    "retrieval_hit_rate": 0.7925,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 53
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 3224.0,
+    "latency_p90_ms": 4444.0,
+    "latency_mean_ms": 3472.7
+   },
+   "tính toán": {
+    "n": 46,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0,
+    "number_recall": 0.5405,
+    "citation_article_recall": 0.6136,
+    "hallucinated_citation_rate": 0.0217,
+    "retrieval_hit_rate": 0.7174,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 46
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 3353.0,
+    "latency_p90_ms": 5061.0,
+    "latency_mean_ms": 3389.2
+   },
+   "mơ hồ": {
+    "n": 5,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0,
+    "number_recall": null,
+    "citation_article_recall": 0.4,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.4,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 5
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 4197.0,
+    "latency_p90_ms": 4757.0,
+    "latency_mean_ms": 4020.0
+   },
+   "thủ tục": {
+    "n": 8,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.2857,
+    "number_recall": null,
+    "citation_article_recall": 0.5,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.4286,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 8
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 2840.0,
+    "latency_p90_ms": 5828.0,
+    "latency_mean_ms": 3127.4
+   },
+   "ngoài phạm vi": {
+    "n": 4,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": 0.25,
+    "false_refusal_rate": null,
+    "number_recall": null,
+    "citation_article_recall": null,
+    "hallucinated_citation_rate": 0.25,
+    "retrieval_hit_rate": null,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 4
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 5774.0,
+    "latency_p90_ms": 5961.0,
+    "latency_mean_ms": 5322.2
+   }
+  },
+  "L4": {
+   "tra cứu": {
+    "n": 53,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0769,
+    "number_recall": 0.5867,
+    "citation_article_recall": 0.6062,
+    "hallucinated_citation_rate": 0.1509,
+    "retrieval_hit_rate": 0.7925,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 42,
+     "unknown": 11
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 3305.0,
+    "latency_p90_ms": 4297.0,
+    "latency_mean_ms": 3319.3
+   },
+   "tính toán": {
+    "n": 46,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0222,
+    "number_recall": 0.9189,
+    "citation_article_recall": 0.875,
+    "hallucinated_citation_rate": 0.0652,
+    "retrieval_hit_rate": 0.6957,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "unknown": 45,
+     "none": 1
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 3606.0,
+    "latency_p90_ms": 4378.0,
+    "latency_mean_ms": 3402.9
+   },
+   "mơ hồ": {
+    "n": 5,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0,
+    "number_recall": null,
+    "citation_article_recall": 0.3,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.4,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "unknown": 3,
+     "none": 2
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 3261.0,
+    "latency_p90_ms": 3894.0,
+    "latency_mean_ms": 3412.8
+   },
+   "thủ tục": {
+    "n": 8,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.4286,
+    "number_recall": null,
+    "citation_article_recall": 0.5,
+    "hallucinated_citation_rate": 0.125,
+    "retrieval_hit_rate": 0.4286,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 8
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 2663.0,
+    "latency_p90_ms": 5552.0,
+    "latency_mean_ms": 3028.1
+   },
+   "ngoài phạm vi": {
+    "n": 4,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": 0.5,
+    "false_refusal_rate": null,
+    "number_recall": null,
+    "citation_article_recall": null,
+    "hallucinated_citation_rate": 0.25,
+    "retrieval_hit_rate": null,
+    "latex_valid_rate": 0.75,
+    "guard_actions": {
+     "none": 2,
+     "unknown": 2
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 5915.0,
+    "latency_p90_ms": 6003.0,
+    "latency_mean_ms": 5134.5
+   }
+  },
+  "L5": {
+   "tra cứu": {
+    "n": 53,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.1538,
+    "number_recall": 0.5742,
+    "citation_article_recall": 0.5392,
+    "hallucinated_citation_rate": 0.1132,
+    "retrieval_hit_rate": 0.7925,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 42,
+     "keep": 11
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 3309.0,
+    "latency_p90_ms": 4177.0,
+    "latency_mean_ms": 3248.4
+   },
+   "tính toán": {
+    "n": 46,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0222,
+    "number_recall": 0.9054,
+    "citation_article_recall": 0.8864,
+    "hallucinated_citation_rate": 0.1522,
+    "retrieval_hit_rate": 0.6957,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "keep": 41,
+     "none": 1,
+     "replace": 3,
+     "append": 1
+    },
+    "guard_intervention_rate": 0.0889,
+    "latency_p50_ms": 3408.0,
+    "latency_p90_ms": 4364.0,
+    "latency_mean_ms": 3422.5
+   },
+   "mơ hồ": {
+    "n": 5,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0,
+    "number_recall": null,
+    "citation_article_recall": 0.3,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.4,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "keep": 3,
+     "none": 2
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 3850.0,
+    "latency_p90_ms": 4331.0,
+    "latency_mean_ms": 3905.0
+   },
+   "thủ tục": {
+    "n": 8,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.4286,
+    "number_recall": null,
+    "citation_article_recall": 0.5,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.4286,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 8
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 2942.0,
+    "latency_p90_ms": 5912.0,
+    "latency_mean_ms": 3122.6
+   },
+   "ngoài phạm vi": {
+    "n": 4,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": 0.5,
+    "false_refusal_rate": null,
+    "number_recall": null,
+    "citation_article_recall": null,
+    "hallucinated_citation_rate": 0.25,
+    "retrieval_hit_rate": null,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 2,
+     "keep": 2
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 5867.0,
+    "latency_p90_ms": 6021.0,
+    "latency_mean_ms": 4538.0
+   }
+  },
+  "L0-ft": {
+   "tra cứu": {
+    "n": 53,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0256,
+    "number_recall": 0.1622,
+    "citation_article_recall": 0.0588,
+    "hallucinated_citation_rate": 0.283,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 53
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 921.0,
+    "latency_p90_ms": 1681.0,
+    "latency_mean_ms": 1141.5
+   },
+   "tính toán": {
+    "n": 46,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0222,
+    "number_recall": 0.1351,
+    "citation_article_recall": 0.0227,
+    "hallucinated_citation_rate": 0.1957,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 46
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 816.0,
+    "latency_p90_ms": 1506.0,
+    "latency_mean_ms": 937.3
+   },
+   "mơ hồ": {
+    "n": 5,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0,
+    "number_recall": null,
+    "citation_article_recall": 0.0,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 5
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 918.0,
+    "latency_p90_ms": 1538.0,
+    "latency_mean_ms": 1136.4
+   },
+   "thủ tục": {
+    "n": 8,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0,
+    "number_recall": null,
+    "citation_article_recall": 0.0,
+    "hallucinated_citation_rate": 0.25,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 8
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 765.0,
+    "latency_p90_ms": 985.0,
+    "latency_mean_ms": 780.0
+   },
+   "ngoài phạm vi": {
+    "n": 4,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": 0.0,
+    "false_refusal_rate": null,
+    "number_recall": null,
+    "citation_article_recall": null,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": null,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 4
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 1006.0,
+    "latency_p90_ms": 1652.0,
+    "latency_mean_ms": 1040.5
+   }
+  },
+  "L5-ft": {
+   "tra cứu": {
+    "n": 53,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.1026,
+    "number_recall": 0.3256,
+    "citation_article_recall": 0.482,
+    "hallucinated_citation_rate": 0.1887,
+    "retrieval_hit_rate": 0.7925,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 42,
+     "keep": 11
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 2040.0,
+    "latency_p90_ms": 2759.0,
+    "latency_mean_ms": 2216.3
+   },
+   "tính toán": {
+    "n": 46,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0667,
+    "number_recall": 0.9189,
+    "citation_article_recall": 0.9091,
+    "hallucinated_citation_rate": 0.1739,
+    "retrieval_hit_rate": 0.6957,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "keep": 45,
+     "none": 1
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 2828.0,
+    "latency_p90_ms": 3608.0,
+    "latency_mean_ms": 2844.9
+   },
+   "mơ hồ": {
+    "n": 5,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.5,
+    "number_recall": null,
+    "citation_article_recall": 0.4,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.4,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "keep": 3,
+     "none": 2
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 2127.0,
+    "latency_p90_ms": 3247.0,
+    "latency_mean_ms": 2223.8
+   },
+   "thủ tục": {
+    "n": 8,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0,
+    "number_recall": null,
+    "citation_article_recall": 0.3,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.4286,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 8
+    },
+    "guard_intervention_rate": null,
+    "latency_p50_ms": 1996.0,
+    "latency_p90_ms": 5722.0,
+    "latency_mean_ms": 2425.0
+   },
+   "ngoài phạm vi": {
+    "n": 4,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": 0.25,
+    "false_refusal_rate": null,
+    "number_recall": null,
+    "citation_article_recall": null,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": null,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 2,
+     "keep": 2
+    },
+    "guard_intervention_rate": 0.0,
+    "latency_p50_ms": 2616.0,
+    "latency_p90_ms": 2827.0,
+    "latency_mean_ms": 2325.5
+   }
+  }
+ },
+ "judge": {
+  "A": {
+   "n": 116,
+   "correctness": 3.466,
+   "faithfulness": 3.612,
+   "completeness": 3.431,
+   "hallucination_rate": 0.5517,
+   "should_refuse_ok_rate": 1.0
+  },
+  "B": {
+   "n": 116,
+   "correctness": 3.483,
+   "faithfulness": 3.716,
+   "completeness": 3.466,
+   "hallucination_rate": 0.5603,
+   "should_refuse_ok_rate": 0.75
+  },
+  "C": {
+   "n": 116,
+   "correctness": 2.983,
+   "faithfulness": 3.034,
+   "completeness": 2.853,
+   "hallucination_rate": 0.6293,
+   "should_refuse_ok_rate": 0.75
+  },
+  "D": {
+   "n": 116,
+   "correctness": 3.164,
+   "faithfulness": 3.328,
+   "completeness": 3.086,
+   "hallucination_rate": 0.6121,
+   "should_refuse_ok_rate": 1.0
+  }
+ }
+}
