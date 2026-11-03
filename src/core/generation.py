@@ -9,6 +9,7 @@ from src.core.prompts import build_chat_messages
 from src.common.io_utils import load_config
 from src.core import local_llm
 from src.core.config import resolve_config_path
+from src.core.text_utils import has_cjk
 
 logger = logging.getLogger(__name__)
 
@@ -402,6 +403,15 @@ def generate_answer(
                     timeout=target["timeout"],
                     info=info,
                 )
+                if has_cjk(answer) and temperature > 0:
+                    # Lẫn tiếng Trung: sinh lại một lần ở nhiệt độ 0; còn sót thì pipeline lọc bằng clean_answer
+                    logger.warning("Answer contains CJK characters, regenerating with temperature 0")
+                    retry = _generate_with_ollama(
+                        messages=messages, model=ollama_model, base_url=target["base_url"], temperature=0.0,
+                        top_p=top_p, max_new_tokens=max_new_tokens, timeout=target["timeout"], info=info,
+                    )
+                    if retry and not has_cjk(retry):
+                        answer = retry
                 _note_model(info, (info or {}).get("model", ollama_model), fallback_from=target["requested"])
                 return answer
             except Exception as e:
