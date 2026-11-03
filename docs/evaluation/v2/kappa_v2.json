@@ -1,0 +1,9 @@
+{
+ "n": 50,
+ "kappa_correctness": 0.8064,
+ "kappa_faithfulness": 0.6967,
+ "kappa_completeness": 0.8209,
+ "exact_correctness": 0.58,
+ "exact_faithfulness": 0.38,
+ "exact_completeness": 0.58
+}
