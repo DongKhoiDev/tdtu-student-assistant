@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Vẽ lại toàn bộ biểu đồ đánh giá TỪ CSV/JSON hiện có (nguồn số liệu duy nhất).
 
-Đầu ra: docs/evaluation/figures/*.png
-Chạy:   python scripts/plot_evaluation_figures.py
+Đầu ra: docs/archive/evaluation_v1/figures/*.png (số liệu bản v1, đã thay bằng docs/evaluation/v2)
+Chạy:   python archive/scripts/plot_evaluation_figures.py
 """
 
 import json
@@ -17,8 +17,9 @@ import pandas as pd
 
 sys.stdout.reconfigure(encoding="utf-8")
 
-ROOT = Path(__file__).resolve().parent.parent
-EVAL = ROOT / "docs" / "evaluation"
+ROOT = Path(__file__).resolve().parents[2]
+EVAL = ROOT / "docs" / "archive" / "evaluation_v1"
+RETRIEVAL = ROOT / "docs" / "evaluation"          # benchmark_retrieval_comparison.py vẫn ghi vào đây
 OUT = EVAL / "figures"
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -131,7 +132,7 @@ def plot_configs():
 
 
 def plot_retrieval():
-    data = json.loads((EVAL / "retrieval_comparison_summary.json").read_text(encoding="utf-8"))
+    data = json.loads((RETRIEVAL / "retrieval_comparison_summary.json").read_text(encoding="utf-8"))
     names = list(data.keys())
     short = [n.replace(" (Dense + BM25)", "").replace("Hybrid RRF + Rerank", "RRF+Rerank") for n in names]
     cols = ["#94a3b8", "#fbbf24", "#34d399", "#a78bfa", "#f472b6"]

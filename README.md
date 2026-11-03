@@ -24,16 +24,18 @@ tdtu-student-assistant/
 │   ├── llm_finetuned/          # Trọng số LoRA sau khi Fine-tune bằng Unsloth
 │   └── embeddings/             # Mô hình nhúng tải về máy (nếu có)
 │
-├── notebooks/                  # Các file Jupyter Notebook để thử nghiệm (Draft)
-│   ├── 01_test_pdf_chunking.ipynb   # Thử code cắt Điều/Khoản
-│   ├── 02_test_rag_pipeline.ipynb   # Thử truy xuất từ VectorDB
-│   ├── 03_qlora_finetuning.ipynb    # Script chạy Fine-tuning
-│   └── 04_evaluate_4configs.ipynb   # Đánh giá đối sánh 4 cấu hình RAG & LLM
+├── notebooks/                  # Notebook chạy trên Colab
+│   ├── 02_test_rag_pipeline.ipynb        # Thử truy xuất từ VectorDB
+│   ├── 05_ocr_scanned_pdfs.ipynb         # OCR các PDF dạng ảnh
+│   ├── 06_qlora_finetuning_v2_rag.ipynb  # Fine-tune QLoRA có ngữ cảnh RAG (A100)
+│   ├── 07_danh_gia_v2_a100.ipynb         # Đo A/B/C/D, ablation, judge (A100)
+│   └── archive/                          # Notebook bản v1 đã ngừng dùng
 │
 ├── docs/                       # Tài liệu báo cáo và kết quả thực nghiệm
-│   ├── evaluation/             # Kết quả đánh giá đối sánh 4 cấu hình (metrics, figures)
+│   ├── ke_hoach.md             # Kế hoạch đồ án (bản duy nhất)
+│   ├── evaluation/v2/          # Kết quả đánh giá hiện hành (sinh bằng scripts/make_tables.py)
 │   ├── baocao.md               # Báo cáo đồ án tốt nghiệp chi tiết
-│   └── weekly_report_w*.md     # Báo cáo tiến độ hàng tuần
+│   └── archive/                # Kế hoạch cũ, báo cáo tuần, kết quả đánh giá v1
 │
 ├── src/                        # THƯ MỤC CHỨA MÃ NGUỒN CHÍNH
 │   ├── data_pipeline/          # Các luồng xử lý dữ liệu tự động
@@ -112,28 +114,11 @@ tdtu-student-assistant/
 
 ---
 
-## 📊 Kết quả Thực nghiệm Nghiên cứu (Benchmark Results)
+## 📊 Kết quả thực nghiệm
 
-### 1. Đối sánh 4 Cấu hình (Ma trận A/B/C/D) trên 225 câu hỏi test:
-
-| Cấu hình | Mô tả | BLEU-4 | ROUGE-1 | ROUGE-L | BERTScore F1 | Chunk Hit Rate | Document Hit Rate | Độ trễ TB (A100) |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| **Config A** | Base Qwen 7B (No RAG) | 0.0770 | 0.6174 | 0.3450 | 0.7062 | N/A | N/A | ~31.0 s (Local) |
-| **Config B** | Base Qwen 7B + RAG | 0.0839 | 0.4934 | 0.3168 | 0.7007 | **69.00%** | **95.50%** | **2.35 s** ⚡ |
-| **Config C** | Fine-tuned 7B (No RAG) | 0.8632 | 0.9430 | 0.9215 | 0.9638 | N/A | N/A | ~23.6 s (Local) |
-| **Config D** | **Fine-tuned 7B + RAG (Đề xuất)** | **0.3675** | **0.7421** | **0.5811** | **0.8190** | **69.00%** | **95.50%** | **1.35 s** ⚡ |
-
-> *Ghi chú học thuật:* Config C có điểm BLEU cao do hiện tượng ghi nhớ tham số (memorization) của tập template. Config D tuy có BLEU thấp hơn do dịch chuyển câu chữ sang văn bản quy chế thật, nhưng đạt **tính xác thực (factuality) vượt trội và luôn có trích dẫn nguồn văn bản**, khắc phục triệt để hiện tượng ảo giác. Chi tiết xem tại [bleu_anomaly_analysis.md](docs/evaluation/bleu_anomaly_analysis.md).
-
-### 2. Đối sánh Mô-đun Retrieval (Dense vs BM25 vs Hybrid Search RRF) trên 200 câu hỏi:
-
-| Phương pháp | Chunk Hit Rate | Recall@4 | MRR@4 | Document Hit Rate | Độ trễ TB |
-|---|---:|---:|---:|---:|---:|
-| **Dense-only (Vector ChromaDB)** | 56.50% | 26.73% | 0.4383 | 87.50% | 21.2 ms |
-| **Sparse-only (BM25)** | 70.00% | 35.26% | 0.5046 | 95.00% | **5.3 ms** |
-| **Hybrid Search (Dense + BM25 qua RRF)** | **69.00%** | **34.99%** | **0.5542** 🏆 | **95.50%** 🏆 | **29.3 ms** |
-
-*Trong chuyên đề cốt lõi **Học vụ & Đào tạo**, Hybrid Search đạt Chunk Hit Rate lên tới **92.98%** (Recall: 63.00%).*
+- Kế hoạch, câu hỏi nghiên cứu và pipeline đề xuất: [`docs/ke_hoach.md`](docs/ke_hoach.md).
+- Kết quả đo hiện hành (116 câu hỏi, A/B/C/D, ablation, judge, khoảng tin cậy): [`docs/evaluation/v2/results_v2.md`](docs/evaluation/v2/results_v2.md); phân tích lỗi: [`docs/evaluation/v2/error_analysis_v2.md`](docs/evaluation/v2/error_analysis_v2.md).
+- Kết quả bản v1 (BLEU/ROUGE trên bộ test trùng tập huấn luyện) không còn dùng, lưu ở `docs/archive/evaluation_v1/`.
 
 ---
 

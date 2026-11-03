@@ -4,7 +4,7 @@
 Đầu ra (định dạng chat, mỗi dòng một mẫu): data/finetune/train_chat.jsonl, valid_chat.jsonl
   {"id", "kind", "messages": [system, user, assistant], "meta": {...}}
 
-Các loại mẫu (xem finetune_todo.md):
+Các loại mẫu (xem docs/archive/finetune_todo.md):
   lookup   : câu hỏi tra cứu trong bộ QA đã sửa nhãn (P0). Ngữ cảnh = chunk chuẩn + 1-2 chunk gây nhiễu, dựng bằng
              chính `build_chat_messages` của pipeline. Câu trả lời cũ (một đoạn văn) được tách thành khung 3 phần.
   refusal  : câu ngoài phạm vi -> ngữ cảnh toàn chunk không liên quan, từ chối theo mẫu của RAG_SYSTEM_PROMPT.
