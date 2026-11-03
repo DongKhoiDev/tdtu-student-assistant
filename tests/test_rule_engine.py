@@ -172,3 +172,15 @@ if __name__ == "__main__":
     unittest.main()
 
 
+
+
+def test_hoc_bong_thieu_dtb_khong_in_none():
+    from src.rules.rule_engine import _load_rules
+    from src.rules.scholarship import _evaluate_scholarship
+    res = _evaluate_scholarship({"drl": 80.0}, _load_rules())
+    assert "None" not in res["explanation"] and "chưa biết ĐTB" in res["explanation"]
+    assert "chưa đủ dữ kiện" in res["explanation"] and "chưa đủ điều kiện" not in res["explanation"]
+    low = _evaluate_scholarship({"drl": 40.0}, _load_rules())          # ĐRL đã nêu dưới ngưỡng: vẫn kết luận được
+    assert "chưa đủ điều kiện" in low["explanation"] and "None" not in low["explanation"]
+    disq = _evaluate_scholarship({"gpa": 8.5, "penalty": "khiển trách"}, _load_rules())
+    assert "None" not in disq["explanation"] and "chưa biết ĐRL" in disq["explanation"]
