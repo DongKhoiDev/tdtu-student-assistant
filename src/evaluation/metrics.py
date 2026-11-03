@@ -155,6 +155,21 @@ def retrieval_hit(item: Dict, record: Dict) -> Optional[bool]:
     return bool(gold & got)
 
 
+def grader_precision_recall(item: Dict, record: Dict) -> tuple:
+    """Độ chính xác / độ bao phủ của Doc Grader so với chunk chuẩn, chỉ xét trên các ứng viên đã đưa vào grader
+    (tách lỗi của grader khỏi lỗi truy xuất). precision = đoạn giữ lại là chuẩn / số đoạn giữ lại;
+    recall = chunk chuẩn có trong ứng viên được giữ lại / chunk chuẩn có trong ứng viên. None nếu không áp dụng."""
+    g = record.get("grader") or {}
+    gold = {base_chunk_id(e.get("chunk_id", "")) for e in item.get("evidence", []) if e.get("chunk_id")}
+    if not g or not gold:
+        return None, None
+    kept = {base_chunk_id(c) for c in g.get("kept", [])}
+    gold_in_candidates = gold & {base_chunk_id(c) for c in g.get("candidates", [])}
+    precision = len(kept & gold) / len(kept) if kept else None
+    recall = len(kept & gold_in_candidates) / len(gold_in_candidates) if gold_in_candidates else None
+    return precision, recall
+
+
 # ---------------------------------------------------------------- định dạng, Guard
 
 def latex_valid(answer: str) -> bool:
@@ -193,6 +208,8 @@ def score_record(item: Dict, record: Dict) -> Dict:
     refused = is_refusal(answer)
     should_refuse = bool(item.get("should_refuse"))
     expects_abstain = reference_expects_abstain(item)
+    grader_precision, grader_recall = grader_precision_recall(item, record)
+    reflection = record.get("reflection") or {}
     return {
         "id": item.get("id"),
         "type": item.get("type"),
@@ -205,6 +222,11 @@ def score_record(item: Dict, record: Dict) -> Dict:
         "retrieval_hit": retrieval_hit(item, record),
         "latex_valid": latex_valid(answer),
         "guard_action": guard_action(record),
+        "grader_verdict": (record.get("grader") or {}).get("verdict"),
+        "grader_rewrote": ((record.get("grader") or {}).get("rounds") == 2) if record.get("grader") else None,
+        "grader_precision": grader_precision,
+        "grader_recall": grader_recall,
+        "reflection_rewrote": reflection.get("rewritten") if reflection else None,
         "latency_ms": record.get("processing_time_ms"),
     }
 
@@ -240,6 +262,11 @@ def summarize(scores: Sequence[Dict]) -> Dict:
         "latex_valid_rate": _mean(s["latex_valid"] for s in scores),
         "guard_actions": dict(actions),
         "guard_intervention_rate": round((actions.get("append", 0) + actions.get("replace", 0)) / n_rule, 4) if n_rule else None,
+        "grader_verdicts": dict(Counter(s["grader_verdict"] for s in scores if s.get("grader_verdict"))),
+        "grader_rewrite_rate": _mean(s.get("grader_rewrote") for s in scores),
+        "grader_precision": _mean(s.get("grader_precision") for s in scores),
+        "grader_recall": _mean(s.get("grader_recall") for s in scores),
+        "reflection_rewrite_rate": _mean(s.get("reflection_rewrote") for s in scores),
         "latency_p50_ms": _pct(lat, 0.5),
         "latency_p90_ms": _pct(lat, 0.9),
         "latency_mean_ms": round(statistics.fmean(lat), 1) if lat else None,

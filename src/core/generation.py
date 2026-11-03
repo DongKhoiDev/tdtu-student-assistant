@@ -353,6 +353,7 @@ def generate_answer(
     config_path: str = "configs/config.yaml",
     history: Optional[List[Dict]] = None,
     info: Optional[Dict] = None,
+    topic_rules: bool = False,
 ) -> str:
     """Sinh câu trả lời bằng LLM (ưu tiên Ollama qwen2.5:7b / qwen2.5-tdtu, fallback transformers/stub).
 
@@ -368,6 +369,7 @@ def generate_answer(
         history: Lịch sử hội thoại các lượt trước.
 
         info: dict (tùy chọn) được điền model thực sự đã dùng: {"model", "fallback_from"}.
+        topic_rules: thêm quy tắc trình bày + quy tắc theo chủ đề vào system prompt.
 
     Returns:
         Câu trả lời dạng string.
@@ -383,6 +385,7 @@ def generate_answer(
         use_rag=use_rag,
         history=history,
         max_prompt_tokens=_prompt_token_budget(cfg, max_new_tokens),
+        topic_rules=topic_rules,
     )
 
     # 1. Thử Ollama nếu được cấu hình
