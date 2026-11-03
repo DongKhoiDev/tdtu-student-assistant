@@ -3,6 +3,7 @@
 > Lập ngày 2026-10-20, dựa trên buổi đánh giá phản biện cùng ngày.
 > Tài nguyên: máy local (GTX 1650 4 GB) để dev và demo, **Colab Pro A100** để train và đo.
 > Kế hoạch chi tiết riêng cho fine-tune: [`finetune_todo.md`](finetune_todo.md).
+> **Cập nhật 2026-11-03:** P0–P3 đã xong (đo v2 trên A100, judge, κ, phân tích lỗi). P4–P6 được thay bằng [`ke_hoach_v3.md`](ke_hoach_v3.md).
 
 ---
 
@@ -164,10 +165,8 @@ Thứ tự **thực hiện** khác thứ tự **ưu tiên** để tránh làm l�
 ---
 
 ## 5. Theo dõi tiến độ
-- [ ] P0 Sửa dữ liệu gốc
-- [ ] P1 Rule Engine đúng (bộ test ≥ 95%)
-- [ ] P2 Dọn cấu trúc
-- [ ] P3 Đánh giá lại trên test_v2
-- [ ] P4 Fine-tune lại (7B + 3B)
-- [ ] P5 Cải thiện retrieval
-- [ ] P6 Báo cáo và bảo vệ
+- [x] P0 Sửa dữ liệu gốc
+- [x] P1 Rule Engine đúng (bộ test ≥ 95%)
+- [x] P2 Dọn cấu trúc
+- [x] P3 Đánh giá lại trên test_v2 (kết quả: `evaluation/v2/results_v2.md`, phân tích lỗi: `evaluation/v2/error_analysis_v2.md`)
+- [ ] P4–P6: xem [`ke_hoach_v3.md`](ke_hoach_v3.md)
