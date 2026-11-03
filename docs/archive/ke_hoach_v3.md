@@ -1,6 +1,6 @@
 # Kế hoạch v3: dữ liệu fine-tune từ câu hỏi thật, prompt mới, đo lại với judge độc lập
 
-Lập ngày 03/11/2026, sau lượt đo v2 trên A100 và phân tích lỗi ([`evaluation/v2/error_analysis_v2.md`](evaluation/v2/error_analysis_v2.md)). Thay cho P4–P6 trong [`ke_hoach_hoan_thien.md`](ke_hoach_hoan_thien.md).
+Lập ngày 03/11/2026, sau lượt đo v2 trên A100 và phân tích lỗi ([`evaluation/v2/error_analysis_v2.md`](../evaluation/v2/error_analysis_v2.md)). Thay cho P4–P6 trong [`ke_hoach_hoan_thien.md`](ke_hoach_hoan_thien.md).
 
 ## 1. Xuất phát điểm
 

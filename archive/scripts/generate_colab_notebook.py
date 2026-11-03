@@ -1,4 +1,4 @@
-"""Script tạo lại file notebooks/colab_gpu_server.ipynb hoàn chỉnh, chuẩn mực, nhiều cells rõ ràng."""
+"""Script tạo lại file notebooks/archive/colab_gpu_server.ipynb hoàn chỉnh, chuẩn mực, nhiều cells rõ ràng."""
 
 import json
 import sys
@@ -747,7 +747,7 @@ print("🎉 Đã hoàn tất đóng gói và xuất kết quả thực nghiệm!
         "nbformat_minor": 0
     }
 
-    target_path = Path("notebooks/colab_gpu_server.ipynb")
+    target_path = Path("notebooks/archive/colab_gpu_server.ipynb")
     target_path.parent.mkdir(parents=True, exist_ok=True)
     with open(target_path, "w", encoding="utf-8") as f:
         json.dump(notebook_data, f, ensure_ascii=False, indent=1)
