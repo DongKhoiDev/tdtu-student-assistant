@@ -14,7 +14,7 @@ Trên máy có Ollama và vector store (chậm: ≈1,5–2,5 phút/câu trên GT
 ```bash
 python scripts/run_eval.py --configs A B C D --out data/eval/raw_results_v2_gtx1650.jsonl --label gtx1650-q4
 ```
-Trên A100 (Colab): chạy backend bằng `notebooks/colab_gpu_server.ipynb`, rồi từ máy bất kỳ:
+Trên A100 (Colab): dùng `notebooks/07_danh_gia_v2_a100.ipynb` (chạy backend và đo trong cùng phiên), hoặc chạy backend ở đó rồi từ máy bất kỳ:
 ```bash
 python scripts/run_eval.py --base-url https://<địa-chỉ-backend> --configs A B C D \
     --out data/eval/raw_results_v2_a100.jsonl --label a100
