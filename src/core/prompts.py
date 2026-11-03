@@ -58,6 +58,52 @@ NO_RAG_USER_PROMPT = """CÂU HỎI: {question}
 
 TRẢ LỜI:"""
 
+# ===== QUY TẮC THEO CHỦ ĐỀ (công tắc `topic_rules`, chỉ chèn khi câu hỏi khớp từ khóa) =====
+# Không ghi cứng số Điều hay ngưỡng điểm: các con số phải lấy từ ngữ cảnh truy xuất.
+
+ANSWER_FORMAT_RULE = """TRÌNH BÀY (câu không có phần kết quả đã tính):
+- Câu đầu tiên trả lời thẳng câu hỏi.
+- Nếu có con số (điểm, tỷ lệ, số tín chỉ, thời hạn), liệt kê ở mục **Số liệu:** đúng như trong ngữ cảnh.
+- Kết thúc bằng mục **Căn cứ:** Điều, Khoản, tên văn bản của từng ý đã dùng."""
+
+TOPIC_RULES = {
+    "tot_nghiep": {
+        "keywords": ["tốt nghiệp", "hạ bậc", "hạ mức", "cấp bằng", "xếp loại bằng"],
+        "rules": """CHỦ ĐỀ TỐT NGHIỆP:
+- Xét lần lượt từng điều kiện công nhận tốt nghiệp trong ngữ cảnh; chỉ kết luận "chưa đủ" sau khi đã xét hết.
+- Hạ mức xếp loại tốt nghiệp: nêu từng điều kiện bị hạ (tỷ lệ tín chỉ học lại, mức kỷ luật...) theo ngữ cảnh và đối chiếu với dữ kiện của em.
+- Không dùng tiêu chí của học bổng hay thư khen để xét tốt nghiệp.""",
+    },
+    "canh_bao": {
+        "keywords": ["cảnh báo học", "cảnh cáo học", "buộc thôi học", "đình chỉ học", "bị đuổi học"],
+        "rules": """CHỦ ĐỀ CẢNH BÁO HỌC TẬP / BUỘC THÔI HỌC:
+- Phân biệt rõ cảnh báo học tập và buộc thôi học; nêu từng điều kiện của mỗi mức đúng như ngữ cảnh.
+- Nếu điều kiện xét trên nhiều học kỳ (liên tiếp hay không), nói rõ điều đó.""",
+    },
+    "hoc_bong": {
+        "keywords": ["học bổng"],
+        "rules": """CHỦ ĐỀ HỌC BỔNG:
+- Nêu đủ các điều kiện xét (điểm học tập, điểm rèn luyện, số tín chỉ, kỷ luật...) và đủ các mức xếp loại học bổng có trong ngữ cảnh.
+- Không áp các quy định của xét tốt nghiệp vào học bổng.""",
+    },
+    "nghi_hoc": {
+        "keywords": ["bảo lưu", "nghỉ học tạm thời", "tạm dừng học", "nghỉ học", "thôi học", "học lại sau khi nghỉ"],
+        "rules": """CHỦ ĐỀ NGHỈ HỌC TẠM THỜI / BẢO LƯU / THÔI HỌC:
+- Nêu các trường hợp được nghỉ, thời gian nghỉ tối đa, hồ sơ, thủ tục và điều kiện quay lại học nếu ngữ cảnh có.
+- Không nhầm thôi học tự nguyện với buộc thôi học.""",
+    },
+}
+
+
+def detect_topics(question: str) -> list[str]:
+    """Các chủ đề có từ khóa xuất hiện trong câu hỏi (không phân biệt hoa thường)."""
+    q = (question or "").lower()
+    return [name for name, spec in TOPIC_RULES.items() if any(k in q for k in spec["keywords"])]
+
+
+def topic_rules_text(question: str) -> str:
+    return "\n\n".join([ANSWER_FORMAT_RULE] + [TOPIC_RULES[t]["rules"] for t in detect_topics(question)])
+
 
 def build_rag_prompt(question: str, contexts: list[dict]) -> str:
     """Xây dựng prompt RAG với context từ retriever.
@@ -177,15 +223,17 @@ def build_chat_messages(
     use_rag: bool = True,
     history: list[dict] | None = None,
     max_prompt_tokens: int | None = None,
+    topic_rules: bool = False,
 ) -> list[dict]:
     """Như `_build_chat_messages`, nhưng cắt bớt để prompt không vượt `max_prompt_tokens`.
 
     Thứ tự cắt: lịch sử hội thoại cũ nhất trước, sau đó các đoạn trích dẫn cuối danh sách.
     Luôn giữ system prompt, câu hỏi hiện tại và context của Rule Engine.
+    `topic_rules`: thêm quy tắc trình bày + quy tắc theo chủ đề vào system prompt (chỉ khi có RAG).
     """
     history = list(history or [])
     contexts = list(contexts or []) or None
-    messages = _build_chat_messages(question, contexts, use_rag, history)
+    messages = _build_chat_messages(question, contexts, use_rag, history, topic_rules)
     if not max_prompt_tokens:
         return messages
 
@@ -208,7 +256,7 @@ def build_chat_messages(
                 break
             contexts.pop(removable[-1])
             dropped_contexts += 1
-        messages = _build_chat_messages(question, contexts, use_rag, history)
+        messages = _build_chat_messages(question, contexts, use_rag, history, topic_rules)
 
     if dropped_history or dropped_contexts:
         logger.warning(
@@ -223,6 +271,7 @@ def _build_chat_messages(
     contexts: list[dict] | None = None,
     use_rag: bool = True,
     history: list[dict] | None = None,
+    topic_rules: bool = False,
 ) -> list[dict]:
     """Xây dựng danh sách messages theo chat format cho model (hỗ trợ ngữ cảnh lịch sử chat).
 
@@ -245,6 +294,8 @@ def _build_chat_messages(
     """
     if use_rag and contexts:
         system_prompt = RAG_SYSTEM_PROMPT
+        if topic_rules:
+            system_prompt += "\n\n" + topic_rules_text(question)
         user_prompt = build_rag_prompt(question, contexts)
     else:
         system_prompt = NO_RAG_SYSTEM_PROMPT

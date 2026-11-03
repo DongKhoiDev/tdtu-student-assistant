@@ -28,7 +28,7 @@ class QueryRequest(BaseModel):
     top_k: int = Field(5, ge=1, le=30, description="Số chunks truy xuất")
     temperature: float = Field(0.3, ge=0.0, le=1.5, description="Nhiệt độ generation")
     history: list[ChatMessage] = Field(default_factory=list, description="Lịch sử hội thoại các lượt trước")
-    options: dict | None = Field(None, description="Công tắc ablation: hybrid, rerank, rule_engine, guard (None = hệ thống đầy đủ)")
+    options: dict | None = Field(None, description="Công tắc ablation: hybrid, rerank, rule_engine, guard, grader, reflection, topic_rules (None = mặc định của pipeline)")
 
 
 class SourceInfo(BaseModel):
@@ -56,6 +56,8 @@ class QueryResponse(BaseModel):
     timings_ms: dict | None = Field(None, description="Thời gian từng bước của pipeline (ms)")
     rule_type: str | None = Field(None, description="Loại tính toán của Rule Engine nếu có")
     guard: dict | None = Field(None, description="Kết quả Rule Guard: action keep/append/replace, problems, raw_answer của LLM")
+    grader: dict | None = Field(None, description="Kết quả Doc Grader: verdict, labels, kept, rewritten_query (nếu bật)")
+    reflection: dict | None = Field(None, description="Kết quả tự kiểm tra: passed, critique, rewritten (nếu bật)")
 
 
 class HealthResponse(BaseModel):

@@ -126,6 +126,8 @@ def ask_endpoint(req: QueryRequest):
             timings_ms=result.get("timings_ms"),
             rule_type=result.get("rule_type"),
             guard=result.get("guard"),
+            grader=result.get("grader"),
+            reflection=result.get("reflection"),
         )
 
     except Exception as e:

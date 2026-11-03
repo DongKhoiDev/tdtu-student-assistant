@@ -40,7 +40,7 @@ Mọi bước LLM dùng cùng Qwen2.5-7B. Không dùng web search hay công cụ
 | L3 | + Reranker |
 | L4 | + Rule Engine |
 | L5 | + Guard (hệ thống trước khi có agentic) |
-| **L6** | + Doc Grader + viết lại truy vấn |
+| **L6** | + Doc Grader + viết lại truy vấn (kèm quy tắc theo chủ đề) |
 | **L7** | + Tự kiểm tra (chỉ câu tra cứu) = hệ thống đề xuất |
 
 Báo cáo kèm độ trễ từng mức. Doc Grader đo riêng độ chính xác và độ bao phủ của các đoạn được giữ, tự động bằng đoạn chuẩn có sẵn.
