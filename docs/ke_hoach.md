@@ -62,7 +62,7 @@ Cách chia tập và mã băm khóa tập kiểm tra: [`evaluation/split_v3.md`]
 - Ẩn danh hóa trước mọi bước (tên, MSSV, mã lớp, số điện thoại, đường dẫn) bằng quy tắc tự động; câu còn nghi có tên người được đánh dấu để người duyệt đọc lại.
 - Loại trùng và gần trùng giữa các tập: bỏ câu gần giống `test_v2` và gộp câu gần trùng theo độ tương đồng Jaccard trên n-gram ký tự; kiểm tra lại bằng embedding, cosine lớn nhất giữa tập kiểm tra v3, tập phát triển và `test_v2` là 0,76 (không cặp nào ≥ 0,85).
 - Câu hỏi thật không trùng với dữ liệu tinh chỉnh và bộ QA 1.500.
-- Đáp án tham chiếu của tập kiểm tra: AI soạn nháp, trích dẫn nguyên văn được đối chiếu tự động với kho văn bản, sau đó người duyệt.
+- Đáp án tham chiếu của tập kiểm tra: AI soạn nháp, trích dẫn nguyên văn được đối chiếu tự động với kho văn bản; một lượt AI khác duyệt độc lập (tự tra kho và PDF gốc, sửa 26/75 đáp án, đổi loại 12 câu); sau đó người duyệt các câu bị sửa và một mẫu ngẫu nhiên các câu được đánh giá đúng. Luận văn phải nêu rõ cả người soạn và người duyệt lượt đầu đều là AI.
 - Một người thứ hai tự giải lại khoảng 15 câu tính toán chỉ từ văn bản quy chế, để kiểm tra đáp án không phụ thuộc vào code của hệ thống.
 
 ## 5. Phương pháp đánh giá
@@ -85,7 +85,7 @@ Mỗi cấu hình chính chạy 2–3 lần ở lần thực nghiệm cuối đ�
 6. **Chấm và viết:** LLM chấm toàn bộ, người chấm so sánh cặp, sinh bảng, viết luận văn; demo bằng mô hình 3B trên GTX 1650.
 
 - [x] 1. Dọn repo, chốt kế hoạch
-- [ ] 2. Dữ liệu: đã chia tập kiểm tra v3 / tập phát triển, đã soạn nháp đáp án tham chiếu cho 75 câu kiểm tra (trích dẫn nguyên văn đã đối chiếu tự động); còn: người duyệt loại câu, ẩn danh hóa và đáp án
+- [ ] 2. Dữ liệu: đã chia tập kiểm tra v3 / tập phát triển, đã soạn và AI duyệt đáp án tham chiếu cho 75 câu kiểm tra, đã sửa 3 bảng lỗi OCR trong kho văn bản; còn: người duyệt 26 câu bị sửa (`data/eval/split_v3_ai_review.csv`), đáp án tập phát triển (26/60)
 - [ ] 3. Bộ đánh giá truy xuất, viết lại truy vấn, tự kiểm chứng: đã có code và kiểm thử; còn: chỉnh trên tập phát triển
 - [ ] 4. Lần thực nghiệm cuối trên A100
 - [ ] 5. (Tùy chọn) Tinh chỉnh
@@ -101,6 +101,7 @@ Mỗi cấu hình chính chạy 2–3 lần ở lần thực nghiệm cuối đ�
 | Phân tích lỗi v2 | `docs/evaluation/v2/error_analysis_v2.md` | Lỗi chủ yếu ở bước sinh (45 câu truy xuất trúng đoạn chuẩn nhưng chỉ 8 câu trả lời đúng hoàn toàn); mô-đun luật kích hoạt nhầm 16/70 câu, đã sửa còn 6 |
 | LLM làm giám khảo | Qwen2.5-32B rồi Claude Opus 5.5 | Độ đồng thuận với người (κ): Qwen 0,81 / 0,70 / 0,82; Opus với rubric v2 0,96 / 0,86 / 0,97 |
 | Nhãn tập kiểm tra | Rubric v2 phát hiện lỗi nhãn | `calc_warn_04`, `calc_warn_07` thiếu điều kiện "dưới 3,00 ở 2 học kỳ liên tiếp", đã sửa |
+| Kho văn bản | Lượt duyệt đáp án tập kiểm tra v3 đối chiếu PDF gốc | Ba bảng không vào được kho hoặc vào sai: bảng phiên điểm Aptis (trang scan bị loại vì độ tin cậy OCR 77,7 < 80), bảng tín chỉ Cơ sở tin học (OCR đọc sai số), bảng hình thức xử lý vi phạm (lớp chữ PDF mất vị trí cột nên không biết lần vi phạm nào ứng với mức kỷ luật nào). Đã sửa trước lần thực nghiệm cuối: viết lại bảng thành câu, đối chiếu ảnh trang (`data/processed/ocr/`, cờ `verified` / `override`). Phát hiện qua câu hỏi tập kiểm tra nên ghi rõ trong luận văn; các bảng khác chưa được rà soát |
 
 Kết quả lần thực nghiệm v2: [`evaluation/v2/results_v2.md`](evaluation/v2/results_v2.md).
 
