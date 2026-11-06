@@ -1,16 +1,30 @@
 # Kế hoạch đồ án (bản duy nhất)
 
-Chốt ngày 03/11/2026, cập nhật thuật ngữ ngày 07/11/2026. Mọi kế hoạch cũ nằm trong [`archive/`](archive/); không cần đọc để làm tiếp. Tên thành phần trong code và tên dùng trong luận văn: xem [mục 8](#8-thuật-ngữ).
+Chốt ngày 03/11/2026, cập nhật thuật ngữ và phần tinh chỉnh ngày 07/11/2026. Mọi kế hoạch cũ nằm trong [`archive/`](archive/); không cần đọc để làm tiếp. Tên thành phần trong code và tên dùng trong luận văn: xem [mục 8](#8-thuật-ngữ).
+
+## 0. Đề tài được duyệt (cam kết, không cắt)
+
+Mọi thay đổi phạm vi phải đối chiếu danh sách này:
+
+- Thu thập văn bản quy chế (Word/PDF), trích xuất, làm sạch, phân đoạn, lưu vào cơ sở dữ liệu vector.
+- LLM hỗ trợ tốt tiếng Việt (đề lấy ví dụ Qwen2.5-1.5B; đồ án dùng Qwen2.5-7B).
+- **Tinh chỉnh bằng LoRA/QLoRA** để mô hình nắm thuật ngữ đặc thù của trường.
+- Tích hợp RAG: truy xuất ngữ cảnh từ vector DB, sinh câu trả lời kèm tham chiếu cụ thể.
+- Đánh giá bằng độ đo truy xuất, độ đo sinh, hoặc đánh giá thủ công của người dùng thử.
+- Ứng dụng Web/Chat hiển thị câu trả lời kèm nguồn trích dẫn.
+- Đầu ra: vector DB quy chế đã làm sạch; **hệ thống kết hợp LLM đã tinh chỉnh và luồng RAG**; ứng dụng Web hoàn chỉnh.
+
+Đề dùng cụm "khắc phục triệt để ảo giác"; phần kết quả không lặp lại khẳng định này mà nêu mức giảm đo được.
 
 ## 1. Luận điểm
 
-> Với câu hỏi về quy chế của sinh viên TDTU, một mô hình ngôn ngữ cỡ nhỏ chạy cục bộ (Qwen2.5-7B), khi đặt trong kiến trúc gồm truy xuất tăng cường (RAG), mô-đun suy luận dựa trên luật, bộ đánh giá truy xuất và bước tự kiểm chứng câu trả lời, cho câu trả lời chính xác và trung thực với văn bản hơn so với chỉ dùng mô hình ngôn ngữ; phương pháp đánh giá tự động được kiểm định bằng độ đồng thuận với người chấm.
+> Với câu hỏi về quy chế của sinh viên TDTU, một mô hình ngôn ngữ chạy cục bộ (Qwen2.5-7B), khi đặt trong kiến trúc gồm truy xuất tăng cường (RAG), mô-đun suy luận dựa trên luật, bộ đánh giá truy xuất và bước tự kiểm chứng câu trả lời, và được tinh chỉnh để dùng tài liệu truy xuất, cho câu trả lời chính xác và trung thực với văn bản hơn so với chỉ dùng mô hình ngôn ngữ; phương pháp đánh giá tự động được kiểm định bằng độ đồng thuận với người chấm.
 
 | Câu hỏi nghiên cứu | Thực nghiệm |
 |---|---|
 | **RQ1.** Mỗi thành phần đóng góp bao nhiêu? | Nghiên cứu cắt bỏ (ablation) với các cấu hình L0 → L7 (mục 3) |
 | **RQ2.** Kết quả có ổn định khi thay mô hình nền? | Cùng kiến trúc với Qwen2.5-3B, Qwen2.5-7B, Llama-3.1-8B (thêm một mô hình tiếng Việt nếu kịp) |
-| **RQ3** (tùy chọn). Tinh chỉnh (fine-tuning) bằng câu hỏi thật có cải thiện không? | So sánh 7B tinh chỉnh với 7B gốc, chỉ làm nếu còn thời gian |
+| **RQ3.** Tinh chỉnh để dùng tài liệu truy xuất có cải thiện câu trả lời không? | 7B tinh chỉnh so với 7B gốc, cùng kiến trúc đầy đủ (L7 và L7-ft) và không RAG (L0 và L0-ft); mục 3b |
 
 Chỉ các so sánh trên được dùng để kết luận; các so sánh khác được ghi là thăm dò và hiệu chỉnh đa so sánh bằng phương pháp Holm.
 
@@ -49,6 +63,23 @@ Khác biệt so với CRAG gốc (Yan và cs., 2024): bộ đánh giá là LLM �
 
 Báo cáo kèm độ trễ của từng cấu hình. Bộ đánh giá truy xuất được đo riêng bằng precision và recall của các đoạn được giữ so với đoạn chuẩn (gold passage) đã gán sẵn.
 
+## 3b. Tinh chỉnh (RQ3)
+
+**Mục đích:** tinh chỉnh dạy **kỹ năng**, không nạp kiến thức. Kiến thức quy chế do RAG cung cấp (cập nhật được khi quy chế đổi, trích được nguồn). Tinh chỉnh dạy mô hình: đọc các đoạn truy xuất và bỏ qua đoạn nhiễu, trích đúng Điều/Khoản, trả lời đúng định dạng (trả lời trực tiếp → số liệu → căn cứ), từ chối khi tài liệu không có. Thuật ngữ đặc thù (ĐTBTL, điểm H/M/R, hạ bậc tốt nghiệp...) được học qua chính các đoạn quy chế trong mẫu huấn luyện; đây là cách đồ án hiện thực mục tiêu "nắm thuật ngữ đặc thù" của đề.
+
+**Vì sao v1/v2 thất bại** (mục 7): mẫu huấn luyện là cặp hỏi–đáp không kèm đoạn quy chế, sinh từ khuôn câu, nên mô hình học thuộc mẫu câu trả lời và khi có RAG vẫn trả lời theo trí nhớ thay vì đọc tài liệu.
+
+**Cách làm mới** (theo ý tưởng RAFT, Zhang và cs., 2024; cần tra lại trước khi trích dẫn):
+
+- Mô hình: chỉ **Qwen2.5-7B**, QLoRA, một phiên A100 (khoảng 1–2 giờ).
+- Câu hỏi: khoảng 700 câu hỏi thật chưa dùng (kho 871 câu trừ tập kiểm tra v3 và tập phát triển), cộng vài chục câu tính toán sinh từ mô-đun luật. Không dùng bộ QA 1.500.
+- Ngữ cảnh mỗi mẫu: các đoạn do chính bộ truy xuất của hệ thống trả về (có đoạn đúng và đoạn nhiễu), để mô hình học trong điều kiện giống khi chạy thật.
+- Đáp án: AI soạn theo định dạng hệ thống, trích dẫn được đối chiếu nguyên văn tự động; người duyệt một mẫu ngẫu nhiên khoảng 50 câu. Luận văn nêu rõ đây là chưng cất (distillation) từ mô hình lớn.
+- Chia train/validation theo câu hỏi (khoảng 620/80), không câu nào xuất hiện ở cả hai.
+- Đo điểm xuất phát của 7B gốc trên tập phát triển trước khi train; train xong đo lại trên tập phát triển trước khi đưa vào lần thực nghiệm cuối.
+
+**Demo:** 7B lượng tử 4-bit cần khoảng 4,5–5 GB VRAM, vượt GTX 1650 (4 GB). Chọn một: demo bản tinh chỉnh trên Colab/A100, hoặc chạy cục bộ có chia sang CPU (chậm). Cần chốt trước khi bảo vệ.
+
 ## 4. Dữ liệu
 
 | Tập | Nguồn | Mục đích |
@@ -56,13 +87,14 @@ Báo cáo kèm độ trễ của từng cấu hình. Bộ đánh giá truy xuấ
 | **Tập kiểm tra v3** (giữ kín) | `data/eval/test_v3.jsonl`: 75 câu hỏi thật (52 tra cứu, 15 thủ tục, 3 tính toán, 3 ngoài phạm vi, 2 mơ hồ) + 40 câu `test_v2_calc` | Chỉ chạy một lần ở lần thực nghiệm cuối |
 | **Tập phát triển** | `data/eval/dev.jsonl`: 60 câu hỏi thật | Chỉnh prompt, bộ đánh giá truy xuất, truy xuất |
 | **Tập thăm dò v2** | `test_v2` (76 câu) | Đã dùng để phân tích lỗi và sửa hệ thống nên không dùng để kết luận |
+| **Tập huấn luyện tinh chỉnh** | Khoảng 700 câu hỏi thật còn lại + câu tính toán sinh từ mô-đun luật (mục 3b) | Tinh chỉnh 7B; chia train/validation theo câu hỏi |
 
 Cách chia tập và mã băm khóa tập kiểm tra: [`evaluation/split_v3.md`](evaluation/split_v3.md) (`scripts/build_split_v3.py`, seed cố định).
 
 - Ẩn danh hóa trước mọi bước (tên, MSSV, mã lớp, số điện thoại, đường dẫn) bằng quy tắc tự động; câu còn nghi có tên người được đánh dấu để người duyệt đọc lại.
 - Loại trùng và gần trùng giữa các tập: bỏ câu gần giống `test_v2` và gộp câu gần trùng theo độ tương đồng Jaccard trên n-gram ký tự; kiểm tra lại bằng embedding, cosine lớn nhất giữa tập kiểm tra v3, tập phát triển và `test_v2` là 0,76 (không cặp nào ≥ 0,85).
-- Câu hỏi thật không trùng với dữ liệu tinh chỉnh và bộ QA 1.500.
-- Đáp án tham chiếu của tập kiểm tra: AI soạn nháp, trích dẫn nguyên văn được đối chiếu tự động với kho văn bản, sau đó người duyệt.
+- Câu hỏi thật không trùng với dữ liệu tinh chỉnh v1/v2 và bộ QA 1.500. Tập huấn luyện tinh chỉnh mới lấy từ cùng kho câu hỏi thật nên phải loại mọi câu trùng hoặc gần trùng với tập kiểm tra v3, tập phát triển và `test_v2` (cùng cách kiểm như khi chia tập).
+- Đáp án tham chiếu của tập kiểm tra: AI soạn nháp, trích dẫn nguyên văn được đối chiếu tự động với kho văn bản; một lượt AI khác duyệt độc lập (tự tra kho và PDF gốc, sửa 26/75 đáp án, đổi loại 12 câu); sau đó người duyệt các câu bị sửa và một mẫu ngẫu nhiên các câu được đánh giá đúng. Luận văn phải nêu rõ cả người soạn và người duyệt lượt đầu đều là AI.
 - Một người thứ hai tự giải lại khoảng 15 câu tính toán chỉ từ văn bản quy chế, để kiểm tra đáp án không phụ thuộc vào code của hệ thống.
 
 ## 5. Phương pháp đánh giá
@@ -80,15 +112,15 @@ Mỗi cấu hình chính chạy 2–3 lần ở lần thực nghiệm cuối đ�
 1. **Dọn repo, chốt kế hoạch** (file này).
 2. **Dữ liệu:** ẩn danh hóa, chia tập kiểm tra v3 và tập phát triển, soạn và duyệt đáp án tham chiếu.
 3. **Bộ đánh giá truy xuất, viết lại truy vấn, tự kiểm chứng, chỉ dẫn theo chủ đề:** code và kiểm thử, chỉnh trên tập phát triển.
-4. **Lần thực nghiệm cuối trên GPU A100:** đo L0–L7 (RQ1) và các mô hình nền (RQ2) trên tập kiểm tra v3. Đến đây đủ nội dung luận văn.
-5. **(Tùy chọn) RQ3:** dữ liệu tinh chỉnh từ câu hỏi thật, tinh chỉnh 7B, đo.
-6. **Chấm và viết:** LLM chấm toàn bộ, người chấm so sánh cặp, sinh bảng, viết luận văn; demo bằng mô hình 3B trên GTX 1650.
+4. **Tinh chỉnh 7B (RQ3, bắt buộc):** dựng tập huấn luyện từ câu hỏi thật (mục 3b), train QLoRA trên A100, đo trên tập phát triển. Làm trước bước 5 để cùng một lần thực nghiệm đo cả mô hình gốc và mô hình tinh chỉnh.
+5. **Lần thực nghiệm cuối trên GPU A100:** đo L0–L7 (RQ1), các mô hình nền (RQ2) và L0-ft, L7-ft (RQ3) trên tập kiểm tra v3. Đến đây đủ nội dung luận văn.
+6. **Chấm và viết:** LLM chấm toàn bộ, người chấm so sánh cặp, sinh bảng, viết luận văn; demo hệ thống có mô hình tinh chỉnh (xem mục 3b về phần cứng demo).
 
 - [x] 1. Dọn repo, chốt kế hoạch
-- [ ] 2. Dữ liệu: đã chia tập kiểm tra v3 / tập phát triển, đã soạn nháp đáp án tham chiếu cho 75 câu kiểm tra (trích dẫn nguyên văn đã đối chiếu tự động); còn: người duyệt loại câu, ẩn danh hóa và đáp án
+- [ ] 2. Dữ liệu: đã chia tập kiểm tra v3 / tập phát triển, đã soạn và AI duyệt đáp án tham chiếu cho 75 câu kiểm tra, đã sửa 3 bảng lỗi OCR trong kho văn bản; còn: người duyệt 26 câu bị sửa (`data/eval/split_v3_ai_review.csv`), đáp án tập phát triển (26/60)
 - [ ] 3. Bộ đánh giá truy xuất, viết lại truy vấn, tự kiểm chứng: đã có code và kiểm thử; còn: chỉnh trên tập phát triển
-- [ ] 4. Lần thực nghiệm cuối trên A100
-- [ ] 5. (Tùy chọn) Tinh chỉnh
+- [ ] 4. Tinh chỉnh 7B: dựng tập huấn luyện, train, đo trên tập phát triển
+- [ ] 5. Lần thực nghiệm cuối trên A100
 - [ ] 6. Chấm và viết
 
 ## 7. Quá trình phát triển (viết thành một mục trong luận văn)
@@ -96,11 +128,12 @@ Mỗi cấu hình chính chạy 2–3 lần ở lần thực nghiệm cuối đ�
 | Giai đoạn | Điều đã làm | Bài học |
 |---|---|---|
 | Bộ QA 1.500 mẫu ban đầu | Sinh từ khuôn câu | Tập kiểm tra trùng tập huấn luyện, chỉ 64 đáp án khác nhau: điểm BLEU cao phản ánh ghi nhớ, không phải khả năng trả lời |
-| Tinh chỉnh v1, v2 | Tinh chỉnh Qwen 7B trên câu hỏi tổng hợp | Kém mô hình gốc khi có RAG: độ chính xác dữ kiện then chốt −12,4 điểm % (p = 0,003); câu hỏi huấn luyện là câu tổng quát, chỉ 30/1.062 mẫu có phần số liệu. Tập validation của v2 trùng câu hỏi với tập huấn luyện 233/278 dòng (1.322 dòng huấn luyện chỉ có 563 câu hỏi khác nhau) nên loss validation không phản ánh khả năng tổng quát hóa |
+| Tinh chỉnh v1, v2 | Tinh chỉnh Qwen 7B trên câu hỏi tổng hợp, kiểu nạp kiến thức (cặp hỏi–đáp không kèm đoạn quy chế) | Là động lực cho cách tinh chỉnh mới ở mục 3b. Kém mô hình gốc khi có RAG: độ chính xác dữ kiện then chốt −12,4 điểm % (p = 0,003); câu hỏi huấn luyện là câu tổng quát, chỉ 30/1.062 mẫu có phần số liệu. Tập validation của v2 trùng câu hỏi với tập huấn luyện 233/278 dòng (1.322 dòng huấn luyện chỉ có 563 câu hỏi khác nhau) nên loss validation không phản ánh khả năng tổng quát hóa |
 | Lần thực nghiệm đầu trên A100 | Cấu hình A/B/C/D | B/D vô tình chạy không có bước xếp hạng lại; đã đo lại sau khi sửa |
 | Phân tích lỗi v2 | `docs/evaluation/v2/error_analysis_v2.md` | Lỗi chủ yếu ở bước sinh (45 câu truy xuất trúng đoạn chuẩn nhưng chỉ 8 câu trả lời đúng hoàn toàn); mô-đun luật kích hoạt nhầm 16/70 câu, đã sửa còn 6 |
 | LLM làm giám khảo | Qwen2.5-32B rồi Claude Opus 5.5 | Độ đồng thuận với người (κ): Qwen 0,81 / 0,70 / 0,82; Opus với rubric v2 0,96 / 0,86 / 0,97 |
 | Nhãn tập kiểm tra | Rubric v2 phát hiện lỗi nhãn | `calc_warn_04`, `calc_warn_07` thiếu điều kiện "dưới 3,00 ở 2 học kỳ liên tiếp", đã sửa |
+| Kho văn bản | Lượt duyệt đáp án tập kiểm tra v3 đối chiếu PDF gốc | Ba bảng không vào được kho hoặc vào sai: bảng phiên điểm Aptis (trang scan bị loại vì độ tin cậy OCR 77,7 < 80), bảng tín chỉ Cơ sở tin học (OCR đọc sai số), bảng hình thức xử lý vi phạm (lớp chữ PDF mất vị trí cột nên không biết lần vi phạm nào ứng với mức kỷ luật nào). Đã sửa trước lần thực nghiệm cuối: viết lại bảng thành câu, đối chiếu ảnh trang (`data/processed/ocr/`, cờ `verified` / `override`). Phát hiện qua câu hỏi tập kiểm tra nên ghi rõ trong luận văn; các bảng khác chưa được rà soát |
 
 Kết quả lần thực nghiệm v2: [`evaluation/v2/results_v2.md`](evaluation/v2/results_v2.md).
 

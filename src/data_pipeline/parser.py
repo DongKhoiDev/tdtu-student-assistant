@@ -29,6 +29,8 @@ MIN_PAGE_CHARS = 10
 # Trang OCR có độ tin cậy trung bình (Tesseract, 0-100) dưới ngưỡng này KHÔNG được đưa vào kho tri thức:
 # số liệu bị đọc sai (bảng học phí, mức phí...) còn nguy hiểm hơn là thiếu thông tin. Trang bị bỏ được báo cáo;
 # sửa tay nội dung trang trong file OCR rồi đặt "verified": true để dùng bất kể điểm.
+# Trang CÓ lớp chữ nhưng trích sai (bảng mất vị trí cột) cũng ghi được vào file này với "override": true:
+# nội dung đó thay cho lớp chữ của PDF.
 MIN_OCR_CONF = 80.0
 
 
@@ -103,6 +105,7 @@ def _extract_pages(
 
     Trang OCR có `mean_conf` < `min_ocr_conf` (và chưa được đánh dấu "verified") bị bỏ; mỗi trang bị bỏ được
     thêm vào `skipped` dạng {"source", "page", "mean_conf"} để biết kho tri thức đang thiếu gì.
+    Trang có bản ghi "override" trong file OCR dùng nội dung bản ghi đó, kể cả khi PDF có lớp chữ.
 
     Returns:
         (danh sách (trang, text), có dùng OCR hay không)
@@ -116,12 +119,17 @@ def _extract_pages(
         raise FileNotFoundError(f"Không tìm thấy file PDF: {file_path}")
 
     reader = PdfReader(file_path)
-    ocr_records: dict[int, dict] | None = None
+    ocr_records = load_ocr_records(path, ocr_dir)
     pages: list[tuple[int, str]] = []
     missing: list[int] = []
     used_ocr = False
 
     for i, page in enumerate(reader.pages, 1):
+        record = ocr_records.get(i)
+        if record is not None and record.get("override"):
+            # Lớp chữ của trang trích sai (bảng mất cột): dùng bản viết lại đã đối chiếu với PDF
+            pages.append((i, record.get("text", "")))
+            continue
         text = page.extract_text() or ""
         if len(text.strip()) < MIN_PAGE_CHARS:
             if not _page_has_images(page):
@@ -131,9 +139,6 @@ def _extract_pages(
                 else:
                     logger.warning(f"'{path.name}' trang {i}: trang trống")
                 continue
-            if ocr_records is None:
-                ocr_records = load_ocr_records(path, ocr_dir)
-            record = ocr_records.get(i)
             if record is None:          # chưa OCR trang này (hoặc chưa có file OCR)
                 missing.append(i)
                 continue
