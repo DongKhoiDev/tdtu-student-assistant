@@ -31,7 +31,7 @@ def test_bao_cao_tu_dong(tmp_path):
     out = tmp_path / "out"
     assert make_tables.main(["--raw", str(raw), "--judged", str(judged), "--out", str(out)]) == 0
     md = (out / "results_v2.md").read_text(encoding="utf-8")
-    assert "A100" in md and "B · Base + RAG" in md and "Từ chối đúng" in md
+    assert "A100" in md and "B · Mô hình nền + RAG" in md and "Từ chối đúng" in md
     assert "timeout" not in md and "B: 1" in md          # lỗi được đếm riêng
     summary = json.loads((out / "evaluation_summary_v2.json").read_text(encoding="utf-8"))
     assert summary["by_config"]["B"]["guard_actions"]["replace"] == 1
@@ -65,7 +65,7 @@ def test_bang_ablation_khoang_tin_cay_va_so_sanh_cap(tmp_path):
     out = tmp_path / "out"
     assert make_tables.main(["--raw", str(raw), "--out", str(out)]) == 0
     md = (out / "results_v2.md").read_text(encoding="utf-8")
-    assert "## 5. Ablation" in md and "L2 · + Hybrid BM25" in md
+    assert "## 5. Nghiên cứu cắt bỏ" in md and "L2 · + Truy xuất lai (BM25)" in md
     assert "## 6. Khoảng tin cậy 95%" in md and "## 7. So sánh cặp" in md
     assert "L0 → L1" in md and "L1 → L2" in md and "A → B" in md
     assert "+100.0 điểm %" in md or "+100.0" in md            # A → B: 0% → 100% trên cùng 12 câu

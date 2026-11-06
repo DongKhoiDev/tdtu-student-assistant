@@ -21,7 +21,7 @@ Mô tả "họ làm gì" dưới đây chỉ dựa trên phần tóm tắt; khi 
 | # | Công trình | Năm | Họ làm gì | Khác biệt với đồ án | Mức |
 |---|---|---|---|---|---|
 | 6 | Nguyen Quang Duc và cs., [*Towards Comprehensive Vietnamese Retrieval-Augmented Generation and Large Language Models*](https://arxiv.org/abs/2403.01616) | 2024 | Công bố bộ dữ liệu mở và mô hình tiền huấn luyện cho RAG và LLM tiếng Việt. Nguồn của mô hình `vietnamese-bi-encoder` (BKAI) mà đồ án dùng làm embedding. | Đồ án dùng mô hình này như một thành phần, không huấn luyện lại. Số liệu thực nghiệm của bài chưa đọc. | A |
-| 7 | Ba và cs., [*Vietnamese Legal Information Retrieval in Question-Answering System*](https://arxiv.org/abs/2409.13699), arXiv | 2024 | RAG cho pháp luật tiếng Việt: tiền xử lý, RRF chuẩn hóa hợp nhất từ khóa và vector, xếp hạng lại bằng "Active Retrieval" (LLM thử các đoạn xếp thấp hơn khi chưa tìm được đáp án). Trang tóm tắt không nêu số liệu. | Rất gần về truy xuất hybrid + RRF. Đồ án thêm Rule Engine tính toán tất định và Rule Guard kiểm tra kết luận. | A |
+| 7 | Ba và cs., [*Vietnamese Legal Information Retrieval in Question-Answering System*](https://arxiv.org/abs/2409.13699), arXiv | 2024 | RAG cho pháp luật tiếng Việt: tiền xử lý, RRF chuẩn hóa hợp nhất từ khóa và vector, xếp hạng lại bằng "Active Retrieval" (LLM thử các đoạn xếp thấp hơn khi chưa tìm được đáp án). Trang tóm tắt không nêu số liệu. | Rất gần về truy xuất hybrid + RRF. Đồ án thêm mô-đun suy luận dựa trên luật để tính toán tất định và bước kiểm chứng kết luận bằng luật. | A |
 | 8 | Pham Thi Xuan Hien và cs., *Integrating Information Retrieval and Large Language Models for Vietnamese Legal Document Query Systems*, SciTePress 2025 ([liên kết](https://scitepress.org/PublishedPapers/2025/137512)) | 2025 | RAG trên 45.000 văn bản pháp luật; đánh giá bằng RAGAs và khảo sát người dùng. | Cùng hướng đánh giá RAGAs/người dùng; khác ở miền (pháp luật so với quy chế trường). | B |
 | 9 | Thanh Ma và cs., [*REBot: From RAG to CatRAG with Semantic Enrichment and Graph Routing*](https://arxiv.org/abs/2510.01800), 2025 (Đại học Cần Thơ) | 2025 | Chatbot tư vấn **quy chế học vụ**: RAG kết hợp suy luận trên đồ thị tri thức có phân loại, bộ phân loại ý định định tuyến truy vấn; tự xây bộ dữ liệu quy chế; báo cáo F1 98,89% cho phân loại và hỏi đáp. | **Công trình gần nhất về miền.** Cần đọc kỹ cách xây dữ liệu và cách đo. Đồ án khác ở tính toán tất định cho câu hỏi có số liệu, kiểm tra kết luận, bộ test câu hỏi thật và ablation. | A |
 | 10 | Long Nguyen, Tho Quan, [*URAG: Unified Hybrid RAG for University Admission Chatbots, a Case Study at HCMUT*](https://arxiv.org/abs/2501.16276), 2025 | 2025 | RAG lai cho chatbot tuyển sinh; mô hình nhỏ chạy nội bộ đạt kết quả tương đương mô hình thương mại; thử nghiệm thực tế tại HCMUT. | Tương đồng ràng buộc triển khai cục bộ với mô hình nhỏ. | A |
@@ -32,8 +32,20 @@ Mô tả "họ làm gì" dưới đây chỉ dựa trên phần tóm tắt; khi 
 
 | # | Công trình | Năm | Họ làm gì | Liên hệ | Mức |
 |---|---|---|---|---|---|
-| 13 | Gao và cs., [*PAL: Program-aided Language Models*](https://arxiv.org/abs/2211.10435), ICML 2023 | 2022 | LLM chuyển bài toán thành chương trình, trình thông dịch Python tính ra đáp án; thử trên 13 bài toán suy luận số học, ký hiệu, thuật toán. | Cùng ý tưởng giao phép tính cho bộ thực thi tất định. Khác: đồ án dùng bộ luật viết tay từ quy chế (Rule Engine), không để LLM sinh mã, và có Guard đối chiếu kết luận. | A |
-| 14 | Ji và cs., [*Survey of Hallucination in Natural Language Generation*](https://arxiv.org/abs/2202.03629), ACM Computing Surveys 2023 | 2023 | Tổng quan ảo giác, thước đo, cách giảm thiểu, và ảo giác trong hỏi đáp sinh. | Khung khái niệm cho chỉ số "bịa Điều" và Rule Guard. | A |
+| 13 | Gao và cs., [*PAL: Program-aided Language Models*](https://arxiv.org/abs/2211.10435), ICML 2023 | 2022 | LLM chuyển bài toán thành chương trình, trình thông dịch Python tính ra đáp án; thử trên 13 bài toán suy luận số học, ký hiệu, thuật toán. | Cùng ý tưởng giao phép tính cho bộ thực thi tất định. Khác: đồ án dùng bộ luật viết tay từ quy chế (mô-đun suy luận dựa trên luật), không để LLM sinh mã, và đối chiếu kết luận của LLM với kết quả của luật. | A |
+| 14 | Ji và cs., [*Survey of Hallucination in Natural Language Generation*](https://arxiv.org/abs/2202.03629), ACM Computing Surveys 2023 | 2023 | Tổng quan ảo giác, thước đo, cách giảm thiểu, và ảo giác trong hỏi đáp sinh. | Khung khái niệm cho chỉ số tỷ lệ trích dẫn ảo và bước kiểm chứng kết luận bằng luật. | A |
+
+## 3b. RAG tự hiệu chỉnh, viết lại truy vấn và tự kiểm chứng
+
+Thêm ngày 07/11/2026; đã mở trang tóm tắt arXiv (mục 20 đã đọc thêm bản HTML để lấy chi tiết bộ đánh giá).
+
+| # | Công trình | Năm | Họ làm gì | Liên hệ | Mức |
+|---|---|---|---|---|---|
+| 20 | Yan và cs., [*Corrective Retrieval Augmented Generation*](https://arxiv.org/abs/2401.15884) (CRAG) | 2024 | Bộ đánh giá truy xuất nhẹ (T5-large tinh chỉnh) chấm tài liệu truy xuất; theo độ tin cậy mà chọn một trong ba hành động: Correct thì tinh lọc tài liệu (phân rã rồi tái hợp), Incorrect thì bỏ tài liệu và tìm kiếm web, Ambiguous thì kết hợp cả hai. | Cơ sở của bộ đánh giá truy xuất (L6). Khác: đồ án dùng LLM được nhắc thay cho T5 tinh chỉnh, viết lại truy vấn và truy xuất lại trong kho quy chế thay cho tìm kiếm web, không phân rã tài liệu. | A |
+| 21 | Asai và cs., [*Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection*](https://arxiv.org/abs/2310.11511) | 2023 | Huấn luyện một mô hình vừa truy xuất khi cần vừa sinh "reflection token" để tự phê bình đoạn truy xuất và câu trả lời. | Cùng mục tiêu tự kiểm chứng; đồ án không huấn luyện, chỉ dùng prompt. | A |
+| 22 | Madaan và cs., [*Self-Refine: Iterative Refinement with Self-Feedback*](https://arxiv.org/abs/2303.17651) | 2023 | Cùng một LLM sinh bản nháp, tự nhận xét rồi sửa lặp lại, không cần huấn luyện thêm. | Gần nhất với bước tự kiểm chứng (L7): nhận xét rồi sinh lại, đồ án giới hạn một vòng và đối chiếu với văn bản truy xuất. | A |
+| 23 | Dhuliawala và cs., [*Chain-of-Verification Reduces Hallucination in Large Language Models*](https://arxiv.org/abs/2309.11495) | 2023 | Sinh bản nháp, lập các câu hỏi kiểm chứng, trả lời độc lập với bản nháp, rồi viết câu trả lời cuối. | Hướng khác để giảm ảo giác bằng kiểm chứng sau sinh; có thể dùng làm điểm so sánh khi viết. | A |
+| 24 | Ma và cs., [*Query Rewriting for Retrieval-Augmented Large Language Models*](https://arxiv.org/abs/2305.14283), EMNLP 2023 | 2023 | LLM viết lại truy vấn trước khi truy xuất; sau đó huấn luyện bộ viết lại nhỏ bằng học tăng cường theo phản hồi của LLM đọc. | Cơ sở của bước viết lại truy vấn khi không đủ căn cứ; đồ án chỉ dùng LLM viết lại, không huấn luyện. | A |
 
 ## 4. Mô hình và huấn luyện
 
@@ -62,12 +74,12 @@ Mô tả "họ làm gì" dưới đây chỉ dựa trên phần tóm tắt; khi 
 
 Trong số các bài đã xem, các hệ thống chatbot quy chế/tuyển sinh (REBot, URAG, MARAUS) tập trung vào truy xuất và sinh. Chưa thấy bài nào (trong phạm vi tìm kiếm này) kết hợp đồng thời:
 1. bộ luật tính toán tất định cho câu hỏi có số liệu (ngưỡng hạ bậc, cảnh báo, học bổng) làm nguồn sự thật cho phần số học,
-2. bước kiểm tra kết luận sau khi sinh (Rule Guard) và đo can thiệp của nó,
+2. bước kiểm chứng kết luận bằng luật sau khi sinh và đo tỉ lệ can thiệp của nó,
 3. bộ test câu hỏi thật của sinh viên độc lập với dữ liệu huấn luyện, cùng ablation từng thành phần.
 
 **Không khẳng định "chưa ai làm" trong báo cáo** khi chưa tìm kỹ hơn (Google Scholar, ACL Anthology, các hội nghị trong nước như FAIR, KSE, VLSP); chỉ nên viết "theo hiểu biết của chúng tôi" kèm phạm vi đã khảo sát.
 
 ## 8. Việc cần làm tiếp
 - Mở và đọc bài gốc của các mục mức **B**; bổ sung tác giả đầy đủ và thiết lập thực nghiệm.
-- Tìm thêm 3 đến 5 công trình: hỏi đáp có số liệu/bảng, kiểm chứng sự thật cho RAG (ví dụ Self-RAG, fact verification), chunking cho văn bản pháp quy, OCR văn bản scan tiếng Việt.
+- Tìm thêm 3 đến 5 công trình: hỏi đáp có số liệu/bảng, kiểm chứng sự thật cho RAG (đã thêm CRAG, Self-RAG, Self-Refine, Chain-of-Verification ở mục 3b; còn fact verification), chunking cho văn bản pháp quy, OCR văn bản scan tiếng Việt.
 - Hỏi thầy về việc dùng ALQAC 2023 (và liên hệ ban tổ chức để lấy dữ liệu hợp lệ).

@@ -211,17 +211,17 @@ def main() -> int:
 
     doc = ROOT / "docs/evaluation/split_v3.md"
     doc.write_text(
-        "# Bộ test v3 (khóa) và bộ dev\n\n"
+        "# Tập kiểm tra v3 (giữ kín) và tập phát triển\n\n"
         "Sinh bằng `python scripts/build_split_v3.py` (seed cố định). Câu hỏi thật nằm trong `data/eval/` (không commit); "
-        "file này chỉ ghi id và mã băm để kiểm tra bộ test không bị đổi sau khi khóa.\n\n"
+        "file này chỉ ghi id và mã băm để kiểm tra tập kiểm tra không bị đổi sau khi khóa.\n\n"
         f"- Kho câu hỏi: {stats['pool']} câu; bỏ {stats['test_v2']} câu của test_v2, {len(stats['near_test_v2'])} câu gần giống test_v2 "
         f"({', '.join(stats['near_test_v2'])}), {stats['dropped_review']} câu bị đánh dấu \"bỏ\" khi rà soát → còn {stats['free']} câu; "
         f"gộp câu gần trùng → {stats['after_dedup']} câu.\n"
-        f"- **Test v3**: {summary(test)} · sha256 `{_sha(test)}`\n"
-        f"- **Dev**: {summary(dev)} · sha256 `{_sha(dev)}`\n\n"
-        "**Quy tắc dùng:** chỉnh prompt, Doc Grader, retrieval chỉ trên bộ dev. Bộ test v3 chỉ chạy hệ thống một lần ở lượt đo "
-        "cuối (bước 4 của kế hoạch); trước đó chỉ được soạn và duyệt đáp án.\n\n"
-        "## Id bộ test v3\n\n" + ", ".join(r["id"] for r in test) + "\n\n## Id bộ dev\n\n" + ", ".join(r["id"] for r in dev) + "\n",
+        f"- **Tập kiểm tra v3**: {summary(test)} · sha256 `{_sha(test)}`\n"
+        f"- **Tập phát triển**: {summary(dev)} · sha256 `{_sha(dev)}`\n\n"
+        "**Quy tắc dùng:** chỉnh prompt, bộ đánh giá truy xuất và truy xuất chỉ trên tập phát triển. Tập kiểm tra v3 chỉ chạy "
+        "hệ thống một lần ở lần thực nghiệm cuối (bước 4 của kế hoạch); trước đó chỉ được soạn và duyệt đáp án tham chiếu.\n\n"
+        "## Id tập kiểm tra v3\n\n" + ", ".join(r["id"] for r in test) + "\n\n## Id tập phát triển\n\n" + ", ".join(r["id"] for r in dev) + "\n",
         encoding="utf-8")
     print("test:", summary(test))
     print("dev: ", summary(dev))
