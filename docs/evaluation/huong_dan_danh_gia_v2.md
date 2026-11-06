@@ -23,36 +23,36 @@ python scripts/run_eval.py --base-url https://<địa-chỉ-backend> --configs A
 - Dòng đầu file là `_meta` (commit, phần cứng, hash bộ test, model, tham số).
 - Đo độ trễ riêng trên GTX 1650: `--types "tính toán" --limit 20 --label gtx1650-latency` (mặc định có 1 câu khởi động).
 
-### Ablation study (bóc dần từng thành phần)
-Các mức `L0`…`L7` (thêm `-ft` để dùng model fine-tuned, ví dụ `L5-ft`):
+### Nghiên cứu cắt bỏ (ablation): thêm dần từng thành phần
+Các cấu hình `L0`…`L7` (thêm `-ft` để dùng mô hình tinh chỉnh, ví dụ `L5-ft`). Tên thành phần trong luận văn: xem [mục 8 của kế hoạch](../ke_hoach.md#8-thuật-ngữ).
 
-| Mức | Thành phần |
+| Cấu hình | Thành phần (tên trong code) |
 |---|---|
-| L0 | LLM thuần (không RAG, không Rule Engine, không Guard) |
-| L1 | + RAG dense (embedding) |
-| L2 | + Hybrid (dense + BM25, RRF) |
-| L3 | + Reranker (bge-reranker-v2-m3; lần đầu tải ≈2 GB) |
-| L4 | + Rule Engine (số liệu tính sẵn trong prompt) |
-| L5 | + Rule Guard (hệ thống trước khi có agentic, = A/B/C/D) |
-| L6 | + Doc Grader (chấm 15 đoạn, giữ ≤ 5) + viết lại truy vấn 1 lần khi thiếu căn cứ + quy tắc theo chủ đề |
-| L7 | + Tự kiểm tra câu tra cứu (sai thì viết lại 1 lần) = hệ thống đề xuất |
+| L0 | Chỉ LLM (không truy xuất, không mô-đun luật, không kiểm chứng) |
+| L1 | + Truy xuất vector dày (embedding) |
+| L2 | + Truy xuất lai (dense + BM25, RRF) |
+| L3 | + Xếp hạng lại bằng cross-encoder (bge-reranker-v2-m3; lần đầu tải ≈2 GB) |
+| L4 | + Mô-đun suy luận dựa trên luật (`rule_engine`; kết quả tính sẵn đưa vào prompt) |
+| L5 | + Kiểm chứng kết luận bằng luật (`guard`; hệ thống cơ sở, = A/B/C/D) |
+| L6 | + Bộ đánh giá truy xuất (`grader`; chấm 15 đoạn, giữ ≤ 5) + viết lại truy vấn 1 lần khi không đủ căn cứ + chỉ dẫn theo chủ đề (`topic_rules`) |
+| L7 | + Tự kiểm chứng câu trả lời tra cứu (`reflection`; sai thì sinh lại 1 lần) = hệ thống đề xuất |
 
 ```bash
 python scripts/run_eval.py --configs L0 L1 L2 L3 L4 L5 L6 L7 --out data/eval/raw_results_v2_ablation_base.jsonl --label a100-ablation-base
 python scripts/run_eval.py --configs L5-ft L0-ft --out data/eval/raw_results_v2_ablation_ft.jsonl --label a100-ablation-ft
 ```
-Cấu hình A/B/C/D vẫn như cũ (lưu ý A và C vẫn có Rule Engine; L0 mới là LLM thuần).
+Cấu hình A/B/C/D vẫn như cũ (lưu ý A và C vẫn có mô-đun luật; L0 mới là chỉ LLM).
 Công tắc truyền qua `options` của `rag_pipeline` / `/api/ask`: `hybrid`, `rerank`, `rule_engine`, `guard`, `grader`,
 `reflection`, `topic_rules`. Ba công tắc cuối mặc định tắt (giao diện demo không đổi), chỉ bật ở L6/L7.
 
-**Đo Doc Grader và tự kiểm tra.** Mỗi dòng kết quả của L6/L7 có thêm `grader` (`verdict`, `labels`, `candidates`, `kept`,
+**Đo bộ đánh giá truy xuất và bước tự kiểm chứng.** Mỗi dòng kết quả của L6/L7 có thêm `grader` (`verdict`, `labels`, `candidates`, `kept`,
 `rounds`, `rewritten_query`) và `reflection` (`passed`, `critique`, `rewritten`, `draft`). `make_tables.py` tự thêm bảng
-"Doc Grader và tự kiểm tra" ở mục 5: số câu theo từng kết luận, tỉ lệ viết lại truy vấn, độ chính xác của các đoạn giữ lại
-và độ bao phủ chunk chuẩn (chỉ tính trên các ứng viên đã đưa vào grader, nên tách được lỗi grader khỏi lỗi truy xuất),
-tỉ lệ tự kiểm tra phải viết lại. Mục 7 có so sánh cặp L5 → L6 → L7. Độ trễ của các bước nằm trong `timings_ms`
+"Doc Grader và tự kiểm tra" ở mục 5: số câu theo từng quyết định, tỉ lệ viết lại truy vấn, precision của các đoạn giữ lại
+và recall theo đoạn chuẩn (chỉ tính trên các ứng viên đã đưa vào bộ đánh giá, nên tách được lỗi đánh giá khỏi lỗi truy xuất),
+tỉ lệ tự kiểm chứng phải sinh lại. Mục 7 có so sánh cặp L5 → L6 → L7. Độ trễ của các bước nằm trong `timings_ms`
 (`retrieval_ms` gồm cả chấm và truy xuất lại; `reflection_ms`).
 
-Chỉnh prompt của Doc Grader trên **bộ dev**, không trên bộ test:
+Chỉnh prompt của bộ đánh giá truy xuất trên **tập phát triển**, không trên tập kiểm tra:
 ```bash
 python scripts/run_eval.py --test data/eval/dev.jsonl --configs L5 L6 L7 --out data/eval/raw_results_dev.jsonl --label dev
 python scripts/make_tables.py --raw data/eval/raw_results_dev.jsonl --out docs/evaluation/dev
@@ -78,8 +78,8 @@ Mục 6 của `results_v2.md`: khoảng tin cậy 95% bootstrap theo câu. Mục
 và giữa hai mức ablation liền kề, kèm p-value (chưa hiệu chỉnh đa so sánh). Có thêm `stats.mcnemar_exact` cho chỉ số đúng/sai.
 
 ## Thước đo (xác định, `src/evaluation/metrics.py`)
-Đúng số liệu (theo `key_numbers`), nêu đúng Điều, bịa Điều, trúng chunk chuẩn, từ chối đúng/nhầm, LaTeX hợp lệ,
-hành động Rule Guard, độ trễ p50/p90. LaTeX được bỏ trước khi so khớp nên `$$...$$` không làm lệch điểm.
+Độ chính xác dữ kiện then chốt (theo `key_numbers`), độ chính xác trích dẫn Điều, tỷ lệ trích dẫn ảo, recall theo đoạn chuẩn, độ chính xác từ chối, LaTeX hợp lệ,
+hành động của bước kiểm chứng bằng luật, độ trễ p50/p90. LaTeX được bỏ trước khi so khớp nên `$$...$$` không làm lệch điểm.
 BLEU/ROUGE/BERTScore chỉ là thước đo phụ.
 
 ## Giới hạn cần nêu trong báo cáo
