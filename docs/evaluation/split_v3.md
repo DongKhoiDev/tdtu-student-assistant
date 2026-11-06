@@ -3,7 +3,7 @@
 Sinh bằng `python scripts/build_split_v3.py` (seed cố định). Câu hỏi thật nằm trong `data/eval/` (không commit); file này chỉ ghi id và mã băm để kiểm tra tập kiểm tra không bị đổi sau khi khóa.
 
 - Kho câu hỏi: 989 câu; bỏ 76 câu của test_v2, 7 câu gần giống test_v2 (R084, R208, R393, R405, R569, R572, R987), 33 câu bị đánh dấu "bỏ" khi rà soát → còn 877 câu; gộp câu gần trùng → 871 câu.
-- **Tập kiểm tra v3**: 75 câu · loại {'tra cứu': 52, 'thủ tục': 15, 'tính toán': 3, 'ngoài phạm vi': 3, 'mơ hồ': 2} · có đáp án nháp 75 · cần kiểm tra ẩn danh 8 · sha256 `b8c67762feeb403e`
+- **Tập kiểm tra v3**: 75 câu · loại {'tra cứu': 45, 'mơ hồ': 2, 'ngoài phạm vi': 6, 'thủ tục': 20, 'tính toán': 2} · có đáp án nháp 75 · cần kiểm tra ẩn danh 8 · sha256 `b8c67762feeb403e`
 - **Tập phát triển**: 60 câu · loại {'thủ tục': 14, 'tra cứu': 44, 'tính toán': 2} · có đáp án nháp 26 · cần kiểm tra ẩn danh 7 · sha256 `8ea43ae88d55e509`
 
 **Quy tắc dùng:** chỉnh prompt, bộ đánh giá truy xuất và truy xuất chỉ trên tập phát triển. Tập kiểm tra v3 chỉ chạy hệ thống một lần ở lần thực nghiệm cuối (bước 4 của kế hoạch); trước đó chỉ được soạn và duyệt đáp án tham chiếu.

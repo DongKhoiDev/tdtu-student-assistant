@@ -126,6 +126,15 @@ class TestParserOcr(unittest.TestCase):
         self.assertTrue(all(c["metadata"].get("text_source") == "ocr" for c in ocr_chunks))
         self.assertTrue(all("text_source" not in c["metadata"] for c in chunks if c["source"] == TEXT_PDF.name))
 
+    def test_override_replaces_text_layer(self):
+        """Trang có lớp chữ nhưng bảng bị trích sai: bản ghi "override" thay cho lớp chữ."""
+        payload = {"source": TEXT_PDF.name, "engine": "thủ công",
+                   "pages": [{"page": 1, "text": "Bảng viết lại: vi phạm lần 1 bị nhắc nhở.", "override": True}]}
+        (self.ocr / f"{TEXT_PDF.stem}.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        text = parse_pdf(str(self.raw / TEXT_PDF.name), ocr_dir=self.ocr)
+        self.assertIn("vi phạm lần 1 bị nhắc nhở", text)
+        self.assertNotIn("5%", text)
+
     def test_text_pdf_chunks_unchanged_by_ocr_support(self):
         """Chunk của PDF có chữ phải giống hệt chunks.json đang dùng (gold_chunk_ids của QA dựa vào id này)."""
         (self.raw / SCANNED.name).unlink()
