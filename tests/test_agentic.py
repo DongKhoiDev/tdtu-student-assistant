@@ -196,7 +196,7 @@ def test_bang_ablation_co_muc_l6_l7_va_doc_grader():
                 "evidence": [{"chunk_id": "doc_dieu9"}], "processing_time_ms": 100, "grader": grader, "reflection": reflection}
     g = {"verdict": "CORRECT", "rounds": 1, "candidates": ["doc_dieu9", "doc_dieu3"], "kept": ["doc_dieu9"]}
     md, summary = make_tables.build_report([rec("L5"), rec("L6", g), rec("L7", g, {"rewritten": True})], [])
-    assert "L7 · + Tự kiểm tra (đề xuất)" in md and "### Doc Grader và tự kiểm tra" in md
+    assert "L7 · + Tự kiểm chứng (đề xuất)" in md and "### Bộ đánh giá truy xuất và tự kiểm chứng" in md
     assert summary["by_config"]["L6"]["grader_precision"] == 1.0
     assert summary["by_config"]["L7"]["reflection_rewrite_rate"] == 1.0
     assert summary["by_config"]["L5"]["grader_verdicts"] == {}

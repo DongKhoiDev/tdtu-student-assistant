@@ -22,24 +22,24 @@ from src.evaluation import metrics, stats
 CONFIG_ORDER = ["A", "B", "C", "D"]
 _LEVELS = [f"L{i}" for i in range(8)]
 ABLATION_ORDER = _LEVELS + [f"{c}-ft" for c in _LEVELS]
-CONFIG_NAME = {"A": "A · Base, không RAG", "B": "B · Base + RAG", "C": "C · Fine-tuned, không RAG", "D": "D · Fine-tuned + RAG",
-               "L0": "L0 · LLM thuần", "L1": "L1 · + RAG dense", "L2": "L2 · + Hybrid BM25", "L3": "L3 · + Reranker",
-               "L4": "L4 · + Rule Engine", "L5": "L5 · + Rule Guard", "L6": "L6 · + Doc Grader",
-               "L7": "L7 · + Tự kiểm tra (đề xuất)"}
+CONFIG_NAME = {"A": "A · Mô hình nền, không RAG", "B": "B · Mô hình nền + RAG", "C": "C · Tinh chỉnh, không RAG", "D": "D · Tinh chỉnh + RAG",
+               "L0": "L0 · Chỉ LLM", "L1": "L1 · + Truy xuất dày", "L2": "L2 · + Truy xuất lai (BM25)", "L3": "L3 · + Xếp hạng lại",
+               "L4": "L4 · + Mô-đun luật", "L5": "L5 · + Kiểm chứng bằng luật", "L6": "L6 · + Đánh giá truy xuất",
+               "L7": "L7 · + Tự kiểm chứng (đề xuất)"}
 
 
 def config_name(c: str) -> str:
     base, _, suffix = c.partition("-")
-    return CONFIG_NAME.get(base, c) + (" · fine-tuned" if suffix == "ft" else "")
+    return CONFIG_NAME.get(base, c) + (" · tinh chỉnh" if suffix == "ft" else "")
 
 # (khóa, tiêu đề cột, kiểu hiển thị)
 MAIN_COLUMNS = [
     ("n", "Số câu", "int"),
     ("answered_rate", "Có trả lời", "pct"),
-    ("number_recall", "Đúng số liệu", "pct"),
-    ("citation_article_recall", "Nêu đúng Điều", "pct"),
-    ("hallucinated_citation_rate", "Bịa Điều", "pct"),
-    ("retrieval_hit_rate", "Trúng chunk chuẩn", "pct"),
+    ("number_recall", "Dữ kiện then chốt", "pct"),
+    ("citation_article_recall", "Trích dẫn đúng Điều", "pct"),
+    ("hallucinated_citation_rate", "Trích dẫn ảo", "pct"),
+    ("retrieval_hit_rate", "Recall đoạn chuẩn", "pct"),
     ("refusal_correct_rate", "Từ chối đúng", "pct"),
     ("false_refusal_rate", "Từ chối nhầm", "pct"),
     ("latex_valid_rate", "LaTeX hợp lệ", "pct"),
@@ -109,10 +109,10 @@ def judge_summary(judged: List[Dict]) -> Dict[str, Dict]:
     return out
 
 
-CI_METRICS = [("number_recall", "Đúng số liệu"), ("citation_article_recall", "Nêu đúng Điều"),
-              ("retrieval_hit", "Trúng chunk chuẩn"), ("hallucinated_citation", "Bịa Điều")]
-DIFF_METRICS = [("number_recall", "Đúng số liệu"), ("retrieval_hit", "Trúng chunk chuẩn"),
-                ("citation_article_recall", "Nêu đúng Điều"), ("judge_correctness", "Judge: đúng (1–5)")]
+CI_METRICS = [("number_recall", "Dữ kiện then chốt"), ("citation_article_recall", "Trích dẫn đúng Điều"),
+              ("retrieval_hit", "Recall đoạn chuẩn"), ("hallucinated_citation", "Trích dẫn ảo")]
+DIFF_METRICS = [("number_recall", "Dữ kiện then chốt"), ("retrieval_hit", "Recall đoạn chuẩn"),
+                ("citation_article_recall", "Trích dẫn đúng Điều"), ("judge_correctness", "Giám khảo LLM: tính đúng (1–5)")]
 
 
 def _qvals(rows: List[Dict], key: str) -> Dict[str, float]:
@@ -133,20 +133,20 @@ def _stats_sections(by_cfg, configs, ablation, judged, summary) -> List[str]:
     all_cfgs = configs + ablation
 
     if ablation:
-        out.append("\n## 5. Ablation: thêm dần từng thành phần\n")
-        out.append(md_table(["Mức"] + [h for _, h, _ in MAIN_COLUMNS],
+        out.append("\n## 5. Nghiên cứu cắt bỏ: thêm dần từng thành phần\n")
+        out.append(md_table(["Cấu hình"] + [h for _, h, _ in MAIN_COLUMNS],
                             [[config_name(c)] + [_fmt(summary["by_config"][c][k], kind) for k, _, kind in MAIN_COLUMNS] for c in ablation]))
         agentic = [c for c in ablation if summary["by_config"][c]["grader_verdicts"]]
         if agentic:
-            out.append("\n### Doc Grader và tự kiểm tra\n")
+            out.append("\n### Bộ đánh giá truy xuất và tự kiểm chứng\n")
             out.append(md_table(
-                ["Mức", "CORRECT", "AMBIGUOUS", "INCORRECT", "UNVERIFIED", "Viết lại truy vấn", "Độ chính xác (đoạn giữ)",
-                 "Độ bao phủ (chunk chuẩn)", "Tự kiểm tra viết lại"],
+                ["Cấu hình", "Đủ căn cứ", "Chưa chắc chắn", "Không đủ căn cứ", "Lỗi đầu ra", "Viết lại truy vấn", "Precision (đoạn giữ)",
+                 "Recall (đoạn chuẩn)", "Tự kiểm chứng sinh lại"],
                 [[config_name(c)] + [str(s["grader_verdicts"].get(v, 0)) for v in ("CORRECT", "AMBIGUOUS", "INCORRECT", "UNVERIFIED")]
                  + [_fmt(s[k], "pct") for k in ("grader_rewrite_rate", "grader_precision", "grader_recall", "reflection_rewrite_rate")]
                  for c in agentic for s in [summary["by_config"][c]]]))
-            out.append("\n> Độ chính xác / độ bao phủ so với chunk chuẩn, chỉ tính trên các ứng viên đã đưa vào Doc Grader "
-                       "(không tính lỗi của bước truy xuất). UNVERIFIED = LLM trả JSON hỏng, giữ đoạn theo thứ hạng rerank.")
+            out.append("\n> Precision / recall so với đoạn chuẩn, chỉ tính trên các ứng viên đã đưa vào bộ đánh giá truy xuất "
+                       "(không tính lỗi của bước truy xuất). Lỗi đầu ra = LLM trả JSON không hợp lệ, giữ đoạn theo thứ hạng xếp hạng lại.")
 
     out.append("\n## 6. Khoảng tin cậy 95% (bootstrap theo câu, 5000 lần)\n")
     rows = []
@@ -156,7 +156,7 @@ def _stats_sections(by_cfg, configs, ablation, judged, summary) -> List[str]:
             row.append(stats.fmt_ci(stats.bootstrap_ci(list(_qvals(by_cfg[c], key).values()))))
         rows.append(row)
     out.append(md_table(["Cấu hình"] + [lbl for _, lbl in CI_METRICS], rows))
-    out.append("\n> Mỗi ô: trung bình [cận dưới; cận trên]. Bộ test nhỏ nên khoảng tin cậy rộng; chênh lệch nhỏ hơn bề rộng này không kết luận được.")
+    out.append("\n> Mỗi ô: trung bình [cận dưới; cận trên]. Tập kiểm tra nhỏ nên khoảng tin cậy rộng; chênh lệch nhỏ hơn bề rộng này không kết luận được.")
 
     judged_q: Dict[str, Dict[str, float]] = {}
     for j in judged or []:
@@ -209,8 +209,8 @@ def build_report(records: List[Dict], metas: List[Dict], judged: Optional[List[D
         md.append(
             f"- **Lần chạy** {m.get('created')} · nhãn `{m.get('label') or '-'}` · chế độ `{m.get('mode')}` · commit `{m.get('git_commit')}`"
             f"{' (có thay đổi chưa commit)' if m.get('git_dirty') else ''}\n"
-            f"  - Bộ test `{m.get('test_file')}` (sha256 `{m.get('test_sha256')}`) · top_k={m.get('top_k')} · temperature={m.get('temperature')}\n"
-            f"  - Model: `{m.get('ollama_model')}` / fine-tuned `{m.get('ollama_finetuned_model')}` · num_ctx={m.get('ollama_num_ctx')} · max_new_tokens={m.get('max_new_tokens')}\n"
+            f"  - Tập kiểm tra `{m.get('test_file')}` (sha256 `{m.get('test_sha256')}`) · top_k={m.get('top_k')} · temperature={m.get('temperature')}\n"
+            f"  - Mô hình: `{m.get('ollama_model')}` / tinh chỉnh `{m.get('ollama_finetuned_model')}` · num_ctx={m.get('ollama_num_ctx')} · max_new_tokens={m.get('max_new_tokens')}\n"
             f"  - Phần cứng: GPU {hw.get('gpu') or 'không'}, RAM {hw.get('ram_gb', '?')} GB, {hw.get('platform', '')}"
         )
     md.append("")
@@ -223,8 +223,8 @@ def build_report(records: List[Dict], metas: List[Dict], judged: Optional[List[D
 
     md.append("\n## 2. Theo loại câu hỏi\n")
     types = sorted({t for c in configs for t in summary["by_type"].get(c, {})})
-    for key, title, kind in (("number_recall", "Đúng số liệu (câu tra cứu/tính toán)", "pct"),
-                             ("retrieval_hit_rate", "Trúng chunk chuẩn", "pct"),
+    for key, title, kind in (("number_recall", "Độ chính xác dữ kiện then chốt (câu tra cứu/tính toán)", "pct"),
+                             ("retrieval_hit_rate", "Recall theo đoạn chuẩn", "pct"),
                              ("refusal_correct_rate", "Từ chối đúng (câu ngoài phạm vi)", "pct"),
                              ("false_refusal_rate", "Từ chối nhầm (câu có đáp án)", "pct")):
         md.append(f"### {title}\n")
@@ -233,14 +233,14 @@ def build_report(records: List[Dict], metas: List[Dict], judged: Optional[List[D
                                    f" (n={summary['by_type'].get(c, {}).get(t, {}).get('n', 0)})" for c in configs] for t in types]))
         md.append("")
 
-    md.append("## 3. Hành động của Rule Guard (chỉ câu có Rule Engine)\n")
+    md.append("## 3. Hành động của bước kiểm chứng bằng luật (chỉ câu mô-đun luật kích hoạt)\n")
     md.append(md_table(["Cấu hình", "keep", "append", "replace", "Tỉ lệ can thiệp"],
                        [[config_name(c)] + [str(summary["by_config"][c]["guard_actions"].get(a, 0)) for a in ("keep", "append", "replace")]
                         + [_fmt(summary["by_config"][c]["guard_intervention_rate"], "pct")] for c in configs]))
 
     if judged:
         summary["judge"] = judge_summary(judged)
-        md.append("\n## 4. LLM-as-judge (thang 1–5)\n")
+        md.append("\n## 4. LLM làm giám khảo (thang 1–5)\n")
         md.append(md_table(["Cấu hình", "Số câu", "Đúng", "Trung thực", "Đầy đủ", "Bịa thông tin", "Từ chối phù hợp"],
                            [[config_name(c), str(j["n"]), str(j["correctness"]), str(j["faithfulness"]), str(j["completeness"]),
                              _fmt(j["hallucination_rate"], "pct"), _fmt(j["should_refuse_ok_rate"], "pct")]
