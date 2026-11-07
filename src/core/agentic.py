@@ -2,11 +2,13 @@
 
 Chuyển từ thiết kế CRAG của dự án TBS, rút gọn cho quy chế TDTU (không có web search, không có văn bản hết hiệu lực):
 - Doc Grader: MỘT lượt LLM gắn nhãn từng đoạn (relevant / partial / irrelevant) + mức bao phủ; CODE quyết định
-  đủ căn cứ hay chưa và giữ đoạn nào (≤ GRADER_MAX_KEEP, luôn ≥ 1). JSON hỏng → giữ top theo thứ hạng rerank,
-  đánh dấu UNVERIFIED (không âm thầm coi là đạt).
-- Viết lại truy vấn: khi thiếu căn cứ, LLM viết lại câu hỏi sang thuật ngữ quy chế để truy xuất lại một lần.
-- Tự kiểm tra: chỉ cho câu tra cứu (câu tính toán đã có Rule Guard); LLM đối chiếu bản nháp với tài liệu,
-  sai thì viết lại một lần với nhận xét thẩm định.
+  đủ căn cứ hay chưa và giữ đoạn nào: luôn giữ GRADER_ANCHOR đoạn hạng đầu theo rerank, grader chỉ THÊM đoạn
+  relevant/partial xếp thấp hơn (≤ GRADER_MAX_KEEP). JSON hỏng → giữ top theo thứ hạng rerank, đánh dấu UNVERIFIED.
+  (Đo trên tập phát triển: để grader được loại đoạn thì nó gán "irrelevant" cho đoạn chuẩn ở hạng 1–3, recall giảm.)
+- Viết lại truy vấn: chỉ khi không có đoạn nào liên quan (INCORRECT), LLM viết lại câu hỏi sang thuật ngữ quy chế
+  để truy xuất lại một lần.
+- Tự kiểm tra: chỉ cho câu tra cứu (câu tính toán đã có Rule Guard), bỏ qua khi bản nháp là câu từ chối; LLM chỉ
+  bắt khẳng định không có trong tài liệu, sai thì viết lại một lần với nhận xét thẩm định.
 
 Mọi bước dùng cùng model nền của cấu hình (`ollama_model`), nhiệt độ 0. LLM không chạy được → bước đó tự bỏ qua.
 """
@@ -28,6 +30,7 @@ GRADER_DEPTH = 15
 GRADER_EXCERPT_CHARS = 700
 GRADER_MAX_KEEP = 5
 GRADER_MAX_CONTEXT_CHARS = 6000
+GRADER_ANCHOR = 3   # số đoạn hạng đầu theo rerank luôn được giữ, grader không loại được
 
 VERDICT_RANK = {"CORRECT": 3, "UNVERIFIED": 2, "AMBIGUOUS": 1, "INCORRECT": 0}
 
@@ -209,12 +212,15 @@ def grade_documents(question: str, candidates: List[Dict], llm: LLM, max_keep: i
         return GradeResult("UNVERIFIED", select_contexts(candidates, list(range(len(candidates))), max_keep), ids)
     labels, coverage, missing = parsed
     verdict, keep_idx = decide_verdict(labels, coverage)
+    anchor = list(range(min(GRADER_ANCHOR, len(candidates))))
+    keep_idx = anchor + [i for i in keep_idx if i not in anchor]
     return GradeResult(verdict, select_contexts(candidates, keep_idx, max_keep), ids, labels, coverage,
                        missing if verdict != "CORRECT" else "")
 
 
 def needs_rewrite(grade: GradeResult) -> bool:
-    return grade.verdict in ("AMBIGUOUS", "INCORRECT")
+    """Chỉ viết lại khi không đoạn nào liên quan; AMBIGUOUS chiếm gần hết câu nên viết lại cả AMBIGUOUS chỉ tăng độ trễ."""
+    return grade.verdict == "INCORRECT"
 
 
 REWRITE_SYSTEM = ("Bạn là chuyên gia tra cứu quy chế đào tạo và công tác sinh viên Trường Đại học Tôn Đức Thắng. "
@@ -243,18 +249,20 @@ def best_grade(a: GradeResult, b: GradeResult) -> GradeResult:
 
 # ---------------------------------------------------------------- Tự kiểm tra (câu tra cứu)
 
-REFLECTION_SYSTEM = """Bạn là người thẩm định câu trả lời của trợ lý giải đáp quy chế sinh viên TDTU.
-Đối chiếu BẢN NHÁP với TÀI LIỆU, kiểm tra:
-1. Mọi con số, tỷ lệ, mốc thời gian, Điều/Khoản trong bản nháp có khớp tài liệu không.
-2. Bản nháp có trả lời đúng trọng tâm và đủ các ý người hỏi đặt ra không.
-3. Bản nháp có đưa quy định của chủ đề khác (học bổng, thư khen...) vào làm căn cứ sai không.
-4. Bản nháp có từ chối ("không tìm thấy thông tin") trong khi tài liệu có câu trả lời không.
-Không bắt lỗi cách diễn đạt hay trình bày nếu nội dung đúng.
+REFLECTION_PLACEHOLDER = "<khẳng định sai cụ thể> — tài liệu ghi: <nội dung đúng>"
+
+REFLECTION_SYSTEM = f"""Bạn là người thẩm định câu trả lời của trợ lý giải đáp quy chế sinh viên TDTU.
+Đối chiếu BẢN NHÁP với TÀI LIỆU, chỉ tìm lỗi SAI SỰ THẬT:
+1. Con số, tỷ lệ, mốc thời gian, Điều/Khoản trong bản nháp không khớp tài liệu.
+2. Khẳng định trong bản nháp không có trong tài liệu (bịa).
+3. Bản nháp lấy quy định của chủ đề khác (học bổng, thư khen...) làm căn cứ sai.
+KHÔNG yêu cầu bổ sung ý, KHÔNG yêu cầu trả lời thay cho câu "không có thông tin", không bắt lỗi diễn đạt.
+Không tìm thấy lỗi nào thuộc 3 loại trên thì phải trả passed = true.
 
 Trả về đúng một khối JSON:
-{"passed": true, "critique": "Hợp lệ"}
+{{"passed": true, "critique": "Hợp lệ"}}
 hoặc
-{"passed": false, "critique": "Chỉ rõ chỗ sai hoặc ý bị bỏ sót"}"""
+{{"passed": false, "critique": "{REFLECTION_PLACEHOLDER}"}}"""
 
 
 def build_reflection_user(question: str, contexts: List[Dict], draft: str) -> str:
@@ -270,7 +278,10 @@ def reflect(question: str, contexts: List[Dict], draft: str, llm: LLM) -> Dict:
     passed = data.get("passed")
     if isinstance(passed, str):
         passed = passed.strip().lower() not in ("false", "0", "no")
-    return {"passed": bool(passed), "critique": str(data.get("critique", "") or "").strip(), "error": False}
+    critique = str(data.get("critique", "") or "").strip()
+    if not passed and (not critique or critique.startswith("<") or REFLECTION_PLACEHOLDER in critique):
+        passed = True   # chép lại câu mẫu, không chỉ ra lỗi cụ thể nào → giữ bản nháp
+    return {"passed": bool(passed), "critique": critique, "error": False}
 
 
 def correction_messages(messages: List[Dict], draft: str, critique: str) -> List[Dict]:
