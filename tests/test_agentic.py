@@ -80,8 +80,11 @@ def test_giu_toi_da_va_luon_con_it_nhat_mot_doan():
 def test_grade_documents_va_json_hong():
     cands = [_ctx(str(i)) for i in range(7)]
     g = agentic.grade_documents(Q_LOOKUP, cands, _fake_llm([_grader_json(["irrelevant", "partial", "relevant"])]))
-    assert g.verdict == "CORRECT" and [c["chunk_id"] for c in g.contexts] == ["2", "1"]
-    assert g.log()["kept"] == ["2", "1"] and g.log()["candidates"] == [str(i) for i in range(7)]
+    assert g.verdict == "CORRECT" and [c["chunk_id"] for c in g.contexts] == ["0", "1", "2"]   # 3 đoạn đầu luôn giữ
+    assert g.log()["kept"] == ["0", "1", "2"] and g.log()["candidates"] == [str(i) for i in range(7)]
+    labels = ["irrelevant"] * 5 + ["relevant", "partial"]
+    g = agentic.grade_documents(Q_LOOKUP, cands, _fake_llm([_grader_json(labels)]))
+    assert [c["chunk_id"] for c in g.contexts] == ["0", "1", "2", "5", "6"]   # grader chỉ thêm đoạn xếp thấp
     g = agentic.grade_documents(Q_LOOKUP, cands, _fake_llm(["lỗi"]), max_keep=4)
     assert g.verdict == "UNVERIFIED" and [c["chunk_id"] for c in g.contexts] == ["0", "1", "2", "3"]  # theo thứ hạng rerank
     assert agentic.grade_documents(Q_LOOKUP, [], _fake_llm()).verdict == "INCORRECT"
@@ -106,6 +109,8 @@ def test_tu_kiem_tra_doc_json():
         == {"passed": False, "critique": "Sai số tín chỉ", "error": False}
     assert agentic.reflect("q", [], "nháp", _fake_llm(reflection='{"passed": "false", "critique": "x"}'))["passed"] is False
     assert agentic.reflect("q", [], "nháp", _fake_llm(reflection="???")) == {"passed": True, "critique": "", "error": True}
+    echo = json.dumps({"passed": False, "critique": agentic.REFLECTION_PLACEHOLDER}, ensure_ascii=False)
+    assert agentic.reflect("q", [], "nháp", _fake_llm(reflection=echo))["passed"] is True   # chép câu mẫu → đạt
 
 
 def test_quy_tac_theo_chu_de_chi_khi_bat():
@@ -147,14 +152,20 @@ def test_grader_loc_doan_va_viet_lai_truy_van_khi_thieu_can_cu():
     assert ret.call_args_list[1].kwargs["query"] == "khối lượng học tập tối đa"
     g = res["grader"]
     assert (g["rounds"], g["first_verdict"], g["verdict"]) == (2, "INCORRECT", "CORRECT")
-    assert g["kept"] == ["b0", "b2"] and g["rewritten_query"] == "khối lượng học tập tối đa"
-    assert [c["chunk_id"] for c in gen.call_args.kwargs["contexts"]] == ["b0", "b2"]
+    assert g["kept"] == ["b0", "b1", "b2"] and g["rewritten_query"] == "khối lượng học tập tối đa"
+    assert [c["chunk_id"] for c in gen.call_args.kwargs["contexts"]] == ["b0", "b1", "b2"]
 
 
 def test_grader_du_can_cu_thi_khong_viet_lai():
     llm = _fake_llm(grader=[_grader_json(["relevant"])])
     res, _, ret, _ = _ask(Q_LOOKUP, {"grader": True}, llm, lambda **kw: [_ctx("x")])
     assert ret.call_count == 1 and res["grader"]["rounds"] == 1 and agentic.REWRITE_SYSTEM not in llm.calls
+
+
+def test_chua_chac_chan_thi_khong_viet_lai():
+    llm = _fake_llm(grader=[_grader_json(["partial", "irrelevant"], "partial")])
+    res, _, ret, _ = _ask(Q_LOOKUP, {"grader": True}, llm, lambda **kw: [_ctx("x"), _ctx("y")])
+    assert res["grader"]["verdict"] == "AMBIGUOUS" and ret.call_count == 1 and agentic.REWRITE_SYSTEM not in llm.calls
 
 
 def test_tu_kiem_tra_sua_cau_tra_cuu():
@@ -171,6 +182,13 @@ def test_tu_kiem_tra_dat_thi_giu_ban_nhap():
     llm = _fake_llm(reflection='{"passed": true, "critique": "Hợp lệ"}')
     res, _, _, regen = _ask(Q_LOOKUP, {"reflection": True}, llm, lambda **kw: [_ctx("1")])
     assert res["answer"] == "Tối đa 30 tín chỉ." and res["reflection"]["rewritten"] is False and not regen.called
+
+
+def test_ban_nhap_tu_choi_thi_khong_tu_kiem_tra():
+    llm = _fake_llm(reflection='{"passed": false, "critique": "Tài liệu có câu trả lời"}')
+    refusal = "Xin lỗi, tôi không tìm thấy thông tin này trong quy chế."
+    res, _, _, regen = _ask(Q_LOOKUP, {"reflection": True}, llm, lambda **kw: [_ctx("1")], answer=refusal)
+    assert res["answer"] == refusal and res["reflection"] is None and not regen.called and llm.calls == []
 
 
 def test_cau_tinh_toan_khong_tu_kiem_tra():

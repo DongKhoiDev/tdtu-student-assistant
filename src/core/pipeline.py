@@ -26,6 +26,7 @@ from src.core.query import contextualize_query, filter_irrelevant_contexts
 from src.core.retrieval import retrieve_context
 from src.core.sources import _build_rule_engine_sources, build_sources
 from src.core.text_utils import clean_answer, normalize_math_delimiters
+from src.evaluation.metrics import is_refusal   # cùng định nghĩa "từ chối" với thước đo
 
 logger = logging.getLogger(__name__)
 
@@ -356,7 +357,8 @@ def _run(
 
     # Bước 4: tự kiểm tra cho câu tra cứu (câu tính toán đã có Rule Guard đối chiếu bằng code)
     reflection_log: Optional[Dict] = None
-    if opts["reflection"] and rule_fact is None and contexts and answer:
+    # Bỏ qua bản nháp từ chối: đo trên tập phát triển, sửa lại câu từ chối biến câu ngoài phạm vi thành câu bịa
+    if opts["reflection"] and rule_fact is None and contexts and answer and not is_refusal(answer):
         t_step = time.perf_counter()
         check = agentic.reflect(question, contexts, answer, agentic.make_llm(config_path))
         reflection_log = {**check, "rewritten": False}
