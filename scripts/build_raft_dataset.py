@@ -37,7 +37,7 @@ sys.path.insert(0, str(ROOT))
 SEED = 20261110
 N_PROMPT = 5
 NEGATIVE_RATE = 0.2
-MAX_REFUSAL = 0.3
+MAX_REFUSAL = 0.15   # lần 1 dùng 0.3: mô hình từ chối nhầm 46% câu trên dev, nên giảm còn 0.15 (bản chính thức r15)
 VALID_SIZE = 80
 REFUSAL = "Xin lỗi, tôi không tìm thấy thông tin này trong quy chế."
 
