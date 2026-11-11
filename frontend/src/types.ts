@@ -29,6 +29,16 @@ export interface Message {
   config?: string;
   processing_time_ms?: number;
   hasArtifact?: boolean;
+  steps?: ProcessStep[];
+}
+
+/** Một bước của pipeline (sự kiện `step` từ /api/ask/stream). */
+export interface ProcessStep {
+  id: string;
+  label: string;
+  status: 'running' | 'done';
+  detail?: string;
+  ms?: number;
 }
 
 export interface ChatSession {
@@ -38,13 +48,15 @@ export interface ChatSession {
   messages: Message[];
 }
 
-export type ConfigType = 'D' | 'B' | 'C' | 'A';
+/** Mức trong nghiên cứu cắt bỏ (src/evaluation/run_eval.py); hậu tố -ft = mô hình tinh chỉnh RAFT. */
+export type ConfigType = 'L7-ft' | 'L7' | 'L5-ft' | 'L0';
 
 export interface ConfigOption {
   id: ConfigType;
   label: string;
   useRag: boolean;
   useFinetuned: boolean;
+  options: Record<string, boolean>;
   badge: string;
   desc: string;
 }

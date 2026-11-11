@@ -18,18 +18,28 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
 import { Sidebar } from './components/Sidebar';
+import { StepTrace } from './components/StepTrace';
 import { ChatInput } from './components/ChatInput';
 import { ArtifactPanel } from './components/ArtifactPanel';
 import { Message, ChatSession, ConfigType, ConfigOption, Understood } from './types';
-import { askQuestion, askQuestionStream, checkHealth } from './api';
+import { askQuestion, askQuestionStream, checkHealth, getBackendSetting, setBackendSetting, BackendSetting } from './api';
 import { cn } from './utils';
 
+// Cùng công tắc với các mức L0/L5/L7 trong src/evaluation/run_eval.py (không phụ thuộc configs/config.yaml)
+const BASE_OPTIONS = { hybrid: true, rerank: true, rule_engine: true, guard: true, grader: false, reflection: false, topic_rules: false };
+const PROPOSED_OPTIONS = { ...BASE_OPTIONS, grader: true, topic_rules: true, reflection: true };
+const OFF_OPTIONS = { hybrid: false, rerank: false, rule_engine: false, guard: false, grader: false, reflection: false, topic_rules: false };
+
 const CONFIG_OPTIONS: ConfigOption[] = [
-  { id: 'D', label: 'Config D: Fine-tuned + RAG', useRag: true, useFinetuned: true, badge: 'Full System', desc: 'Mô hình qwen2.5-tdtu kết hợp truy xuất ChromaDB' },
-  { id: 'B', label: 'Config B: Base + RAG', useRag: true, useFinetuned: false, badge: 'RAG Only', desc: 'Mô hình gốc Qwen2.5 kết hợp truy xuất ChromaDB' },
-  { id: 'C', label: 'Config C: Fine-tuned, No RAG', useRag: false, useFinetuned: true, badge: 'LoRA Only', desc: 'Mô hình qwen2.5-tdtu trả lời trực tiếp' },
-  { id: 'A', label: 'Config A: Base, No RAG', useRag: false, useFinetuned: false, badge: 'Baseline', desc: 'Mô hình gốc Qwen2.5 không truy xuất' },
+  { id: 'L7-ft', label: 'Hệ thống đề xuất · tinh chỉnh', useRag: true, useFinetuned: true, options: PROPOSED_OPTIONS, badge: 'L7-ft', desc: 'Truy xuất lai, xếp hạng lại, mô-đun luật, đánh giá truy xuất, tự kiểm chứng; mô hình tinh chỉnh RAFT' },
+  { id: 'L7', label: 'Hệ thống đề xuất · mô hình nền', useRag: true, useFinetuned: false, options: PROPOSED_OPTIONS, badge: 'L7', desc: 'Cùng các bước như trên, dùng Qwen2.5-7B gốc' },
+  { id: 'L5-ft', label: 'Bản rút gọn · tinh chỉnh', useRag: true, useFinetuned: true, options: BASE_OPTIONS, badge: 'L5-ft', desc: 'Bỏ đánh giá truy xuất và tự kiểm chứng: ít lượt gọi mô hình, chạy nhanh hơn' },
+  { id: 'L0', label: 'Chỉ mô hình ngôn ngữ', useRag: false, useFinetuned: false, options: OFF_OPTIONS, badge: 'L0', desc: 'Qwen2.5-7B trả lời không truy xuất, dùng để đối chứng' },
 ];
+
+const configBadge = (id?: string) => CONFIG_OPTIONS.find((c) => c.id === id)?.badge ?? id ?? '';
+
+const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 const SAMPLE_PROMPTS = [
   { 
@@ -53,6 +63,17 @@ const SAMPLE_PROMPTS = [
     prompt: "Quy định về việc hạ một bậc xếp loại tốt nghiệp của sinh viên TDTU như thế nào?" 
   }
 ];
+
+// Nhãn nội bộ mô-đun luật chèn vào ngữ cảnh (src/rules/rule_guard.py). Backend chỉ bỏ dạng có ngoặc vuông;
+// mô hình đôi khi chép lại không ngoặc hoặc in đậm, nên ẩn thêm ở tầng hiển thị (không đổi câu trả lời gốc).
+const INTERNAL_LABEL = String.raw`\*{0,2}\[?[ \t]*THAM SỐ CHƯA CHẮC CHẮN[ \t]*\]?\*{0,2}`;
+const LABEL_AS_VALUE = new RegExp(String.raw`${INTERNAL_LABEL}[ \t]*:?\*{0,2}[ \t]*(?=\n|$)`, 'giu');
+const LABEL_PREFIX = new RegExp(String.raw`${INTERNAL_LABEL}[ \t]*:?\*{0,2}[ \t]*`, 'giu');
+
+function hideInternalLabels(content: string): string {
+  if (!content) return '';
+  return content.replace(LABEL_AS_VALUE, 'chưa rõ').replace(LABEL_PREFIX, '');
+}
 
 function formatMathDelimiters(content: string): string {
   if (!content) return '';
@@ -122,13 +143,18 @@ export default function App() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isArtifactOpen, setIsArtifactOpen] = useState(false);
   const [activeMessage, setActiveMessage] = useState<Message | null>(null);
-  const [config, setConfig] = useState<ConfigType>('D');
-  const [topK, setTopK] = useState(10);
+  const [config, setConfig] = useState<ConfigType>('L7-ft');
+  const [topK, setTopK] = useState(5);
   const [temperature, setTemperature] = useState(0.3);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   
   // Health & Server stats
   const [serverOnline, setServerOnline] = useState(false);
+  const [backend, setBackend] = useState<BackendSetting>(getBackendSetting);
+  const changeBackend = (next: BackendSetting) => {
+    setBackendSetting(next);
+    setBackend(next);
+  };
   const [totalChunks, setTotalChunks] = useState(621);
   
   // Sessions
@@ -149,10 +175,11 @@ export default function App() {
         setServerOnline(false);
       }
     };
+    setServerOnline(false);
     ping();
     const interval = setInterval(ping, 10000);
     return () => clearInterval(interval);
-  }, []);
+  }, [backend]);
 
   // Dark mode effect
   useEffect(() => {
@@ -186,12 +213,14 @@ export default function App() {
     if (!query || isGenerating) return;
 
     const userMessage: Message = {
-      id: Date.now().toString(),
+      id: newId(),
       role: 'user',
       content: query,
     };
 
-    const assistantMsgId = (Date.now() + 1).toString();
+    const assistantMsgId = newId();
+    // Tạo id phiên ở đây: bộ cập nhật state có thể bị React gọi hai lần, tạo id bên trong sẽ ra hai phiên trùng khóa
+    const sessionId = currentSessionId ?? newId();
     const initialAssistantMsg: Message = {
       id: assistantMsgId,
       role: 'assistant',
@@ -200,6 +229,7 @@ export default function App() {
       config: activeConfig.id,
       processing_time_ms: 0,
       hasArtifact: false,
+      steps: [],
     };
 
     // Lấy lịch sử hội thoại 3 lượt gần nhất (tối đa 6 tin nhắn user/assistant hợp lệ)
@@ -222,8 +252,21 @@ export default function App() {
           top_k: topK,
           temperature: temperature,
           history: chatHistory,
+          options: activeConfig.options,
         },
         {
+          onStep: (step) => {
+            setMessages((prev) =>
+              prev.map((m) => {
+                if (m.id !== assistantMsgId) return m;
+                const steps = [...(m.steps ?? [])];
+                const i = steps.findIndex((x) => x.id === step.id);
+                const next = { id: step.id, label: step.label, detail: step.detail, ms: step.ms, status: step.status === 'start' ? 'running' as const : 'done' as const };
+                if (i >= 0) steps[i] = next; else steps.push(next);
+                return { ...m, steps };
+              })
+            );
+          },
           onMeta: (meta) => {
             setMessages((prev) =>
               prev.map((m) =>
@@ -231,7 +274,6 @@ export default function App() {
                   ? {
                       ...m,
                       sources: meta.sources,
-                      config: meta.config,
                       understood: meta.understood,
                       hasArtifact: meta.sources && meta.sources.length > 0,
                     }
@@ -270,23 +312,13 @@ export default function App() {
                 }
               }
 
-              // Update or create session history
-              if (!currentSessionId) {
-                const newSession: ChatSession = {
-                  id: Date.now().toString(),
-                  title: query.slice(0, 32) + (query.length > 32 ? '...' : ''),
-                  date: 'Hôm nay',
-                  messages: updated,
-                };
-                setSessions((sPrev) => [newSession, ...sPrev]);
-                setCurrentSessionId(newSession.id);
-              } else {
-                setSessions((sPrev) =>
-                  sPrev.map((s) =>
-                    s.id === currentSessionId ? { ...s, messages: updated } : s
-                  )
-                );
-              }
+              // Cập nhật hoặc tạo phiên (gọi hai lần vẫn chỉ ra một phiên)
+              setSessions((sPrev) =>
+                sPrev.some((s) => s.id === sessionId)
+                  ? sPrev.map((s) => (s.id === sessionId ? { ...s, messages: updated } : s))
+                  : [{ id: sessionId, title: query.slice(0, 32) + (query.length > 32 ? '...' : ''), date: 'Hôm nay', messages: updated }, ...sPrev]
+              );
+              setCurrentSessionId(sessionId);
               return updated;
             });
           },
@@ -307,7 +339,7 @@ export default function App() {
           m.id === assistantMsgId
             ? {
                 ...m,
-                content: `⚠️ **Lỗi kết nối API:** Không thể liên hệ với server FastAPI (:8000). Chi tiết: ${err?.message || err}`,
+                content: `⚠️ **Lỗi kết nối API:** Không thể liên hệ với backend đang chọn (xem mục Backend ở thanh bên). Chi tiết: ${err?.message || err}`,
               }
             : m
         )
@@ -365,6 +397,8 @@ export default function App() {
         onDeleteSession={handleDeleteSession}
         serverOnline={serverOnline}
         totalChunks={totalChunks}
+        backend={backend}
+        onChangeBackend={changeBackend}
       />
 
       {/* Main Chat View */}
@@ -396,7 +430,7 @@ export default function App() {
               {isSettingsOpen && (
                 <div className="absolute top-10 left-0 w-80 bg-panel border border-border-subtle rounded-2xl shadow-xl p-3 z-30 space-y-3 animate-in fade-in slide-in-from-top-2">
                   <p className="text-[10px] font-bold text-content-tertiary uppercase tracking-wider px-1">
-                    Chọn cấu hình đối sánh (A/B/C/D)
+                    Chọn cấu hình (theo nghiên cứu cắt bỏ)
                   </p>
                   <div className="space-y-1.5">
                     {CONFIG_OPTIONS.map((opt) => (
@@ -426,7 +460,7 @@ export default function App() {
 
                   <div className="pt-2.5 border-t border-border-subtle/60 space-y-2 px-1">
                     <div className="flex items-center justify-between text-xs text-content-secondary font-medium">
-                      <span>Số Chunks truy xuất (Top-K):</span>
+                      <span>Số đoạn truy xuất (top-k):</span>
                       <span className="font-bold text-accent-primary font-mono text-sm bg-accent-primary/10 px-2 py-0.5 rounded-md">
                         {topK}
                       </span>
@@ -441,8 +475,8 @@ export default function App() {
                     />
                     <div className="flex justify-between text-[10px] text-content-tertiary">
                       <span>1</span>
-                      <span>5</span>
-                      <span className="font-semibold text-accent-primary">10 (Chuẩn)</span>
+                      <span className="font-semibold text-accent-primary">5 (như khi đánh giá)</span>
+                      <span>10</span>
                       <span>15</span>
                     </div>
                   </div>
@@ -542,7 +576,7 @@ export default function App() {
                           </span>
                           {msg.config && (
                             <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-panel border border-border-subtle text-content-tertiary">
-                              Config {msg.config}
+                              {configBadge(msg.config)}
                             </span>
                           )}
                         </div>
@@ -560,11 +594,18 @@ export default function App() {
                       <UnderstoodBox understood={msg.understood} />
                     )}
 
+                    {msg.role === 'assistant' && msg.steps && msg.steps.length > 0 && (
+                      <StepTrace
+                        steps={msg.steps}
+                        running={isGenerating && msg.id === messages[messages.length - 1]?.id}
+                      />
+                    )}
+
                     {/* Markdown Body or Streaming State */}
                     {msg.role === 'assistant' && !msg.content && isGenerating ? (
                       <div className="flex items-center gap-2 py-2 text-content-tertiary text-xs">
                         <span className="w-2 h-2 rounded-full bg-accent-primary animate-ping" />
-                        <span className="italic">Đang đối soát quy chế và suy nghĩ câu trả lời...</span>
+                        <span className="italic">Đang tra cứu quy chế...</span>
                       </div>
                     ) : (
                       <div className={cn(
@@ -575,7 +616,7 @@ export default function App() {
                           remarkPlugins={[remarkGfm, remarkMath]}
                           rehypePlugins={[rehypeKatex]}
                         >
-                          {formatMathDelimiters(msg.content)}
+                          {formatMathDelimiters(hideInternalLabels(msg.content))}
                         </ReactMarkdown>
                         {isGenerating && msg.role === 'assistant' && msg.id === messages[messages.length - 1]?.id && (
                           <span className="inline-block w-1.5 h-4 ml-0.5 align-middle bg-accent-primary animate-pulse" />
@@ -636,7 +677,7 @@ export default function App() {
             setInput={setInput}
             onSend={() => executeSend(input)}
             isGenerating={isGenerating}
-            activeConfigLabel={activeConfig.badge}
+            activeConfigLabel={activeConfig.label}
           />
         </div>
       </main>

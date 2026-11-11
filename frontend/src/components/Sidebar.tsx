@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../utils';
 import { ChatSession } from '../types';
-import { API_BASE_URL } from '../api';
+import { BackendSetting, getApiBaseUrl } from '../api';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -26,6 +26,8 @@ interface SidebarProps {
   onDeleteSession: (id: string, e: React.MouseEvent) => void;
   serverOnline: boolean;
   totalChunks: number;
+  backend: BackendSetting;
+  onChangeBackend: (next: BackendSetting) => void;
 }
 
 export function Sidebar({ 
@@ -40,8 +42,23 @@ export function Sidebar({
   onDeleteSession,
   serverOnline,
   totalChunks,
+  backend,
+  onChangeBackend,
 }: SidebarProps) {
-  const isCloud = API_BASE_URL.includes('trycloudflare') || API_BASE_URL.includes('ngrok');
+  const isCloud = backend.mode === 'cloud';
+  const [draftUrl, setDraftUrl] = React.useState(backend.cloudUrl);
+  const [urlError, setUrlError] = React.useState('');
+  React.useEffect(() => setDraftUrl(backend.cloudUrl), [backend.cloudUrl]);
+
+  const applyCloudUrl = () => {
+    const url = draftUrl.trim();
+    if (!/^https?:\/\/\S+$/.test(url)) {
+      setUrlError('Nhập địa chỉ bắt đầu bằng https://');
+      return;
+    }
+    setUrlError('');
+    onChangeBackend({ mode: 'cloud', cloudUrl: url });
+  };
 
   return (
     <aside
@@ -88,27 +105,56 @@ export function Sidebar({
         {/* System Stats Mini Card */}
         <div 
           className="bg-canvas border border-border-subtle rounded-xl p-2.5 mb-4 text-[11px] space-y-1.5"
-          title={`Backend URL: ${API_BASE_URL}`}
+          title={`Backend: ${getApiBaseUrl()}`}
         >
+          <div className="grid grid-cols-2 gap-1 p-0.5 bg-black/5 dark:bg-white/5 rounded-lg" role="group" aria-label="Chọn nơi chạy backend">
+            {(['local', 'cloud'] as const).map((mode) => (
+              <button
+                key={mode}
+                onClick={() => (mode === 'local' ? onChangeBackend({ ...backend, mode: 'local' }) : backend.cloudUrl ? onChangeBackend({ ...backend, mode: 'cloud' }) : setUrlError('Dán địa chỉ Colab rồi bấm Dùng'))}
+                aria-pressed={backend.mode === mode}
+                className={cn(
+                  "py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
+                  backend.mode === mode ? "bg-panel text-content-primary shadow-xs" : "text-content-tertiary hover:text-content-primary"
+                )}
+              >
+                {mode === 'local' ? 'Máy này' : 'Colab'}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-1">
+            <input
+              value={draftUrl}
+              onChange={(e) => { setDraftUrl(e.target.value); setUrlError(''); }}
+              onKeyDown={(e) => e.key === 'Enter' && applyCloudUrl()}
+              placeholder="https://….trycloudflare.com"
+              aria-label="Địa chỉ backend trên Colab"
+              className="flex-1 min-w-0 bg-panel border border-border-subtle rounded-md px-1.5 py-1 text-[10px] font-mono text-content-primary outline-none focus:border-accent-primary/60"
+            />
+            <button onClick={applyCloudUrl} className="px-2 rounded-md border border-border-subtle text-[10px] text-content-secondary hover:text-content-primary cursor-pointer">
+              Dùng
+            </button>
+          </div>
+          {urlError && <p className="text-[10px] text-rose-500">{urlError}</p>}
           <div className="flex items-center justify-between text-content-secondary">
             <span className="flex items-center gap-1.5 font-medium">
               <span className={cn(
                 "w-2 h-2 rounded-full",
                 serverOnline ? "bg-emerald-500 animate-pulse shadow-xs" : "bg-rose-500"
               )} />
-              {isCloud ? 'Colab T4 GPU' : 'Local Backend'}
+              {isCloud ? 'Colab GPU' : 'Máy này'}
             </span>
             <span className={cn(
               "font-mono text-[10px]",
               serverOnline ? "text-emerald-600 dark:text-emerald-400 font-semibold" : "text-rose-500"
             )}>
-              {serverOnline ? (isCloud ? 'Cloud Online ⚡' : ':8000 Online') : 'Mất kết nối'}
+              {serverOnline ? 'Đang kết nối' : 'Mất kết nối'}
             </span>
           </div>
           <div className="flex items-center justify-between text-content-tertiary text-[10px]">
             <span className="flex items-center gap-1">
               <BookOpen className="w-3 h-3 text-accent-primary" />
-              {totalChunks} Chunks TDTU
+              {totalChunks} đoạn quy chế
             </span>
             <span className="flex items-center gap-1">
               <Cpu className="w-3 h-3 text-accent-primary" />
