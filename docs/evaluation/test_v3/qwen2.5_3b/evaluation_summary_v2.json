@@ -1,0 +1,489 @@
+{
+ "meta": [
+  {
+   "created": "2026-11-11T13:00:31",
+   "test_file": "test_v3.jsonl + test_v2_calc.jsonl",
+   "test_sha256": "94a274efd4109443+57db4c11578cc8dc",
+   "git_commit": "17b5db7",
+   "git_dirty": true,
+   "mode": "http:http://127.0.0.1:8000",
+   "configs": [
+    "L7"
+   ],
+   "top_k": 5,
+   "temperature": 0.3,
+   "ollama_model": "qwen2.5:3b",
+   "ollama_finetuned_model": "qwen2.5-tdtu",
+   "ollama_num_ctx": 4096,
+   "max_new_tokens": 512,
+   "hardware": {
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python": "3.13.16",
+    "cpu": "x86_64",
+    "gpu": [
+     "NVIDIA A100-SXM4-40GB, 40960 MiB"
+    ],
+    "ram_gb": 89.6
+   },
+   "label": "a100-test-v3"
+  }
+ ],
+ "errors": {},
+ "by_config": {
+  "L0": {
+   "n": 115,
+   "answered_rate": 1.0,
+   "refusal_correct_rate": 0.5,
+   "false_refusal_rate": 0.1616,
+   "number_recall": 0.0946,
+   "citation_article_recall": 0.0,
+   "hallucinated_citation_rate": 0.0,
+   "retrieval_hit_rate": 0.0,
+   "latex_valid_rate": 1.0,
+   "guard_actions": {
+    "none": 115
+   },
+   "guard_intervention_rate": null,
+   "grader_verdicts": {},
+   "grader_rewrite_rate": null,
+   "grader_precision": null,
+   "grader_recall": null,
+   "reflection_rewrite_rate": null,
+   "latency_p50_ms": 882.0,
+   "latency_p90_ms": 1326.0,
+   "latency_mean_ms": 923.7
+  },
+  "L5": {
+   "n": 115,
+   "answered_rate": 1.0,
+   "refusal_correct_rate": 0.6667,
+   "false_refusal_rate": 0.1111,
+   "number_recall": 0.6389,
+   "citation_article_recall": 0.5657,
+   "hallucinated_citation_rate": 0.1043,
+   "retrieval_hit_rate": 0.7391,
+   "latex_valid_rate": 0.9913,
+   "guard_actions": {
+    "none": 68,
+    "keep": 40,
+    "replace": 2,
+    "append": 5
+   },
+   "guard_intervention_rate": 0.1489,
+   "grader_verdicts": {},
+   "grader_rewrite_rate": null,
+   "grader_precision": null,
+   "grader_recall": null,
+   "reflection_rewrite_rate": null,
+   "latency_p50_ms": 2690.0,
+   "latency_p90_ms": 3931.0,
+   "latency_mean_ms": 2688.9
+  },
+  "L7": {
+   "n": 115,
+   "answered_rate": 1.0,
+   "refusal_correct_rate": 0.5,
+   "false_refusal_rate": 0.1212,
+   "number_recall": 0.5791,
+   "citation_article_recall": 0.6537,
+   "hallucinated_citation_rate": 0.1043,
+   "retrieval_hit_rate": 0.7478,
+   "latex_valid_rate": 1.0,
+   "guard_actions": {
+    "none": 68,
+    "keep": 37,
+    "replace": 3,
+    "append": 7
+   },
+   "guard_intervention_rate": 0.2128,
+   "grader_verdicts": {
+    "UNVERIFIED": 110,
+    "AMBIGUOUS": 2,
+    "CORRECT": 3
+   },
+   "grader_rewrite_rate": 0.0,
+   "grader_precision": 0.2703,
+   "grader_recall": 0.7918,
+   "reflection_rewrite_rate": 0.6909,
+   "latency_p50_ms": 4380.0,
+   "latency_p90_ms": 7344.0,
+   "latency_mean_ms": 4754.6
+  }
+ },
+ "by_type": {
+  "L0": {
+   "tra cứu": {
+    "n": 45,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.1795,
+    "number_recall": 0.0563,
+    "citation_article_recall": 0.0,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 45
+    },
+    "guard_intervention_rate": null,
+    "grader_verdicts": {},
+    "grader_rewrite_rate": null,
+    "grader_precision": null,
+    "grader_recall": null,
+    "reflection_rewrite_rate": null,
+    "latency_p50_ms": 849.0,
+    "latency_p90_ms": 1326.0,
+    "latency_mean_ms": 930.7
+   },
+   "mơ hồ": {
+    "n": 2,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.5,
+    "number_recall": null,
+    "citation_article_recall": 0.0,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 2
+    },
+    "guard_intervention_rate": null,
+    "grader_verdicts": {},
+    "grader_rewrite_rate": null,
+    "grader_precision": null,
+    "grader_recall": null,
+    "reflection_rewrite_rate": null,
+    "latency_p50_ms": 1229.0,
+    "latency_p90_ms": 1229.0,
+    "latency_mean_ms": 1056.5
+   },
+   "ngoài phạm vi": {
+    "n": 6,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": 0.5,
+    "false_refusal_rate": null,
+    "number_recall": null,
+    "citation_article_recall": 0.0,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 6
+    },
+    "guard_intervention_rate": null,
+    "grader_verdicts": {},
+    "grader_rewrite_rate": null,
+    "grader_precision": null,
+    "grader_recall": null,
+    "reflection_rewrite_rate": null,
+    "latency_p50_ms": 753.0,
+    "latency_p90_ms": 1028.0,
+    "latency_mean_ms": 769.7
+   },
+   "thủ tục": {
+    "n": 20,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.25,
+    "number_recall": null,
+    "citation_article_recall": 0.0,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 20
+    },
+    "guard_intervention_rate": null,
+    "grader_verdicts": {},
+    "grader_rewrite_rate": null,
+    "grader_precision": null,
+    "grader_recall": null,
+    "reflection_rewrite_rate": null,
+    "latency_p50_ms": 882.0,
+    "latency_p90_ms": 1327.0,
+    "latency_mean_ms": 933.5
+   },
+   "tính toán": {
+    "n": 42,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0952,
+    "number_recall": 0.1429,
+    "citation_article_recall": 0.0,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 42
+    },
+    "guard_intervention_rate": null,
+    "grader_verdicts": {},
+    "grader_rewrite_rate": null,
+    "grader_precision": null,
+    "grader_recall": null,
+    "reflection_rewrite_rate": null,
+    "latency_p50_ms": 915.0,
+    "latency_p90_ms": 1333.0,
+    "latency_mean_ms": 927.2
+   }
+  },
+  "L5": {
+   "tra cứu": {
+    "n": 45,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.1795,
+    "number_recall": 0.4198,
+    "citation_article_recall": 0.5366,
+    "hallucinated_citation_rate": 0.1333,
+    "retrieval_hit_rate": 0.8889,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 38,
+     "keep": 7
+    },
+    "guard_intervention_rate": 0.0,
+    "grader_verdicts": {},
+    "grader_rewrite_rate": null,
+    "grader_precision": null,
+    "grader_recall": null,
+    "reflection_rewrite_rate": null,
+    "latency_p50_ms": 2799.0,
+    "latency_p90_ms": 4027.0,
+    "latency_mean_ms": 2783.4
+   },
+   "mơ hồ": {
+    "n": 2,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0,
+    "number_recall": null,
+    "citation_article_recall": 0.5,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 2
+    },
+    "guard_intervention_rate": null,
+    "grader_verdicts": {},
+    "grader_rewrite_rate": null,
+    "grader_precision": null,
+    "grader_recall": null,
+    "reflection_rewrite_rate": null,
+    "latency_p50_ms": 3180.0,
+    "latency_p90_ms": 3180.0,
+    "latency_mean_ms": 2652.0
+   },
+   "ngoài phạm vi": {
+    "n": 6,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": 0.6667,
+    "false_refusal_rate": null,
+    "number_recall": null,
+    "citation_article_recall": 0.25,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.1667,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 6
+    },
+    "guard_intervention_rate": null,
+    "grader_verdicts": {},
+    "grader_rewrite_rate": null,
+    "grader_precision": null,
+    "grader_recall": null,
+    "reflection_rewrite_rate": null,
+    "latency_p50_ms": 1835.0,
+    "latency_p90_ms": 2819.0,
+    "latency_mean_ms": 1778.7
+   },
+   "thủ tục": {
+    "n": 20,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.25,
+    "number_recall": null,
+    "citation_article_recall": 0.363,
+    "hallucinated_citation_rate": 0.2,
+    "retrieval_hit_rate": 0.7,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 20
+    },
+    "guard_intervention_rate": null,
+    "grader_verdicts": {},
+    "grader_rewrite_rate": null,
+    "grader_precision": null,
+    "grader_recall": null,
+    "reflection_rewrite_rate": null,
+    "latency_p50_ms": 2324.0,
+    "latency_p90_ms": 3246.0,
+    "latency_mean_ms": 2280.5
+   },
+   "tính toán": {
+    "n": 42,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0,
+    "number_recall": 0.9143,
+    "citation_article_recall": 0.7143,
+    "hallucinated_citation_rate": 0.0476,
+    "retrieval_hit_rate": 0.7143,
+    "latex_valid_rate": 0.9762,
+    "guard_actions": {
+     "none": 2,
+     "keep": 33,
+     "replace": 2,
+     "append": 5
+    },
+    "guard_intervention_rate": 0.175,
+    "grader_verdicts": {},
+    "grader_rewrite_rate": null,
+    "grader_precision": null,
+    "grader_recall": null,
+    "reflection_rewrite_rate": null,
+    "latency_p50_ms": 2892.0,
+    "latency_p90_ms": 4009.0,
+    "latency_mean_ms": 2913.9
+   }
+  },
+  "L7": {
+   "tra cứu": {
+    "n": 45,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.1795,
+    "number_recall": 0.3353,
+    "citation_article_recall": 0.5711,
+    "hallucinated_citation_rate": 0.1111,
+    "retrieval_hit_rate": 0.9111,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 38,
+     "keep": 7
+    },
+    "guard_intervention_rate": 0.0,
+    "grader_verdicts": {
+     "UNVERIFIED": 42,
+     "AMBIGUOUS": 1,
+     "CORRECT": 2
+    },
+    "grader_rewrite_rate": 0.0,
+    "grader_precision": 0.3207,
+    "grader_recall": 0.8488,
+    "reflection_rewrite_rate": 0.6562,
+    "latency_p50_ms": 5022.0,
+    "latency_p90_ms": 7483.0,
+    "latency_mean_ms": 5059.1
+   },
+   "mơ hồ": {
+    "n": 2,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.5,
+    "number_recall": null,
+    "citation_article_recall": 0.25,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.0,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 2
+    },
+    "guard_intervention_rate": null,
+    "grader_verdicts": {
+     "UNVERIFIED": 2
+    },
+    "grader_rewrite_rate": 0.0,
+    "grader_precision": 0.0,
+    "grader_recall": 0.0,
+    "reflection_rewrite_rate": 1.0,
+    "latency_p50_ms": 7043.0,
+    "latency_p90_ms": 7043.0,
+    "latency_mean_ms": 4649.0
+   },
+   "ngoài phạm vi": {
+    "n": 6,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": 0.5,
+    "false_refusal_rate": null,
+    "number_recall": null,
+    "citation_article_recall": 0.25,
+    "hallucinated_citation_rate": 0.3333,
+    "retrieval_hit_rate": 0.1667,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 6
+    },
+    "guard_intervention_rate": null,
+    "grader_verdicts": {
+     "UNVERIFIED": 6
+    },
+    "grader_rewrite_rate": 0.0,
+    "grader_precision": 0.0333,
+    "grader_recall": 0.5,
+    "reflection_rewrite_rate": 0.6667,
+    "latency_p50_ms": 5512.0,
+    "latency_p90_ms": 12513.0,
+    "latency_mean_ms": 5891.0
+   },
+   "thủ tục": {
+    "n": 20,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.1875,
+    "number_recall": null,
+    "citation_article_recall": 0.4741,
+    "hallucinated_citation_rate": 0.0,
+    "retrieval_hit_rate": 0.7,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 20
+    },
+    "guard_intervention_rate": null,
+    "grader_verdicts": {
+     "UNVERIFIED": 19,
+     "AMBIGUOUS": 1
+    },
+    "grader_rewrite_rate": 0.0,
+    "grader_precision": 0.25,
+    "grader_recall": 0.84,
+    "reflection_rewrite_rate": 0.7647,
+    "latency_p50_ms": 6059.0,
+    "latency_p90_ms": 9164.0,
+    "latency_mean_ms": 5684.8
+   },
+   "tính toán": {
+    "n": 42,
+    "answered_rate": 1.0,
+    "refusal_correct_rate": null,
+    "false_refusal_rate": 0.0238,
+    "number_recall": 0.8857,
+    "citation_article_recall": 0.869,
+    "hallucinated_citation_rate": 0.119,
+    "retrieval_hit_rate": 0.7143,
+    "latex_valid_rate": 1.0,
+    "guard_actions": {
+     "none": 2,
+     "keep": 30,
+     "replace": 3,
+     "append": 7
+    },
+    "guard_intervention_rate": 0.25,
+    "grader_verdicts": {
+     "UNVERIFIED": 41,
+     "CORRECT": 1
+    },
+    "grader_rewrite_rate": 0.0,
+    "grader_precision": 0.2726,
+    "grader_recall": 0.7432,
+    "reflection_rewrite_rate": 0.5,
+    "latency_p50_ms": 3969.0,
+    "latency_p90_ms": 4813.0,
+    "latency_mean_ms": 3828.0
+   }
+  }
+ },
+ "judge": {}
+}

@@ -1,0 +1,4 @@
+﻿config,n,answered_rate,number_recall,citation_article_recall,hallucinated_citation_rate,retrieval_hit_rate,refusal_correct_rate,false_refusal_rate,latex_valid_rate,latency_p50_ms,latency_p90_ms
+L0,115,1.0,0.0946,0.0,0.0,0.0,0.5,0.1616,1.0,882.0,1326.0
+L5,115,1.0,0.6389,0.5657,0.1043,0.7391,0.6667,0.1111,0.9913,2690.0,3931.0
+L7,115,1.0,0.5791,0.6537,0.1043,0.7478,0.5,0.1212,1.0,4380.0,7344.0

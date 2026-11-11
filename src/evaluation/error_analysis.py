@@ -108,20 +108,24 @@ def _hist(values: Sequence[int]) -> str:
 
 
 def build_report(records: List[Dict], judged: List[Dict], chunk_text: Dict[str, str],
-                 finetune: Optional[List[Dict]] = None, configs: Sequence[str] = ("A", "B", "C", "D")) -> str:
+                 finetune: Optional[List[Dict]] = None, configs: Sequence[str] = ("A", "B", "C", "D"),
+                 pair: Tuple[str, str] = ("B", "D"), title: str = "đánh giá v2",
+                 test_files: str = "data/eval/test_v2*.jsonl") -> str:
+    """`pair` = (cấu hình gốc, cấu hình tinh chỉnh) để so từng câu; v2 dùng B/D, tập kiểm tra v3 dùng L7/L7-ft."""
+    base, ft = pair
     rec = {(r["question_id"], r["config"]): r for r in records}
     jud = {(j["question_id"], j["config"]): j for j in judged if j.get("judge_ok")}
     present = [c for c in configs if any(k[1] == c for k in rec)]
-    ref = "B" if "B" in present else present[0]
+    ref = base if base in present else present[0]
     qids = sorted({q for q, c in rec if c == ref})
-    out = ["# Phân tích lỗi đánh giá v2 (sinh tự động bởi `scripts/analyze_errors.py`)", "",
-           "Chỉ ghi `question_id`; nội dung câu hỏi xem trong `data/eval/test_v2*.jsonl` (không commit).", ""]
+    out = [f"# Phân tích lỗi {title} (sinh tự động bởi `scripts/analyze_errors.py`)", "",
+           f"Chỉ ghi `question_id`; nội dung câu hỏi xem trong `{test_files}` (không commit).", ""]
 
     # 1. Truy xuất hay sinh câu trả lời
     out += ["## 1. Lỗi do truy xuất hay do sinh câu trả lời (câu tra cứu + thủ tục, điểm judge 'đúng' 1–5)", ""]
     rows = []
     for c in present:
-        if c not in ("B", "D"):
+        if c not in pair:
             continue
         for hit in (True, False):
             qs = [q for q in qids if rec[(q, c)].get("type") in LOOKUP_TYPES and (q, c) in jud
@@ -148,29 +152,44 @@ def build_report(records: List[Dict], judged: List[Dict], chunk_text: Dict[str, 
         rows.append([label] + cells)
     out += [md_table(["Dạng lỗi"] + [config_name(c) for c in present], rows), ""]
 
-    # 3. B và D từng câu
-    if "B" in present and "D" in present:
-        out += ["## 3. B và D trên cùng câu hỏi", ""]
+    # 3. Cấu hình gốc và tinh chỉnh từng câu
+    if base in present and ft in present:
+        nb, nf = config_name(base), config_name(ft)
+        out += [f"## 3. {nb} và {nf} trên cùng câu hỏi", ""]
         rows = []
-        for t in ("tra cứu", "tính toán"):
+        for t in sorted({rec[(q, base)].get("type") for q in qids if rec[(q, base)].get("type")}):
             win = Counter()
             for q in qids:
-                b, d = rec[(q, "B")], rec[(q, "D")]
+                if (q, ft) not in rec:
+                    continue
+                b, d = rec[(q, base)], rec[(q, ft)]
                 if b.get("type") != t:
                     continue
                 sb = metrics.score_record(item_of(b), b)["number_recall"]
                 sd = metrics.score_record(item_of(d), d)["number_recall"]
-                if sb is not None:
-                    win["B" if sb > sd else "D" if sd > sb else "="] += 1
-                if (q, "B") in jud and (q, "D") in jud:
-                    jb, jd = jud[(q, "B")]["correctness"], jud[(q, "D")]["correctness"]
-                    win["jB" if jb > jd else "jD" if jd > jb else "j="] += 1
-            rows.append([t, str(win["B"]), str(win["D"]), str(win["="]), str(win["jB"]), str(win["jD"]), str(win["j="])])
-        out += [md_table(["Loại câu", "Số liệu: B hơn", "D hơn", "Bằng", "Judge: B hơn", "D hơn", "Bằng"], rows), ""]
-        worse = [q for q in qids if rec[(q, "B")].get("type") == "tra cứu"
-                 and (metrics.score_record(item_of(rec[(q, "B")]), rec[(q, "B")])["number_recall"] or 0)
-                 > (metrics.score_record(item_of(rec[(q, "D")]), rec[(q, "D")])["number_recall"] or 0)]
-        out += [f"Câu tra cứu B đúng số liệu hơn D ({len(worse)}): " + ", ".join(f"`{q}`" for q in worse), ""]
+                if sb is not None and sd is not None:
+                    win["b" if sb > sd else "f" if sd > sb else "="] += 1
+                if (q, base) in jud and (q, ft) in jud:
+                    jb, jd = jud[(q, base)]["correctness"], jud[(q, ft)]["correctness"]
+                    win["jb" if jb > jd else "jf" if jd > jb else "j="] += 1
+            rows.append([t, str(win["b"]), str(win["f"]), str(win["="]), str(win["jb"]), str(win["jf"]), str(win["j="])])
+        out += [md_table(["Loại câu", f"Số liệu: {base} hơn", f"{ft} hơn", "Bằng", f"Judge: {base} hơn", f"{ft} hơn", "Bằng"], rows), ""]
+        worse = [q for q in qids if (q, ft) in jud and (q, base) in jud
+                 and jud[(q, base)]["correctness"] > jud[(q, ft)]["correctness"]]
+        out += [f"Câu judge chấm {base} đúng hơn {ft} ({len(worse)}): " + ", ".join(f"`{q}`" for q in worse), ""]
+
+    # 3b. Từ chối: câu có đáp án mà trả lời kiểu từ chối / báo thiếu thông tin
+    rows, lists = [], []
+    for c in present:
+        answerable = [q for q in qids if (q, c) in rec and not rec[(q, c)].get("should_refuse")]
+        refused = [q for q in answerable if metrics.is_refusal(rec[(q, c)].get("answer", "") or "")]
+        if not answerable:
+            continue
+        by_type = Counter(rec[(q, c)].get("type") for q in refused)
+        rows.append([config_name(c), f"{len(refused)}/{len(answerable)}", ", ".join(f"{k} {v}" for k, v in by_type.most_common()) or "–"])
+        if c in pair and refused:
+            lists.append(f"- {config_name(c)}: " + ", ".join(f"`{q}`" for q in refused))
+    out += ["## 3b. Từ chối nhầm (câu có đáp án)", "", md_table(["Cấu hình", "Số câu", "Theo loại câu"], rows), ""] + lists + [""]
 
     # 4. Phân loại lần truy xuất trượt
     miss = defaultdict(list)
@@ -210,6 +229,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--chunks", default="data/processed/chunks.json")
     ap.add_argument("--finetune", default="data/finetune/train_chat.jsonl")
     ap.add_argument("--out", default="docs/evaluation/v2/error_analysis_tables.md")
+    ap.add_argument("--configs", nargs="+", default=["A", "B", "C", "D"])
+    ap.add_argument("--pair", nargs=2, default=["B", "D"], help="cấu hình gốc và cấu hình tinh chỉnh để so từng câu")
+    ap.add_argument("--title", default="đánh giá v2")
+    ap.add_argument("--test-files", default="data/eval/test_v2*.jsonl")
     args = ap.parse_args(argv)
 
     _, records = split_meta(read_jsonl(Path(args.raw)))
@@ -217,7 +240,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     with open(args.chunks, encoding="utf-8") as f:
         chunk_text = {c["chunk_id"]: c.get("text", "") for c in json.load(f)}
     finetune = read_jsonl(Path(args.finetune)) if Path(args.finetune).exists() else None
-    report = build_report(records, judged, chunk_text, finetune)
+    report = build_report(records, judged, chunk_text, finetune, configs=args.configs, pair=tuple(args.pair),
+                          title=args.title, test_files=args.test_files)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(report + "\n", encoding="utf-8")
     print(f"Đã ghi {args.out}")
