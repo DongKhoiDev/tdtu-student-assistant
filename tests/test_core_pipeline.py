@@ -74,10 +74,19 @@ class TestSyncAndStreamAgree(_Base):
 
     def test_event_order(self):
         _, events = self.run_both(Q_DOWNGRADE, "Em không bị hạ bậc: 2.86%, ngưỡng 5%.")
-        types = [e["type"] for e in events]
+        types = [e["type"] for e in events if e["type"] != "step"]   # step: vết xử lý, có thể đến trước meta
         self.assertEqual(types[0], "meta")
         self.assertEqual(types[-1], "done")
         self.assertNotIn("meta", types[1:])
+
+    def test_step_events_trace_pipeline(self):
+        sync, events = self.run_both(Q_DOWNGRADE, "Bạn bị hạ bậc xuống loại Khá.")
+        steps = [(e["id"], e["status"]) for e in events if e["type"] == "step"]
+        self.assertIn(("rule_engine", "done"), steps)
+        self.assertLess(steps.index(("generation", "start")), steps.index(("generation", "done")))
+        guard = next(e for e in events if e["type"] == "step" and e["id"] == "guard")
+        self.assertEqual(guard["detail"], "kết luận sai, thay bằng kết quả tính")
+        self.assertNotIn("step", str(sync.keys()))   # kết quả không stream không đổi
 
 
 class TestModelUsed(_Base):

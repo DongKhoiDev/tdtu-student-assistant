@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../utils';
 import { Message, SourceInfo } from '../types';
-import { API_BASE_URL } from '../api';
+import { getApiBaseUrl } from '../api';
 
 interface ArtifactPanelProps {
   isOpen: boolean;
@@ -40,7 +40,7 @@ export function ArtifactPanel({ isOpen, onClose, activeMessage }: ArtifactPanelP
   }, [previewDoc]);
 
   const sources = activeMessage?.sources || [];
-  const config = activeMessage?.config || 'D';
+  const config = activeMessage?.config || 'L7-ft';
   const processingTime = activeMessage?.processing_time_ms || 0;
 
   const handleCopySources = () => {
@@ -93,7 +93,7 @@ export function ArtifactPanel({ isOpen, onClose, activeMessage }: ArtifactPanelP
           </span>
           <span className="text-[10px] bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/20 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
             <CheckCircle2 className="w-3 h-3" />
-            ChromaDB Vector Store Verified
+            Đã đối chiếu với kho quy chế
           </span>
         </div>
 
@@ -101,10 +101,10 @@ export function ArtifactPanel({ isOpen, onClose, activeMessage }: ArtifactPanelP
         <div className="grid grid-cols-3 gap-2">
           <div className="bg-canvas border border-border-subtle rounded-xl p-2.5 text-center">
             <p className="text-[9px] uppercase font-bold text-content-tertiary">Cấu hình</p>
-            <p className="text-sm font-bold text-accent-primary mt-0.5">Config {config}</p>
+            <p className="text-sm font-bold text-accent-primary mt-0.5">{config}</p>
           </div>
           <div className="bg-canvas border border-border-subtle rounded-xl p-2.5 text-center">
-            <p className="text-[9px] uppercase font-bold text-content-tertiary">Số Chunks</p>
+            <p className="text-[9px] uppercase font-bold text-content-tertiary">Số đoạn</p>
             <p className="text-sm font-bold text-content-primary mt-0.5">{sources.length}</p>
           </div>
           <div className="bg-canvas border border-border-subtle rounded-xl p-2.5 text-center">
@@ -189,7 +189,7 @@ export function ArtifactPanel({ isOpen, onClose, activeMessage }: ArtifactPanelP
                           <button
                             type="button"
                             onClick={() => setPreviewDoc({
-                              url: `${API_BASE_URL}${src.pdf_url}${src.page ? `#page=${src.page}` : ''}`,
+                              url: `${getApiBaseUrl()}${src.pdf_url}${src.page ? `#page=${src.page}` : ''}`,
                               title: src.document || 'Văn bản quy chế TDTU',
                               page: src.page || 1,
                             })}
@@ -202,7 +202,7 @@ export function ArtifactPanel({ isOpen, onClose, activeMessage }: ArtifactPanelP
 
                           {/* Open New Tab Button */}
                           <a 
-                            href={`${API_BASE_URL}${src.pdf_url}${src.page ? `#page=${src.page}` : ''}`}
+                            href={`${getApiBaseUrl()}${src.pdf_url}${src.page ? `#page=${src.page}` : ''}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-[10px] font-semibold text-accent-primary hover:text-accent-hover flex items-center gap-1 bg-accent-primary/10 hover:bg-accent-primary/20 px-2 py-1 rounded-md transition-colors"

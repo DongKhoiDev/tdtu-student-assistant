@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  PanelLeftOpen, 
-  RotateCw, 
-  FileText, 
-  Copy, 
-  Check, 
-  ExternalLink, 
-  Layers, 
-  Settings2, 
+import {
+  PanelLeftOpen,
+  RotateCw,
+  FileText,
+  Copy,
+  Check,
+  ExternalLink,
+  Layers,
+  Settings2,
   ChevronDown,
   ScanSearch,
   AlertTriangle
@@ -18,41 +18,62 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
 import { Sidebar } from './components/Sidebar';
+import { StepTrace } from './components/StepTrace';
 import { ChatInput } from './components/ChatInput';
 import { ArtifactPanel } from './components/ArtifactPanel';
 import { Message, ChatSession, ConfigType, ConfigOption, Understood } from './types';
-import { askQuestion, askQuestionStream, checkHealth } from './api';
+import { askQuestion, askQuestionStream, checkHealth, getBackendSetting, setBackendSetting, BackendSetting } from './api';
 import { cn } from './utils';
 
+// Cùng công tắc với các mức L0/L5/L7 trong src/evaluation/run_eval.py (không phụ thuộc configs/config.yaml)
+const BASE_OPTIONS = { hybrid: true, rerank: true, rule_engine: true, guard: true, grader: false, reflection: false, topic_rules: false };
+const PROPOSED_OPTIONS = { ...BASE_OPTIONS, grader: true, topic_rules: true, reflection: true };
+const OFF_OPTIONS = { hybrid: false, rerank: false, rule_engine: false, guard: false, grader: false, reflection: false, topic_rules: false };
+
 const CONFIG_OPTIONS: ConfigOption[] = [
-  { id: 'D', label: 'Config D: Fine-tuned + RAG', useRag: true, useFinetuned: true, badge: 'Full System', desc: 'Mô hình qwen2.5-tdtu kết hợp truy xuất ChromaDB' },
-  { id: 'B', label: 'Config B: Base + RAG', useRag: true, useFinetuned: false, badge: 'RAG Only', desc: 'Mô hình gốc Qwen2.5 kết hợp truy xuất ChromaDB' },
-  { id: 'C', label: 'Config C: Fine-tuned, No RAG', useRag: false, useFinetuned: true, badge: 'LoRA Only', desc: 'Mô hình qwen2.5-tdtu trả lời trực tiếp' },
-  { id: 'A', label: 'Config A: Base, No RAG', useRag: false, useFinetuned: false, badge: 'Baseline', desc: 'Mô hình gốc Qwen2.5 không truy xuất' },
+  { id: 'L7-ft', label: 'Đề xuất · tinh chỉnh', useRag: true, useFinetuned: true, options: PROPOSED_OPTIONS, badge: 'L7-ft', desc: 'Đủ các bước, mô hình tinh chỉnh RAFT' },
+  { id: 'L7', label: 'Đề xuất · mô hình nền', useRag: true, useFinetuned: false, options: PROPOSED_OPTIONS, badge: 'L7', desc: 'Đủ các bước, Qwen2.5-7B gốc' },
+  { id: 'L5-ft', label: 'Rút gọn · tinh chỉnh', useRag: true, useFinetuned: true, options: BASE_OPTIONS, badge: 'L5-ft', desc: 'Bỏ đánh giá truy xuất và tự kiểm chứng, nhanh hơn' },
+  { id: 'L0', label: 'Chỉ mô hình ngôn ngữ', useRag: false, useFinetuned: false, options: OFF_OPTIONS, badge: 'L0', desc: 'Không truy xuất, dùng để đối chứng' },
 ];
 
+const configBadge = (id?: string) => CONFIG_OPTIONS.find((c) => c.id === id)?.badge ?? id ?? '';
+
+const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
 const SAMPLE_PROMPTS = [
-  { 
-    title: "Xét Học bổng Khuyến khích học tập", 
+  {
+    title: "Xét Học bổng Khuyến khích học tập",
     desc: "Điều kiện điểm học tập và rèn luyện để đạt học bổng Khá, Giỏi, Xuất sắc.",
-    prompt: "Điều kiện để nhận học bổng khuyến khích học tập loại Khá, Giỏi, Xuất sắc là gì?" 
+    prompt: "Điều kiện để nhận học bổng khuyến khích học tập loại Khá, Giỏi, Xuất sắc là gì?"
   },
-  { 
-    title: "Cảnh báo học vụ & Buộc thôi học", 
+  {
+    title: "Cảnh báo học vụ & Buộc thôi học",
     desc: "Quy định số lần cảnh báo học vụ và điều kiện bị buộc thôi học.",
-    prompt: "Điều kiện bị cảnh báo học vụ và khi nào thì sinh viên bị buộc thôi học tại TDTU?" 
+    prompt: "Điều kiện bị cảnh báo học vụ và khi nào thì sinh viên bị buộc thôi học tại TDTU?"
   },
-  { 
-    title: "Bảo lưu kết quả học tập", 
+  {
+    title: "Bảo lưu kết quả học tập",
     desc: "Thời gian tối đa được phép nghỉ học tạm thời và các thủ tục cần thiết.",
-    prompt: "Sinh viên có thể xin bảo lưu học tập trong bao lâu và cần những thủ tục gì?" 
+    prompt: "Sinh viên có thể xin bảo lưu học tập trong bao lâu và cần những thủ tục gì?"
   },
-  { 
-    title: "Hạ một bậc tốt nghiệp", 
+  {
+    title: "Hạ một bậc tốt nghiệp",
     desc: "Các trường hợp sinh viên bị hạ bậc xếp loại tốt nghiệp khi ra trường.",
-    prompt: "Quy định về việc hạ một bậc xếp loại tốt nghiệp của sinh viên TDTU như thế nào?" 
+    prompt: "Quy định về việc hạ một bậc xếp loại tốt nghiệp của sinh viên TDTU như thế nào?"
   }
 ];
+
+// Nhãn nội bộ mô-đun luật chèn vào ngữ cảnh (src/rules/rule_guard.py). Backend chỉ bỏ dạng có ngoặc vuông;
+// mô hình đôi khi chép lại không ngoặc hoặc in đậm, nên ẩn thêm ở tầng hiển thị (không đổi câu trả lời gốc).
+const INTERNAL_LABEL = String.raw`\*{0,2}\[?[ \t]*THAM SỐ CHƯA CHẮC CHẮN[ \t]*\]?\*{0,2}`;
+const LABEL_AS_VALUE = new RegExp(String.raw`${INTERNAL_LABEL}[ \t]*:?\*{0,2}[ \t]*(?=\n|$)`, 'giu');
+const LABEL_PREFIX = new RegExp(String.raw`${INTERNAL_LABEL}[ \t]*:?\*{0,2}[ \t]*`, 'giu');
+
+function hideInternalLabels(content: string): string {
+  if (!content) return '';
+  return content.replace(LABEL_AS_VALUE, 'chưa rõ').replace(LABEL_PREFIX, '');
+}
 
 function formatMathDelimiters(content: string): string {
   if (!content) return '';
@@ -62,7 +83,7 @@ function formatMathDelimiters(content: string): string {
     // Convert \( ... \) to $ ... $
     .replace(/\\\(([\s\S]*?)\\\)/g, (_, math) => `$${math.trim()}$`)
     // Convert standalone bracketed LaTeX expressions like [ \frac... ] or [ \boxed... ] to $$ ... $$
-    .replace(/(?:^|\n)\s*\[\s*(\\?(?:frac|sum|boxed|approx|times|[a-zA-Z0-9_]+\s*=)[^\]\n]+)\s*\]\s*(?:\n|$)/g, 
+    .replace(/(?:^|\n)\s*\[\s*(\\?(?:frac|sum|boxed|approx|times|[a-zA-Z0-9_]+\s*=)[^\]\n]+)\s*\]\s*(?:\n|$)/g,
       (_, math) => `\n\n$$\n${math.trim()}\n$$\n\n`
     )
     // Ensure all $$ ... $$ block expressions have clean double newlines before and after,
@@ -122,15 +143,19 @@ export default function App() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isArtifactOpen, setIsArtifactOpen] = useState(false);
   const [activeMessage, setActiveMessage] = useState<Message | null>(null);
-  const [config, setConfig] = useState<ConfigType>('D');
-  const [topK, setTopK] = useState(10);
+  const [config, setConfig] = useState<ConfigType>('L7-ft');
+  const [topK, setTopK] = useState(5);
   const [temperature, setTemperature] = useState(0.3);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  
+
   // Health & Server stats
   const [serverOnline, setServerOnline] = useState(false);
+  const [backend, setBackend] = useState<BackendSetting>(getBackendSetting);
+  const changeBackend = (next: BackendSetting) => {
+    setBackendSetting(next);
+    setBackend(next);
+  };
   const [totalChunks, setTotalChunks] = useState(621);
-  
+
   // Sessions
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
@@ -149,10 +174,11 @@ export default function App() {
         setServerOnline(false);
       }
     };
+    setServerOnline(false);
     ping();
     const interval = setInterval(ping, 10000);
     return () => clearInterval(interval);
-  }, []);
+  }, [backend]);
 
   // Dark mode effect
   useEffect(() => {
@@ -186,12 +212,14 @@ export default function App() {
     if (!query || isGenerating) return;
 
     const userMessage: Message = {
-      id: Date.now().toString(),
+      id: newId(),
       role: 'user',
       content: query,
     };
 
-    const assistantMsgId = (Date.now() + 1).toString();
+    const assistantMsgId = newId();
+    // Tạo id phiên ở đây: bộ cập nhật state có thể bị React gọi hai lần, tạo id bên trong sẽ ra hai phiên trùng khóa
+    const sessionId = currentSessionId ?? newId();
     const initialAssistantMsg: Message = {
       id: assistantMsgId,
       role: 'assistant',
@@ -200,6 +228,7 @@ export default function App() {
       config: activeConfig.id,
       processing_time_ms: 0,
       hasArtifact: false,
+      steps: [],
     };
 
     // Lấy lịch sử hội thoại 3 lượt gần nhất (tối đa 6 tin nhắn user/assistant hợp lệ)
@@ -222,8 +251,21 @@ export default function App() {
           top_k: topK,
           temperature: temperature,
           history: chatHistory,
+          options: activeConfig.options,
         },
         {
+          onStep: (step) => {
+            setMessages((prev) =>
+              prev.map((m) => {
+                if (m.id !== assistantMsgId) return m;
+                const steps = [...(m.steps ?? [])];
+                const i = steps.findIndex((x) => x.id === step.id);
+                const next = { id: step.id, label: step.label, detail: step.detail, ms: step.ms, status: step.status === 'start' ? 'running' as const : 'done' as const };
+                if (i >= 0) steps[i] = next; else steps.push(next);
+                return { ...m, steps };
+              })
+            );
+          },
           onMeta: (meta) => {
             setMessages((prev) =>
               prev.map((m) =>
@@ -231,7 +273,6 @@ export default function App() {
                   ? {
                       ...m,
                       sources: meta.sources,
-                      config: meta.config,
                       understood: meta.understood,
                       hasArtifact: meta.sources && meta.sources.length > 0,
                     }
@@ -270,23 +311,13 @@ export default function App() {
                 }
               }
 
-              // Update or create session history
-              if (!currentSessionId) {
-                const newSession: ChatSession = {
-                  id: Date.now().toString(),
-                  title: query.slice(0, 32) + (query.length > 32 ? '...' : ''),
-                  date: 'Hôm nay',
-                  messages: updated,
-                };
-                setSessions((sPrev) => [newSession, ...sPrev]);
-                setCurrentSessionId(newSession.id);
-              } else {
-                setSessions((sPrev) =>
-                  sPrev.map((s) =>
-                    s.id === currentSessionId ? { ...s, messages: updated } : s
-                  )
-                );
-              }
+              // Cập nhật hoặc tạo phiên (gọi hai lần vẫn chỉ ra một phiên)
+              setSessions((sPrev) =>
+                sPrev.some((s) => s.id === sessionId)
+                  ? sPrev.map((s) => (s.id === sessionId ? { ...s, messages: updated } : s))
+                  : [{ id: sessionId, title: query.slice(0, 32) + (query.length > 32 ? '...' : ''), date: 'Hôm nay', messages: updated }, ...sPrev]
+              );
+              setCurrentSessionId(sessionId);
               return updated;
             });
           },
@@ -307,7 +338,7 @@ export default function App() {
           m.id === assistantMsgId
             ? {
                 ...m,
-                content: `⚠️ **Lỗi kết nối API:** Không thể liên hệ với server FastAPI (:8000). Chi tiết: ${err?.message || err}`,
+                content: `⚠️ **Lỗi kết nối API:** Không thể liên hệ với backend đang chọn (xem mục Backend ở thanh bên). Chi tiết: ${err?.message || err}`,
               }
             : m
         )
@@ -353,9 +384,9 @@ export default function App() {
   return (
     <div className="flex h-screen bg-canvas overflow-hidden selection:bg-accent-primary/20 text-content-primary">
       {/* Left Sidebar */}
-      <Sidebar 
-        isOpen={isSidebarOpen} 
-        toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)} 
+      <Sidebar
+        isOpen={isSidebarOpen}
+        toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
         isDark={isDark}
         toggleTheme={() => setIsDark(!isDark)}
         sessions={sessions}
@@ -365,6 +396,8 @@ export default function App() {
         onDeleteSession={handleDeleteSession}
         serverOnline={serverOnline}
         totalChunks={totalChunks}
+        backend={backend}
+        onChangeBackend={changeBackend}
       />
 
       {/* Main Chat View */}
@@ -373,7 +406,7 @@ export default function App() {
         <header className="h-14 border-b border-border-subtle flex items-center justify-between px-6 bg-canvas/80 backdrop-blur-sm sticky top-0 z-10 shrink-0">
           <div className="flex items-center gap-3">
             {!isSidebarOpen && (
-              <button 
+              <button
                 onClick={() => setIsSidebarOpen(true)}
                 className="p-1.5 -ml-2 rounded-lg text-content-tertiary hover:text-content-primary hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
                 title="Mở menu"
@@ -382,79 +415,12 @@ export default function App() {
               </button>
             )}
 
-            {/* Config Selector Dropdown */}
-            <div className="relative">
-              <button 
-                onClick={() => setIsSettingsOpen(!isSettingsOpen)}
-                className="flex items-center gap-2 text-xs font-semibold px-3 py-1.5 bg-panel border border-border-subtle rounded-xl hover:border-accent-primary/60 transition-colors shadow-2xs cursor-pointer"
-              >
-                <span className="w-2 h-2 rounded-full bg-accent-primary" />
-                <span>{activeConfig.label}</span>
-                <ChevronDown className="w-3.5 h-3.5 opacity-60" />
-              </button>
-
-              {isSettingsOpen && (
-                <div className="absolute top-10 left-0 w-80 bg-panel border border-border-subtle rounded-2xl shadow-xl p-3 z-30 space-y-3 animate-in fade-in slide-in-from-top-2">
-                  <p className="text-[10px] font-bold text-content-tertiary uppercase tracking-wider px-1">
-                    Chọn cấu hình đối sánh (A/B/C/D)
-                  </p>
-                  <div className="space-y-1.5">
-                    {CONFIG_OPTIONS.map((opt) => (
-                      <div
-                        key={opt.id}
-                        onClick={() => {
-                          setConfig(opt.id);
-                          setIsSettingsOpen(false);
-                        }}
-                        className={cn(
-                          "p-2.5 rounded-xl cursor-pointer transition-all border text-left",
-                          config === opt.id 
-                            ? "bg-accent-primary/10 border-accent-primary/40 text-content-primary" 
-                            : "border-transparent hover:bg-canvas text-content-secondary"
-                        )}
-                      >
-                        <div className="flex items-center justify-between mb-0.5">
-                          <span className="text-xs font-bold">{opt.label}</span>
-                          <span className="text-[9px] font-mono px-1.5 py-0.2 bg-panel border border-border-subtle rounded text-content-tertiary">
-                            {opt.badge}
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-content-tertiary">{opt.desc}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="pt-2.5 border-t border-border-subtle/60 space-y-2 px-1">
-                    <div className="flex items-center justify-between text-xs text-content-secondary font-medium">
-                      <span>Số Chunks truy xuất (Top-K):</span>
-                      <span className="font-bold text-accent-primary font-mono text-sm bg-accent-primary/10 px-2 py-0.5 rounded-md">
-                        {topK}
-                      </span>
-                    </div>
-                    <input 
-                      type="range"
-                      min={1}
-                      max={15}
-                      value={topK}
-                      onChange={(e) => setTopK(Number(e.target.value))}
-                      className="w-full accent-accent-primary cursor-pointer h-1.5 bg-canvas rounded-lg"
-                    />
-                    <div className="flex justify-between text-[10px] text-content-tertiary">
-                      <span>1</span>
-                      <span>5</span>
-                      <span className="font-semibold text-accent-primary">10 (Chuẩn)</span>
-                      <span>15</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
           </div>
 
           {/* Right Header Actions */}
           <div className="flex items-center gap-2">
             {activeMessage?.sources && activeMessage.sources.length > 0 && (
-              <button 
+              <button
                 onClick={() => setIsArtifactOpen(!isArtifactOpen)}
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer",
@@ -469,7 +435,7 @@ export default function App() {
               </button>
             )}
 
-            <button 
+            <button
               onClick={handleNewChat}
               className="p-2 rounded-xl text-content-tertiary hover:text-content-primary hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
               title="Làm mới cuộc trò chuyện"
@@ -494,11 +460,11 @@ export default function App() {
                 <p className="text-content-secondary mb-8 text-sm leading-relaxed max-w-md mx-auto">
                   Tôi là trợ lý AI chuyên trách giải đáp quy chế đào tạo, học bổng, điểm rèn luyện và thủ tục học vụ chính thức.
                 </p>
-              
+
                 {/* 4 Suggestion Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
                   {SAMPLE_PROMPTS.map((card, i) => (
-                    <button 
+                    <button
                       key={i}
                       onClick={() => handleSendPrompt(card.prompt)}
                       className="p-3.5 bg-panel border border-border-subtle rounded-xl hover:border-accent-primary/70 hover:shadow-md cursor-pointer transition-all group"
@@ -518,16 +484,16 @@ export default function App() {
             /* Chat Messages Stream */
             <div className="max-w-3xl mx-auto w-full py-8 px-4 sm:px-6 flex flex-col space-y-7 pb-36">
               {messages.map((msg) => (
-                <div 
-                  key={msg.id} 
+                <div
+                  key={msg.id}
                   className={cn(
-                    "flex w-full animate-in slide-in-from-bottom-2 fade-in duration-300", 
+                    "flex w-full animate-in slide-in-from-bottom-2 fade-in duration-300",
                     msg.role === 'user' ? "justify-end" : "justify-start"
                   )}
                 >
                   <div className={cn(
                     "rounded-2xl px-5 py-4",
-                    msg.role === 'user' 
+                    msg.role === 'user'
                       ? "max-w-[85%] bg-panel border border-border-subtle text-content-primary shadow-xs"
                       : "max-w-full w-full bg-transparent text-content-primary"
                   )}>
@@ -542,7 +508,7 @@ export default function App() {
                           </span>
                           {msg.config && (
                             <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-panel border border-border-subtle text-content-tertiary">
-                              Config {msg.config}
+                              {configBadge(msg.config)}
                             </span>
                           )}
                         </div>
@@ -554,28 +520,35 @@ export default function App() {
                         )}
                       </div>
                     )}
-                    
+
                     {/* Hệ thống hiểu: tham số Rule Engine trích từ câu hỏi */}
                     {msg.role === 'assistant' && msg.understood && (
                       <UnderstoodBox understood={msg.understood} />
+                    )}
+
+                    {msg.role === 'assistant' && msg.steps && msg.steps.length > 0 && (
+                      <StepTrace
+                        steps={msg.steps}
+                        running={isGenerating && msg.id === messages[messages.length - 1]?.id}
+                      />
                     )}
 
                     {/* Markdown Body or Streaming State */}
                     {msg.role === 'assistant' && !msg.content && isGenerating ? (
                       <div className="flex items-center gap-2 py-2 text-content-tertiary text-xs">
                         <span className="w-2 h-2 rounded-full bg-accent-primary animate-ping" />
-                        <span className="italic">Đang đối soát quy chế và suy nghĩ câu trả lời...</span>
+                        <span className="italic">Đang tra cứu quy chế...</span>
                       </div>
                     ) : (
                       <div className={cn(
-                        "prose prose-sm md:prose-base dark:prose-invert max-w-none text-content-primary", 
+                        "prose prose-sm md:prose-base dark:prose-invert max-w-none text-content-primary",
                         "prose-p:leading-relaxed prose-pre:bg-black/5 dark:prose-pre:bg-white/5 prose-pre:text-content-primary prose-a:text-accent-primary"
                       )}>
-                        <ReactMarkdown 
+                        <ReactMarkdown
                           remarkPlugins={[remarkGfm, remarkMath]}
                           rehypePlugins={[rehypeKatex]}
                         >
-                          {formatMathDelimiters(msg.content)}
+                          {formatMathDelimiters(hideInternalLabels(msg.content))}
                         </ReactMarkdown>
                         {isGenerating && msg.role === 'assistant' && msg.id === messages[messages.length - 1]?.id && (
                           <span className="inline-block w-1.5 h-4 ml-0.5 align-middle bg-accent-primary animate-pulse" />
@@ -585,7 +558,7 @@ export default function App() {
 
                     {/* Citation Clickable Banner */}
                     {msg.hasArtifact && msg.sources && msg.sources.length > 0 && (
-                      <div 
+                      <div
                         onClick={() => {
                           setActiveMessage(msg);
                           setIsArtifactOpen(true);
@@ -612,9 +585,9 @@ export default function App() {
                     {/* Assistant Message Actions */}
                     {msg.role === 'assistant' && (
                       <div className="flex items-center gap-2 mt-3 pt-2 border-t border-border-subtle/50 text-content-tertiary">
-                        <button 
+                        <button
                           onClick={() => handleCopyContent(msg.content, msg.id)}
-                          className="p-1.5 rounded-lg hover:text-content-primary hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer" 
+                          className="p-1.5 rounded-lg hover:text-content-primary hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
                           title="Sao chép câu trả lời"
                         >
                           {copiedId === msg.id ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -631,18 +604,22 @@ export default function App() {
 
         {/* Floating Input Area */}
         <div className="absolute bottom-6 left-1/2 -translate-x-1/2 w-full max-w-[640px] px-4 z-10">
-          <ChatInput 
+          <ChatInput
             input={input}
             setInput={setInput}
             onSend={() => executeSend(input)}
             isGenerating={isGenerating}
-            activeConfigLabel={activeConfig.badge}
+            configOptions={CONFIG_OPTIONS}
+            config={config}
+            setConfig={setConfig}
+            topK={topK}
+            setTopK={setTopK}
           />
         </div>
       </main>
 
       {/* Right Slide-out Artifact / Source Panel */}
-      <ArtifactPanel 
+      <ArtifactPanel
         isOpen={isArtifactOpen}
         onClose={() => setIsArtifactOpen(false)}
         activeMessage={activeMessage}

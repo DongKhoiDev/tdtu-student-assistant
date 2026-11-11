@@ -1,8 +1,50 @@
 import { Message, SourceInfo, Understood } from './types';
 
-export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000')
+// Hai nơi chạy backend: máy cục bộ hoặc Colab (qua đường hầm cloudflared). Lựa chọn lưu trong localStorage.
+export type BackendMode = 'local' | 'cloud';
+
+export const LOCAL_API_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000')
   .trim()
   .replace(/localhost/g, '127.0.0.1');
+
+const STORAGE_KEY = 'tdtu_backend';
+
+export interface BackendSetting {
+  mode: BackendMode;
+  cloudUrl: string;
+}
+
+function normalizeUrl(url: string): string {
+  return url.trim().replace(/\/+$/, '');
+}
+
+export function getBackendSetting(): BackendSetting {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (saved && (saved.mode === 'local' || saved.mode === 'cloud')) {
+      return { mode: saved.mode, cloudUrl: normalizeUrl(saved.cloudUrl || '') };
+    }
+  } catch {
+    // localStorage bị chặn hoặc dữ liệu hỏng: dùng mặc định
+  }
+  return { mode: 'local', cloudUrl: '' };
+}
+
+export function setBackendSetting(setting: BackendSetting): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...setting, cloudUrl: normalizeUrl(setting.cloudUrl) }));
+  } catch {
+    // không lưu được thì chỉ áp dụng cho phiên hiện tại
+  }
+  currentSetting = { ...setting, cloudUrl: normalizeUrl(setting.cloudUrl) };
+}
+
+let currentSetting: BackendSetting = getBackendSetting();
+
+/** Địa chỉ backend đang dùng; đọc mỗi lần gọi để đổi backend không cần tải lại trang. */
+export function getApiBaseUrl(): string {
+  return currentSetting.mode === 'cloud' && currentSetting.cloudUrl ? currentSetting.cloudUrl : LOCAL_API_URL;
+}
 
 
 export interface AskParams {
@@ -12,6 +54,7 @@ export interface AskParams {
   top_k?: number;
   temperature?: number;
   history?: { role: string; content: string }[];
+  options?: Record<string, boolean>;
 }
 
 export interface AskResponse {
@@ -30,7 +73,7 @@ export interface HealthResponse {
 }
 
 export async function askQuestion(params: AskParams): Promise<AskResponse> {
-  const response = await fetch(`${API_BASE_URL}/api/ask`, {
+  const response = await fetch(`${getApiBaseUrl()}/api/ask`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -59,6 +102,7 @@ export interface StreamCallbacks {
   /** Rule Guard phát hiện LLM sai kết luận -> thay toàn bộ nội dung đã stream. */
   onReplace?: (content: string) => void;
   onDone?: (done: { processing_time_ms: number }) => void;
+  onStep?: (step: { id: string; status: 'start' | 'done'; label: string; detail?: string; ms?: number }) => void;
   onError?: (error: string) => void;
 }
 
@@ -67,7 +111,7 @@ export async function askQuestionStream(
   callbacks: StreamCallbacks,
   signal?: AbortSignal
 ): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/api/ask/stream`, {
+  const response = await fetch(`${getApiBaseUrl()}/api/ask/stream`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -79,6 +123,7 @@ export async function askQuestionStream(
       top_k: params.top_k ?? 4,
       temperature: params.temperature ?? 0.3,
       history: params.history ?? [],
+      options: params.options,
     }),
     signal,
   });
@@ -115,6 +160,8 @@ export async function askQuestionStream(
           callbacks.onDelta?.(event.content || '');
         } else if (event.type === 'replace') {
           callbacks.onReplace?.(event.content || '');
+        } else if (event.type === 'step') {
+          callbacks.onStep?.(event);
         } else if (event.type === 'done') {
           callbacks.onDone?.({ processing_time_ms: event.processing_time_ms || 0 });
         } else if (event.type === 'error') {
@@ -127,9 +174,9 @@ export async function askQuestionStream(
   }
 }
 
-export async function checkHealth(): Promise<HealthResponse | null> {
+export async function checkHealth(baseUrl: string = getApiBaseUrl()): Promise<HealthResponse | null> {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/health`, {
+    const response = await fetch(`${baseUrl}/api/health`, {
       signal: AbortSignal.timeout(10000),
     });
     if (response.ok) {

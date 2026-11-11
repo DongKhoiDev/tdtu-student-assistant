@@ -1,21 +1,31 @@
 import React, { useRef, useEffect } from 'react';
-import { ArrowUp, Sparkles } from 'lucide-react';
+import { ArrowUp } from 'lucide-react';
 import { cn } from '../utils';
+import { ModelPicker } from './ModelPicker';
+import { ConfigOption, ConfigType } from '../types';
 
 interface ChatInputProps {
   input: string;
   setInput: (value: string) => void;
   onSend: () => void;
   isGenerating: boolean;
-  activeConfigLabel: string;
+  configOptions: ConfigOption[];
+  config: ConfigType;
+  setConfig: (id: ConfigType) => void;
+  topK: number;
+  setTopK: (k: number) => void;
 }
 
-export function ChatInput({ 
-  input, 
-  setInput, 
-  onSend, 
+export function ChatInput({
+  input,
+  setInput,
+  onSend,
   isGenerating,
-  activeConfigLabel 
+  configOptions,
+  config,
+  setConfig,
+  topK,
+  setTopK,
 }: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -45,16 +55,9 @@ export function ChatInput({
           className="w-full p-2 text-sm bg-transparent border-none outline-none resize-none placeholder:text-content-tertiary text-content-primary leading-relaxed"
           rows={1}
         />
-        
-        <div className="flex items-center justify-between px-2 pt-1 border-t border-border-subtle/40">
-          <div className="flex items-center gap-2 text-[11px] text-content-tertiary">
-            <Sparkles className="w-3.5 h-3.5 text-accent-primary" />
-            <span className="hidden sm:inline">Chế độ đang dùng:</span>
-            <span className="font-semibold text-content-secondary bg-canvas px-2 py-0.5 rounded border border-border-subtle text-[10px]">
-              {activeConfigLabel}
-            </span>
-          </div>
-          
+
+        <div className="flex items-center justify-end gap-1 px-1">
+          <ModelPicker options={configOptions} value={config} onChange={setConfig} topK={topK} setTopK={setTopK} />
           <button
             onClick={onSend}
             disabled={!input.trim() || isGenerating}
@@ -71,7 +74,7 @@ export function ChatInput({
         </div>
       </div>
       <p className="text-[10px] text-center text-content-tertiary mt-2">
-        Thông tin trích dẫn từ văn bản quy chế chính thức của Trường Đại học Tôn Đức Thắng.
+        Câu trả lời có thể sai. Hãy đối chiếu với văn bản quy chế được trích dẫn.
       </p>
     </div>
   );
