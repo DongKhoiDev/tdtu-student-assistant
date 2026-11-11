@@ -84,8 +84,8 @@ Báo cáo kèm độ trễ của từng cấu hình. Bộ đánh giá truy xuấ
 
 | Tập | Nguồn | Mục đích |
 |---|---|---|
-| **Tập kiểm tra v3** (giữ kín) | `data/eval/test_v3.jsonl`: 75 câu hỏi thật (52 tra cứu, 15 thủ tục, 3 tính toán, 3 ngoài phạm vi, 2 mơ hồ) + 40 câu `test_v2_calc` | Chỉ chạy một lần ở lần thực nghiệm cuối |
-| **Tập phát triển** | `data/eval/dev.jsonl`: 60 câu hỏi thật | Chỉnh prompt, bộ đánh giá truy xuất, truy xuất |
+| **Tập kiểm tra v3** (giữ kín) | `data/eval/test_v3.jsonl`: 75 câu hỏi thật (45 tra cứu, 20 thủ tục, 6 ngoài phạm vi, 2 tính toán, 2 mơ hồ) + 40 câu `test_v2_calc` | Chỉ chạy một lần ở lần thực nghiệm cuối |
+| **Tập phát triển** | `data/eval/dev.jsonl`: 60 câu hỏi thật (32 tra cứu, 15 thủ tục, 8 ngoài phạm vi, 3 mơ hồ, 2 tính toán) | Chỉnh prompt, bộ đánh giá truy xuất, truy xuất, chọn bản tinh chỉnh |
 | **Tập thăm dò v2** | `test_v2` (76 câu) | Đã dùng để phân tích lỗi và sửa hệ thống nên không dùng để kết luận |
 | **Tập huấn luyện tinh chỉnh** | Khoảng 700 câu hỏi thật còn lại + câu tính toán sinh từ mô-đun luật (mục 3b) | Tinh chỉnh 7B; chia train/validation theo câu hỏi |
 
@@ -117,11 +117,11 @@ Mỗi cấu hình chính chạy 2–3 lần ở lần thực nghiệm cuối đ�
 6. **Chấm và viết:** LLM chấm toàn bộ, người chấm so sánh cặp, sinh bảng, viết luận văn; demo hệ thống có mô hình tinh chỉnh (xem mục 3b về phần cứng demo).
 
 - [x] 1. Dọn repo, chốt kế hoạch
-- [ ] 2. Dữ liệu: đã chia tập kiểm tra v3 / tập phát triển, đã soạn và AI duyệt đáp án tham chiếu cho 75 câu kiểm tra, đã sửa 3 bảng lỗi OCR trong kho văn bản; còn: người duyệt 26 câu bị sửa (`data/eval/split_v3_ai_review.csv`), đáp án tập phát triển (26/60)
-- [ ] 3. Bộ đánh giá truy xuất, viết lại truy vấn, tự kiểm chứng: đã có code và kiểm thử; còn: chỉnh trên tập phát triển
-- [ ] 4. Tinh chỉnh 7B: dựng tập huấn luyện, train, đo trên tập phát triển
-- [ ] 5. Lần thực nghiệm cuối trên A100
-- [ ] 6. Chấm và viết
+- [ ] 2. Dữ liệu: đã chia tập kiểm tra v3 / tập phát triển, đáp án tham chiếu (AI soạn, AI duyệt) đủ 75/75 câu kiểm tra và 60/60 câu phát triển, sửa 3 bảng lỗi OCR; còn: người duyệt 26 câu bị sửa (`data/eval/split_v3_ai_review.csv`) và một mẫu ngẫu nhiên (trường `reviewed_by_user` hiện là 0/75)
+- [x] 3. Bộ đánh giá truy xuất, viết lại truy vấn, tự kiểm chứng: code, kiểm thử, chỉnh trên tập phát triển
+- [x] 4. Tinh chỉnh 7B (11/11/2026): RAFT, QLoRA trên A100, hai lần. Lần 1 (≤ 30% mẫu đích từ chối, 567/68 mẫu) từ chối nhầm 45,9% trên tập phát triển nên loại; lần 2 (≤ 15%, 467/56 mẫu, `scripts/build_raft_dataset.py`) được chọn: chấm mù trên tập phát triển hơn L7 gốc (hơn 29 / bằng 24 / kém 7 câu, p ≈ 0,0003)
+- [x] 5. Lần thực nghiệm cuối trên A100 (11/11/2026, notebook 12, commit `17b5db7`): L0–L7, L0-ft/L5-ft/L7-ft trên Qwen2.5-7B; L0/L5/L7 trên Qwen2.5-3B và Llama-3.1-8B. Kết quả: [`evaluation/test_v3/`](evaluation/test_v3/)
+- [ ] 6. Chấm và viết: đã chấm mù 4 hệ L7 bằng Opus ([`judge_summary.md`](evaluation/test_v3/judge_summary.md)) và phân tích lỗi ([`error_analysis_tables.md`](evaluation/test_v3/error_analysis_tables.md)); còn: người chấm thứ hai (κ), người duyệt mẫu RAFT, viết luận văn
 
 ## 7. Quá trình phát triển (viết thành một mục trong luận văn)
 

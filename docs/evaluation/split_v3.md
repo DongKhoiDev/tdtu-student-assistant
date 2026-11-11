@@ -5,6 +5,7 @@ Sinh bằng `python scripts/build_split_v3.py` (seed cố định). Câu hỏi t
 - Kho câu hỏi: 989 câu; bỏ 76 câu của test_v2, 7 câu gần giống test_v2 (R084, R208, R393, R405, R569, R572, R987), 33 câu bị đánh dấu "bỏ" khi rà soát → còn 877 câu; gộp câu gần trùng → 871 câu.
 - **Tập kiểm tra v3**: 75 câu · loại {'tra cứu': 45, 'mơ hồ': 2, 'ngoài phạm vi': 6, 'thủ tục': 20, 'tính toán': 2} · có đáp án nháp 75 · cần kiểm tra ẩn danh 8 · sha256 `b8c67762feeb403e`
 - **Tập phát triển**: 60 câu · loại {'thủ tục': 14, 'tra cứu': 44, 'tính toán': 2} · có đáp án nháp 26 · cần kiểm tra ẩn danh 7 · sha256 `8ea43ae88d55e509`
+  - Sau khi soạn đủ đáp án tham chiếu (11/2026), loại câu được gán lại: {'tra cứu': 32, 'thủ tục': 15, 'ngoài phạm vi': 8, 'mơ hồ': 3, 'tính toán': 2}; 60/60 câu có đáp án tham chiếu, 52 câu có đoạn chuẩn. Mã băm không đổi (chỉ tính trên id và câu hỏi).
 
 **Quy tắc dùng:** chỉnh prompt, bộ đánh giá truy xuất và truy xuất chỉ trên tập phát triển. Tập kiểm tra v3 chỉ chạy hệ thống một lần ở lần thực nghiệm cuối (bước 4 của kế hoạch); trước đó chỉ được soạn và duyệt đáp án tham chiếu.
 
