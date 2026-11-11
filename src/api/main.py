@@ -157,6 +157,7 @@ def ask_stream_endpoint(req: QueryRequest):
                 top_k=req.top_k,
                 temperature=req.temperature,
                 history=history_list,
+                options=req.options,
             ):
                 yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
         except Exception as e:

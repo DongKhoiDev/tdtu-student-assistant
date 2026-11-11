@@ -7,6 +7,8 @@ MỘT generator `_run()` thực hiện toàn bộ luồng; hai điểm vào ch�
     {"type": "delta",   "content"}
     {"type": "replace", "content"}   # Rule Guard thay toàn bộ câu trả lời khi LLM sai kết luận
     {"type": "done",    "processing_time_ms", "timings_ms", "model_used"}
+    {"type": "step",    "id", "status": "start"|"done", "label", "detail", "ms"}   # vết xử lý cho giao diện
+Sự kiện `step` chỉ thông báo tiến trình, không làm đổi câu trả lời hay kết quả của `rag_pipeline()`.
 
 Hỗ trợ 4 cấu hình thí nghiệm A/B/C/D:
     A: Base model, No RAG | B: Base model, RAG | C: Fine-tuned, No RAG | D: Fine-tuned, RAG
@@ -49,6 +51,30 @@ _RULE_ANSWER_DELAY_S = 0.012
 
 def _ms_since(t0: float) -> int:
     return int((time.perf_counter() - t0) * 1000)
+
+
+def _step(step_id: str, status: str, label: str, detail: str = "", ms: Optional[int] = None) -> Dict:
+    """Sự kiện vết xử lý (chỉ phát khi stream)."""
+    event = {"type": "step", "id": step_id, "status": status, "label": label, "detail": detail}
+    if ms is not None:
+        event["ms"] = ms
+    return event
+
+
+_VERDICT_VI = {"CORRECT": "đủ căn cứ", "AMBIGUOUS": "chưa chắc chắn", "INCORRECT": "không đủ căn cứ",
+               "UNVERIFIED": "không đọc được đầu ra, giữ theo thứ hạng"}
+_GUARD_VI = {"keep": "kết luận khớp, giữ nguyên", "append": "bổ sung số liệu còn thiếu", "replace": "kết luận sai, thay bằng kết quả tính"}
+
+
+def _retrieval_detail(contexts: List[Dict], grader_log: Optional[Dict]) -> str:
+    n = sum(1 for c in contexts if c)
+    if not grader_log:
+        return f"{n} đoạn văn bản"
+    parts = [_VERDICT_VI.get(grader_log.get("verdict", ""), grader_log.get("verdict", "")),
+             f"giữ {len(grader_log.get('kept') or [])}/{len(grader_log.get('candidates') or [])} đoạn"]
+    if grader_log.get("rewritten_query"):
+        parts.append(f"đã viết lại truy vấn: “{grader_log['rewritten_query']}”")
+    return "; ".join(parts)
 
 
 def _guard_log(guard, raw_answer: str) -> Dict:
@@ -178,11 +204,18 @@ def _run(
     t_step = time.perf_counter()
     calc_intent, rule_fact = _detect_rule(question) if opts["rule_engine"] else (None, None)
     timings["rule_engine_ms"] = _ms_since(t_step)
+    if streaming and opts["rule_engine"]:
+        topic = ((rule_fact or {}).get("understood") or {}).get("topic") or (rule_fact or {}).get("rule_type", "")
+        detail = f"kích hoạt: {topic.lower()}" if rule_fact else "không kích hoạt (câu tra cứu)"
+        yield _step("rule_engine", "done", "Mô-đun suy luận dựa trên luật", detail, timings["rule_engine_ms"])
 
     # Bước 1: truy xuất (nếu bật RAG)
     t_step = time.perf_counter()
     contexts: List[Dict] = []
     grader_log: Optional[Dict] = None
+    retrieval_label = "Truy xuất và đánh giá truy xuất" if opts["grader"] else "Truy xuất đoạn văn bản"
+    if use_rag and streaming:
+        yield _step("retrieval", "start", retrieval_label)
     if use_rag:
         search_query = contextualize_query(question, history)
         rule_type_val = calc_intent.get("rule_type") if (rule_fact and calc_intent) else None
@@ -205,6 +238,8 @@ def _run(
         else:
             contexts = _retrieve(search_query, top_k, max_retrieved)
     timings["retrieval_ms"] = _ms_since(t_step)   # có Doc Grader: gồm cả lượt chấm, viết lại và truy xuất lại
+    if use_rag and streaming:
+        yield _step("retrieval", "done", retrieval_label, _retrieval_detail(contexts, grader_log), timings["retrieval_ms"])
 
     # Bước 1.5: facts của Rule Engine.
     #  - Dữ liệu đầu vào phi lý (is_anomaly): từ chối tất định, KHÔNG qua LLM.
@@ -274,6 +309,8 @@ def _run(
     answer: Optional[str] = None
     log_endpoint = endpoint
     gen_info: Dict = {}   # model THỰC SỰ đã dùng (có thể khác cấu hình nếu Ollama chuyển model dự phòng)
+    if streaming:
+        yield _step("generation", "start", "Sinh câu trả lời")
 
     # Bước 3a: stream qua Ollama
     if streaming and provider == "ollama":
@@ -355,11 +392,22 @@ def _run(
         if streaming:
             yield {"type": "delta", "content": answer}
 
+    if streaming:
+        yield _step("generation", "done", "Sinh câu trả lời", gen_info.get("model", ""), timings.get("generation_ms"))
+        if rule_fact and rule_fact.get("llm_guard"):
+            action = rule_fact["llm_guard"]["action"]
+            yield _step("guard", "done", "Kiểm chứng kết luận bằng luật", _GUARD_VI.get(action, action), timings.get("guard_ms"))
+
     # Bước 4: tự kiểm tra cho câu tra cứu (câu tính toán đã có Rule Guard đối chiếu bằng code)
     reflection_log: Optional[Dict] = None
+    if streaming and opts["reflection"] and contexts and answer and (rule_fact is not None or is_refusal(answer)):
+        reason = "câu tính toán đã được kiểm chứng bằng luật" if rule_fact is not None else "câu trả lời là từ chối hoặc báo thiếu thông tin"
+        yield _step("reflection", "done", "Tự kiểm chứng câu trả lời", f"bỏ qua: {reason}")
     # Bỏ qua bản nháp từ chối: đo trên tập phát triển, sửa lại câu từ chối biến câu ngoài phạm vi thành câu bịa
     if opts["reflection"] and rule_fact is None and contexts and answer and not is_refusal(answer):
         t_step = time.perf_counter()
+        if streaming:
+            yield _step("reflection", "start", "Tự kiểm chứng câu trả lời")
         check = agentic.reflect(question, contexts, answer, agentic.make_llm(config_path))
         reflection_log = {**check, "rewritten": False}
         if not check["passed"] and check["critique"]:
@@ -376,6 +424,16 @@ def _run(
                 if streaming:
                     yield {"type": "replace", "content": answer}
         timings["reflection_ms"] = _ms_since(t_step)
+        if streaming:
+            if check.get("error"):
+                detail = "không đọc được đầu ra, giữ bản nháp"
+            elif reflection_log["rewritten"]:
+                detail = f"phát hiện vấn đề, đã sinh lại: {check['critique'][:160]}"
+            elif not check["passed"]:
+                detail = "phát hiện vấn đề nhưng không sinh lại được, giữ bản nháp"
+            else:
+                detail = "đạt, giữ nguyên"
+            yield _step("reflection", "done", "Tự kiểm chứng câu trả lời", detail, timings["reflection_ms"])
 
     elapsed_ms = int((time.time() - start) * 1000)
     configured_model = (
