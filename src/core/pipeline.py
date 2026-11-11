@@ -205,7 +205,8 @@ def _run(
     calc_intent, rule_fact = _detect_rule(question) if opts["rule_engine"] else (None, None)
     timings["rule_engine_ms"] = _ms_since(t_step)
     if streaming and opts["rule_engine"]:
-        detail = f"kích hoạt: {rule_fact.get('rule_type', '')}" if rule_fact else "không kích hoạt (câu tra cứu)"
+        topic = ((rule_fact or {}).get("understood") or {}).get("topic") or (rule_fact or {}).get("rule_type", "")
+        detail = f"kích hoạt: {topic.lower()}" if rule_fact else "không kích hoạt (câu tra cứu)"
         yield _step("rule_engine", "done", "Mô-đun suy luận dựa trên luật", detail, timings["rule_engine_ms"])
 
     # Bước 1: truy xuất (nếu bật RAG)

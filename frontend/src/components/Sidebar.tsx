@@ -122,6 +122,7 @@ export function Sidebar({
               </button>
             ))}
           </div>
+          {(isCloud || urlError) && (
           <div className="flex gap-1">
             <input
               value={draftUrl}
@@ -135,6 +136,7 @@ export function Sidebar({
               Dùng
             </button>
           </div>
+          )}
           {urlError && <p className="text-[10px] text-rose-500">{urlError}</p>}
           <div className="flex items-center justify-between text-content-secondary">
             <span className="flex items-center gap-1.5 font-medium">

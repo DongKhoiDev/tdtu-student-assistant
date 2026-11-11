@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  PanelLeftOpen, 
-  RotateCw, 
-  FileText, 
-  Copy, 
-  Check, 
-  ExternalLink, 
-  Layers, 
-  Settings2, 
+import {
+  PanelLeftOpen,
+  RotateCw,
+  FileText,
+  Copy,
+  Check,
+  ExternalLink,
+  Layers,
+  Settings2,
   ChevronDown,
   ScanSearch,
   AlertTriangle
@@ -31,10 +31,10 @@ const PROPOSED_OPTIONS = { ...BASE_OPTIONS, grader: true, topic_rules: true, ref
 const OFF_OPTIONS = { hybrid: false, rerank: false, rule_engine: false, guard: false, grader: false, reflection: false, topic_rules: false };
 
 const CONFIG_OPTIONS: ConfigOption[] = [
-  { id: 'L7-ft', label: 'Hệ thống đề xuất · tinh chỉnh', useRag: true, useFinetuned: true, options: PROPOSED_OPTIONS, badge: 'L7-ft', desc: 'Truy xuất lai, xếp hạng lại, mô-đun luật, đánh giá truy xuất, tự kiểm chứng; mô hình tinh chỉnh RAFT' },
-  { id: 'L7', label: 'Hệ thống đề xuất · mô hình nền', useRag: true, useFinetuned: false, options: PROPOSED_OPTIONS, badge: 'L7', desc: 'Cùng các bước như trên, dùng Qwen2.5-7B gốc' },
-  { id: 'L5-ft', label: 'Bản rút gọn · tinh chỉnh', useRag: true, useFinetuned: true, options: BASE_OPTIONS, badge: 'L5-ft', desc: 'Bỏ đánh giá truy xuất và tự kiểm chứng: ít lượt gọi mô hình, chạy nhanh hơn' },
-  { id: 'L0', label: 'Chỉ mô hình ngôn ngữ', useRag: false, useFinetuned: false, options: OFF_OPTIONS, badge: 'L0', desc: 'Qwen2.5-7B trả lời không truy xuất, dùng để đối chứng' },
+  { id: 'L7-ft', label: 'Đề xuất · tinh chỉnh', useRag: true, useFinetuned: true, options: PROPOSED_OPTIONS, badge: 'L7-ft', desc: 'Đủ các bước, mô hình tinh chỉnh RAFT' },
+  { id: 'L7', label: 'Đề xuất · mô hình nền', useRag: true, useFinetuned: false, options: PROPOSED_OPTIONS, badge: 'L7', desc: 'Đủ các bước, Qwen2.5-7B gốc' },
+  { id: 'L5-ft', label: 'Rút gọn · tinh chỉnh', useRag: true, useFinetuned: true, options: BASE_OPTIONS, badge: 'L5-ft', desc: 'Bỏ đánh giá truy xuất và tự kiểm chứng, nhanh hơn' },
+  { id: 'L0', label: 'Chỉ mô hình ngôn ngữ', useRag: false, useFinetuned: false, options: OFF_OPTIONS, badge: 'L0', desc: 'Không truy xuất, dùng để đối chứng' },
 ];
 
 const configBadge = (id?: string) => CONFIG_OPTIONS.find((c) => c.id === id)?.badge ?? id ?? '';
@@ -42,25 +42,25 @@ const configBadge = (id?: string) => CONFIG_OPTIONS.find((c) => c.id === id)?.ba
 const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 const SAMPLE_PROMPTS = [
-  { 
-    title: "Xét Học bổng Khuyến khích học tập", 
+  {
+    title: "Xét Học bổng Khuyến khích học tập",
     desc: "Điều kiện điểm học tập và rèn luyện để đạt học bổng Khá, Giỏi, Xuất sắc.",
-    prompt: "Điều kiện để nhận học bổng khuyến khích học tập loại Khá, Giỏi, Xuất sắc là gì?" 
+    prompt: "Điều kiện để nhận học bổng khuyến khích học tập loại Khá, Giỏi, Xuất sắc là gì?"
   },
-  { 
-    title: "Cảnh báo học vụ & Buộc thôi học", 
+  {
+    title: "Cảnh báo học vụ & Buộc thôi học",
     desc: "Quy định số lần cảnh báo học vụ và điều kiện bị buộc thôi học.",
-    prompt: "Điều kiện bị cảnh báo học vụ và khi nào thì sinh viên bị buộc thôi học tại TDTU?" 
+    prompt: "Điều kiện bị cảnh báo học vụ và khi nào thì sinh viên bị buộc thôi học tại TDTU?"
   },
-  { 
-    title: "Bảo lưu kết quả học tập", 
+  {
+    title: "Bảo lưu kết quả học tập",
     desc: "Thời gian tối đa được phép nghỉ học tạm thời và các thủ tục cần thiết.",
-    prompt: "Sinh viên có thể xin bảo lưu học tập trong bao lâu và cần những thủ tục gì?" 
+    prompt: "Sinh viên có thể xin bảo lưu học tập trong bao lâu và cần những thủ tục gì?"
   },
-  { 
-    title: "Hạ một bậc tốt nghiệp", 
+  {
+    title: "Hạ một bậc tốt nghiệp",
     desc: "Các trường hợp sinh viên bị hạ bậc xếp loại tốt nghiệp khi ra trường.",
-    prompt: "Quy định về việc hạ một bậc xếp loại tốt nghiệp của sinh viên TDTU như thế nào?" 
+    prompt: "Quy định về việc hạ một bậc xếp loại tốt nghiệp của sinh viên TDTU như thế nào?"
   }
 ];
 
@@ -83,7 +83,7 @@ function formatMathDelimiters(content: string): string {
     // Convert \( ... \) to $ ... $
     .replace(/\\\(([\s\S]*?)\\\)/g, (_, math) => `$${math.trim()}$`)
     // Convert standalone bracketed LaTeX expressions like [ \frac... ] or [ \boxed... ] to $$ ... $$
-    .replace(/(?:^|\n)\s*\[\s*(\\?(?:frac|sum|boxed|approx|times|[a-zA-Z0-9_]+\s*=)[^\]\n]+)\s*\]\s*(?:\n|$)/g, 
+    .replace(/(?:^|\n)\s*\[\s*(\\?(?:frac|sum|boxed|approx|times|[a-zA-Z0-9_]+\s*=)[^\]\n]+)\s*\]\s*(?:\n|$)/g,
       (_, math) => `\n\n$$\n${math.trim()}\n$$\n\n`
     )
     // Ensure all $$ ... $$ block expressions have clean double newlines before and after,
@@ -146,8 +146,7 @@ export default function App() {
   const [config, setConfig] = useState<ConfigType>('L7-ft');
   const [topK, setTopK] = useState(5);
   const [temperature, setTemperature] = useState(0.3);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  
+
   // Health & Server stats
   const [serverOnline, setServerOnline] = useState(false);
   const [backend, setBackend] = useState<BackendSetting>(getBackendSetting);
@@ -156,7 +155,7 @@ export default function App() {
     setBackend(next);
   };
   const [totalChunks, setTotalChunks] = useState(621);
-  
+
   // Sessions
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
@@ -385,9 +384,9 @@ export default function App() {
   return (
     <div className="flex h-screen bg-canvas overflow-hidden selection:bg-accent-primary/20 text-content-primary">
       {/* Left Sidebar */}
-      <Sidebar 
-        isOpen={isSidebarOpen} 
-        toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)} 
+      <Sidebar
+        isOpen={isSidebarOpen}
+        toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
         isDark={isDark}
         toggleTheme={() => setIsDark(!isDark)}
         sessions={sessions}
@@ -407,7 +406,7 @@ export default function App() {
         <header className="h-14 border-b border-border-subtle flex items-center justify-between px-6 bg-canvas/80 backdrop-blur-sm sticky top-0 z-10 shrink-0">
           <div className="flex items-center gap-3">
             {!isSidebarOpen && (
-              <button 
+              <button
                 onClick={() => setIsSidebarOpen(true)}
                 className="p-1.5 -ml-2 rounded-lg text-content-tertiary hover:text-content-primary hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
                 title="Mở menu"
@@ -416,79 +415,12 @@ export default function App() {
               </button>
             )}
 
-            {/* Config Selector Dropdown */}
-            <div className="relative">
-              <button 
-                onClick={() => setIsSettingsOpen(!isSettingsOpen)}
-                className="flex items-center gap-2 text-xs font-semibold px-3 py-1.5 bg-panel border border-border-subtle rounded-xl hover:border-accent-primary/60 transition-colors shadow-2xs cursor-pointer"
-              >
-                <span className="w-2 h-2 rounded-full bg-accent-primary" />
-                <span>{activeConfig.label}</span>
-                <ChevronDown className="w-3.5 h-3.5 opacity-60" />
-              </button>
-
-              {isSettingsOpen && (
-                <div className="absolute top-10 left-0 w-80 bg-panel border border-border-subtle rounded-2xl shadow-xl p-3 z-30 space-y-3 animate-in fade-in slide-in-from-top-2">
-                  <p className="text-[10px] font-bold text-content-tertiary uppercase tracking-wider px-1">
-                    Chọn cấu hình (theo nghiên cứu cắt bỏ)
-                  </p>
-                  <div className="space-y-1.5">
-                    {CONFIG_OPTIONS.map((opt) => (
-                      <div
-                        key={opt.id}
-                        onClick={() => {
-                          setConfig(opt.id);
-                          setIsSettingsOpen(false);
-                        }}
-                        className={cn(
-                          "p-2.5 rounded-xl cursor-pointer transition-all border text-left",
-                          config === opt.id 
-                            ? "bg-accent-primary/10 border-accent-primary/40 text-content-primary" 
-                            : "border-transparent hover:bg-canvas text-content-secondary"
-                        )}
-                      >
-                        <div className="flex items-center justify-between mb-0.5">
-                          <span className="text-xs font-bold">{opt.label}</span>
-                          <span className="text-[9px] font-mono px-1.5 py-0.2 bg-panel border border-border-subtle rounded text-content-tertiary">
-                            {opt.badge}
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-content-tertiary">{opt.desc}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="pt-2.5 border-t border-border-subtle/60 space-y-2 px-1">
-                    <div className="flex items-center justify-between text-xs text-content-secondary font-medium">
-                      <span>Số đoạn truy xuất (top-k):</span>
-                      <span className="font-bold text-accent-primary font-mono text-sm bg-accent-primary/10 px-2 py-0.5 rounded-md">
-                        {topK}
-                      </span>
-                    </div>
-                    <input 
-                      type="range"
-                      min={1}
-                      max={15}
-                      value={topK}
-                      onChange={(e) => setTopK(Number(e.target.value))}
-                      className="w-full accent-accent-primary cursor-pointer h-1.5 bg-canvas rounded-lg"
-                    />
-                    <div className="flex justify-between text-[10px] text-content-tertiary">
-                      <span>1</span>
-                      <span className="font-semibold text-accent-primary">5 (như khi đánh giá)</span>
-                      <span>10</span>
-                      <span>15</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
           </div>
 
           {/* Right Header Actions */}
           <div className="flex items-center gap-2">
             {activeMessage?.sources && activeMessage.sources.length > 0 && (
-              <button 
+              <button
                 onClick={() => setIsArtifactOpen(!isArtifactOpen)}
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer",
@@ -503,7 +435,7 @@ export default function App() {
               </button>
             )}
 
-            <button 
+            <button
               onClick={handleNewChat}
               className="p-2 rounded-xl text-content-tertiary hover:text-content-primary hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
               title="Làm mới cuộc trò chuyện"
@@ -528,11 +460,11 @@ export default function App() {
                 <p className="text-content-secondary mb-8 text-sm leading-relaxed max-w-md mx-auto">
                   Tôi là trợ lý AI chuyên trách giải đáp quy chế đào tạo, học bổng, điểm rèn luyện và thủ tục học vụ chính thức.
                 </p>
-              
+
                 {/* 4 Suggestion Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
                   {SAMPLE_PROMPTS.map((card, i) => (
-                    <button 
+                    <button
                       key={i}
                       onClick={() => handleSendPrompt(card.prompt)}
                       className="p-3.5 bg-panel border border-border-subtle rounded-xl hover:border-accent-primary/70 hover:shadow-md cursor-pointer transition-all group"
@@ -552,16 +484,16 @@ export default function App() {
             /* Chat Messages Stream */
             <div className="max-w-3xl mx-auto w-full py-8 px-4 sm:px-6 flex flex-col space-y-7 pb-36">
               {messages.map((msg) => (
-                <div 
-                  key={msg.id} 
+                <div
+                  key={msg.id}
                   className={cn(
-                    "flex w-full animate-in slide-in-from-bottom-2 fade-in duration-300", 
+                    "flex w-full animate-in slide-in-from-bottom-2 fade-in duration-300",
                     msg.role === 'user' ? "justify-end" : "justify-start"
                   )}
                 >
                   <div className={cn(
                     "rounded-2xl px-5 py-4",
-                    msg.role === 'user' 
+                    msg.role === 'user'
                       ? "max-w-[85%] bg-panel border border-border-subtle text-content-primary shadow-xs"
                       : "max-w-full w-full bg-transparent text-content-primary"
                   )}>
@@ -588,7 +520,7 @@ export default function App() {
                         )}
                       </div>
                     )}
-                    
+
                     {/* Hệ thống hiểu: tham số Rule Engine trích từ câu hỏi */}
                     {msg.role === 'assistant' && msg.understood && (
                       <UnderstoodBox understood={msg.understood} />
@@ -609,10 +541,10 @@ export default function App() {
                       </div>
                     ) : (
                       <div className={cn(
-                        "prose prose-sm md:prose-base dark:prose-invert max-w-none text-content-primary", 
+                        "prose prose-sm md:prose-base dark:prose-invert max-w-none text-content-primary",
                         "prose-p:leading-relaxed prose-pre:bg-black/5 dark:prose-pre:bg-white/5 prose-pre:text-content-primary prose-a:text-accent-primary"
                       )}>
-                        <ReactMarkdown 
+                        <ReactMarkdown
                           remarkPlugins={[remarkGfm, remarkMath]}
                           rehypePlugins={[rehypeKatex]}
                         >
@@ -626,7 +558,7 @@ export default function App() {
 
                     {/* Citation Clickable Banner */}
                     {msg.hasArtifact && msg.sources && msg.sources.length > 0 && (
-                      <div 
+                      <div
                         onClick={() => {
                           setActiveMessage(msg);
                           setIsArtifactOpen(true);
@@ -653,9 +585,9 @@ export default function App() {
                     {/* Assistant Message Actions */}
                     {msg.role === 'assistant' && (
                       <div className="flex items-center gap-2 mt-3 pt-2 border-t border-border-subtle/50 text-content-tertiary">
-                        <button 
+                        <button
                           onClick={() => handleCopyContent(msg.content, msg.id)}
-                          className="p-1.5 rounded-lg hover:text-content-primary hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer" 
+                          className="p-1.5 rounded-lg hover:text-content-primary hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
                           title="Sao chép câu trả lời"
                         >
                           {copiedId === msg.id ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -672,18 +604,22 @@ export default function App() {
 
         {/* Floating Input Area */}
         <div className="absolute bottom-6 left-1/2 -translate-x-1/2 w-full max-w-[640px] px-4 z-10">
-          <ChatInput 
+          <ChatInput
             input={input}
             setInput={setInput}
             onSend={() => executeSend(input)}
             isGenerating={isGenerating}
-            activeConfigLabel={activeConfig.label}
+            configOptions={CONFIG_OPTIONS}
+            config={config}
+            setConfig={setConfig}
+            topK={topK}
+            setTopK={setTopK}
           />
         </div>
       </main>
 
       {/* Right Slide-out Artifact / Source Panel */}
-      <ArtifactPanel 
+      <ArtifactPanel
         isOpen={isArtifactOpen}
         onClose={() => setIsArtifactOpen(false)}
         activeMessage={activeMessage}
