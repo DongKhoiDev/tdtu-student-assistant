@@ -50,7 +50,7 @@ def make_llm(config_path: str = "configs/config.yaml") -> LLM:
             return generation._generate_with_ollama(
                 messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
                 model=target["model"], base_url=target["base_url"], temperature=0.0,
-                max_new_tokens=max_tokens, timeout=target["timeout"],
+                max_new_tokens=max_tokens, timeout=target["timeout"], num_ctx=target["num_ctx"],
             )
         except Exception as e:
             logger.warning("Gọi LLM cho bước agentic lỗi: %s", e)
