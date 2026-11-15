@@ -149,7 +149,7 @@ def _regenerate(cfg: Dict, use_finetuned: bool, messages: List[Dict], temperatur
     try:
         return generation._generate_with_ollama(
             messages=messages, model=target["model"], base_url=target["base_url"], temperature=temperature,
-            max_new_tokens=max_new_tokens, timeout=target["timeout"],
+            max_new_tokens=max_new_tokens, timeout=target["timeout"], num_ctx=target["num_ctx"],
         )
     except Exception as e:
         logger.warning("Sinh lại sau tự kiểm tra lỗi: %s", e)
@@ -328,6 +328,7 @@ def _run(
                     max_new_tokens=max_new_tokens,
                     timeout=target["timeout"],
                     info=gen_info,
+                    num_ctx=target["num_ctx"],
                 ):
                     if not streamed_tokens:
                         timings["first_token_ms"] = _ms_since(t_step)
