@@ -14,16 +14,18 @@
 | Mô hình ngôn ngữ hỗ trợ tiếng Việt | Qwen2.5-7B-Instruct chạy cục bộ ở dạng 4-bit; so sánh thêm Qwen2.5-3B và Llama-3.1-8B | 4, 5 |
 | Tinh chỉnh bằng LoRA/QLoRA | Tinh chỉnh QLoRA Qwen2.5-7B trên 467 mẫu dựng theo cách của RAFT từ câu hỏi thật; được giám khảo chấm đúng hơn mô hình nền (p = 0,013) | 4, 5 |
 | Tích hợp RAG, câu trả lời kèm tham chiếu | Truy xuất lai, xếp hạng lại, mô-đun suy luận dựa trên luật, bộ đánh giá truy xuất, bước kiểm chứng; câu trả lời nêu Điều, Khoản và văn bản | 4 |
-| Đánh giá bằng độ đo truy xuất, độ đo sinh, đánh giá thủ công | Tập kiểm tra giữ kín 115 câu; độ đo tự động, LLM làm giám khảo chấm mù, kiểm định thống kê. Đánh giá của con người: **[CẦN: cập nhật khi người duyệt và người chấm thứ hai xong]** | 3, 5 |
+| Đánh giá bằng độ đo truy xuất, độ đo sinh, đánh giá thủ công | Tập kiểm tra giữ kín 115 câu; độ đo tự động, LLM làm giám khảo chấm mù, kiểm định thống kê. Nhóm đã duyệt 36/75 đáp án tham chiếu của câu hỏi thật (34/36 đạt); độ đồng thuận giữa giám khảo và người chấm đo trên 50 câu tập thăm dò v2 | 3, 5 |
 | Ứng dụng web hiển thị câu trả lời kèm nguồn | Ứng dụng React và FastAPI, chạy trên máy cục bộ hoặc Colab; hiện nguồn và mở văn bản gốc tại đúng trang | 6 |
 
 ## 7.2 Trả lời các câu hỏi nghiên cứu
 
-**RQ1. Mỗi thành phần đóng góp bao nhiêu?** Trên Qwen2.5-7B, độ chính xác dữ kiện then chốt tăng từ 34,9% (L0, chỉ mô hình ngôn ngữ) lên 60,8% (L7, kiến trúc đầy đủ). Các bước có ý nghĩa thống kê:
+**RQ1. Mỗi thành phần đóng góp bao nhiêu?** Trên Qwen2.5-7B, độ chính xác dữ kiện then chốt tăng từ 34,9% (L0, chỉ mô hình ngôn ngữ) lên 60,8% (L7, kiến trúc đầy đủ). Các bước còn có ý nghĩa thống kê sau hiệu chỉnh Holm:
 
-- truy xuất bằng vector dày (+14,7 điểm % dữ kiện then chốt);
-- truy xuất lai và xếp hạng lại (recall theo đoạn chuẩn +14,8 và +10,4 điểm %);
+- truy xuất bằng vector dày (recall theo đoạn chuẩn +49,6 điểm %, trích dẫn đúng +37,6 điểm %);
+- truy xuất lai (recall theo đoạn chuẩn +14,8 điểm %, trích dẫn đúng +13,9 điểm %);
 - mô-đun suy luận dựa trên luật (+15,5 điểm % dữ kiện then chốt, p = 0,002).
+
+Xếp hạng lại tăng recall thêm 10,4 điểm % (p = 0,014) nhưng không còn ý nghĩa sau hiệu chỉnh.
 
 Bộ đánh giá truy xuất tăng recall 7,0 điểm % (p = 0,056) và giảm tỉ lệ từ chối nhầm từ 16,2% xuống 8,1%, nhưng chưa đạt ý nghĩa thống kê. Bước tự kiểm chứng không làm đổi kết quả, trong khi tăng độ trễ p90 từ 6,4 lên 8,8 giây.
 
@@ -56,13 +58,13 @@ Bộ đánh giá truy xuất tăng recall 7,0 điểm % (p = 0,056) và giảm t
 - Các bảng ngoài ba bảng đã sửa chưa được rà soát.
 - Câu hỏi chỉ đến từ Diễn đàn sinh viên TDTU.
 - Câu tính toán chủ yếu là câu soạn riêng.
-- Đáp án tham chiếu và dữ liệu tinh chỉnh được soạn nháp bằng mô hình ngôn ngữ; nhóm mới duyệt một phần. **[CẦN: cập nhật phần người duyệt.]**
+- Đáp án tham chiếu của câu hỏi thật và dữ liệu tinh chỉnh được soạn nháp bằng mô hình ngôn ngữ. Với tập kiểm tra giữ kín, nhóm đã duyệt 36/75 câu (26 câu bị rà soát sửa và 10 câu lấy ngẫu nhiên), ghi nhận 34/36 đạt, 1 sai và 1 chưa chắc chắn; 39 câu còn lại và dữ liệu tinh chỉnh chưa được người duyệt trực tiếp.
 
 **Về đánh giá.**
 
 - Tập kiểm tra có 115 câu, nên khoảng tin cậy rộng (khoảng ±9 điểm % với độ đo tự động).
 - Mỗi cấu hình chỉ chạy một lần.
-- Trên tập kiểm tra giữ kín, chất lượng nội dung chỉ được chấm bằng LLM làm giám khảo. Độ đồng thuận giữa giám khảo và người chấm được đo trên tập thăm dò v2, chưa đo lại trên tập này, và chưa có người chấm thứ hai. **[CẦN: cập nhật nếu làm kịp.]**
+- Trên tập kiểm tra giữ kín, chất lượng nội dung chỉ được chấm bằng LLM làm giám khảo. Độ đồng thuận giữa giám khảo và người chấm được đo trên tập thăm dò v2, chưa đo lại trên tập này, và chưa có người chấm thứ hai. <!-- CẦN: cập nhật nếu làm kịp. -->
 - Kết quả chỉ trên văn bản của một trường.
 
 **Về ứng dụng.**
