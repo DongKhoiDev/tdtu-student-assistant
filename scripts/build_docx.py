@@ -481,7 +481,7 @@ def build_thesis_docx():
     for elem in tt_elements_to_insert:
         p93.addprevious(elem)
         
-    # 4. Đọc và chèn các chương, tài liệu tham khảo và phụ lục
+    # 4. Đọc và chèn các chương và tài liệu tham khảo (kết thúc ở Tài liệu tham khảo theo mẫu Khoa CNTT)
     chapter_files = [
         'chuong_1_gioi_thieu.md',
         'chuong_2_co_so.md',
@@ -491,7 +491,6 @@ def build_thesis_docx():
         'chuong_6_ung_dung.md',
         'chuong_7_ket_luan.md',
         'tai_lieu_tham_khao.md',
-        'phu_luc_van_ban.md',
     ]
     
     table_caption_pattern = re.compile(r'^\*{0,2}Bảng\s+(\d+)\.(\d+)[\.:\s*]+(.*?)\*{0,2}$')

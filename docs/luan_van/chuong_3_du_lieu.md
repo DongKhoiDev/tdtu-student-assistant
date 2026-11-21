@@ -14,7 +14,7 @@ Mục 3.2 trình bày kho văn bản. Mục 3.3 trình bày kho câu hỏi và c
 
 ### 3.2.1 Thu thập
 
-Kho gồm 32 văn bản PDF lấy từ Cổng thông tin sinh viên của trường, tổng cộng 345 trang. Bảng 3.1 nhóm các văn bản theo chủ đề; danh mục đầy đủ 32 văn bản kèm số trang và số đoạn được trình bày ở Phụ lục A.
+Kho gồm 32 văn bản PDF lấy từ Cổng thông tin sinh viên của trường, tổng cộng 345 trang. Bảng 3.1 nhóm các văn bản theo chủ đề; danh mục đầy đủ 32 văn bản kèm số trang, số trang scan và số đoạn được liệt kê ở Bảng 3.4 cuối mục này.
 
 **Bảng 3.1.** Văn bản trong kho theo nhóm chủ đề
 
@@ -101,6 +101,48 @@ So với bản kho đầu tiên của đồ án (621 đoạn), kho hiện tại 
 
 Mỗi đoạn được biểu diễn thành vector 768 chiều bằng mô hình `bkai-foundation-models/vietnamese-bi-encoder`, mã hóa theo lô 32 đoạn, và lưu vào ChromaDB cùng siêu dữ liệu ở mục 3.2.5. Cùng tập đoạn được dùng để dựng chỉ mục BM25. Hai chỉ mục này là đầu vào của bước truy xuất lai ở Chương 4.
 
+Bảng 3.4 liệt kê đầy đủ 32 văn bản quy chế trong kho kèm số trang, số trang scan (được đưa qua bước nhận dạng ký tự ở mục 3.2.2) và số đoạn có mặt trong kho 953 đoạn.
+
+**Bảng 3.4.** Danh mục 32 văn bản quy chế trong kho dữ liệu
+
+| STT | Nhóm chủ đề | Tên văn bản | Trang | Scan | Đoạn |
+|---|---|---|---|---|---|
+| 1 | Đào tạo và học vụ | Quy chế tổ chức và quản lý đào tạo (2021) | 25 | 0 | 137 |
+| 2 | Đào tạo và học vụ | Quy định công nhận kết quả học tập và chuyển đổi tín chỉ | 9 | 9 | 38 |
+| 3 | Đào tạo và học vụ | Thông báo phương án hạ bậc tốt nghiệp | 1 | 0 | 2 |
+| 4 | Đào tạo và học vụ | Quy định về hoạt động tập sự nghề nghiệp (2018) | 2 | 2 | 11 |
+| 5 | Đào tạo và học vụ | Quyết định số 2033 về ứng dụng công nghệ trong tổ chức và quản lý các hoạt động giáo dục | 14 | 14 | 59 |
+| 6 | Công tác sinh viên và rèn luyện | Quy chế công tác sinh viên | 20 | 0 | 126 |
+| 7 | Công tác sinh viên và rèn luyện | Quy chế đánh giá kết quả rèn luyện | 10 | 0 | 38 |
+| 8 | Công tác sinh viên và rèn luyện | Nội dung và thang điểm đánh giá rèn luyện trình độ đại học | 6 | 0 | 9 |
+| 9 | Học bổng, khen thưởng | Hướng dẫn học bổng, khen thưởng, hỗ trợ người học và hỗ trợ khác | 39 | 0 | 98 |
+| 10 | Học bổng, khen thưởng | Hướng dẫn học bổng, khen thưởng, hỗ trợ người học, học bổng hỗ trợ cho cộng đồng và hỗ trợ khác năm học 2025–2026 | 29 | 0 | 79 |
+| 11 | Học bổng, khen thưởng | Điều kiện về việc cấp thư khen học tập – rèn luyện cho sinh viên | 2 | 0 | 4 |
+| 12 | Học bổng, khen thưởng | Quyết định số 2457 về cấp chứng nhận kỹ sư, cử nhân ưu tú | 3 | 3 | 14 |
+| 13 | Học bổng, khen thưởng | Quy định cử nhân ưu tú (áp dụng từ tháng 9/2023) | 5 | 5 | 14 |
+| 14 | Ứng xử và kỷ luật | Bộ quy tắc ứng xử của người học | 6 | 0 | 16 |
+| 15 | Ứng xử và kỷ luật | Hướng dẫn giao tiếp, ứng xử cho người học | 5 | 0 | 13 |
+| 16 | Ứng xử và kỷ luật | Mô tả 5 đặc điểm nhận diện sinh viên TDTU | 2 | 0 | 3 |
+| 17 | Ứng xử và kỷ luật | Nhiệm vụ thực hiện 3 nội dung đạo đức | 1 | 0 | 2 |
+| 18 | Ứng xử và kỷ luật | Phụ lục những điều sinh viên không được làm, nội dung vi phạm và hình thức xử lý sinh viên | 9 | 0 | 18 |
+| 19 | Ứng xử và kỷ luật | Phụ lục một số nội dung vi phạm và hình thức xử lý người học trình độ thạc sĩ, tiến sĩ | 5 | 0 | 9 |
+| 20 | Thi và liêm chính học thuật | Nội quy phòng thi (2020) | 5 | 5 | 18 |
+| 21 | Thi và liêm chính học thuật | Quyết định số 2793 ban hành Nội quy thi trực tuyến (19/9/2023) | 5 | 5 | 23 |
+| 22 | Thi và liêm chính học thuật | Quyết định số 22 ban hành quy định kiểm soát và xử lý hành vi đạo văn các sản phẩm học thuật | 20 | 20 | 42 |
+| 23 | Chuẩn đầu ra ngoại ngữ, tin học | Quyết định đào tạo tiếng Anh cho chương trình tiêu chuẩn (tuyển sinh 2022) | 10 | 10 | 26 |
+| 24 | Chuẩn đầu ra ngoại ngữ, tin học | Quyết định đào tạo tiếng Anh chương trình chất lượng cao (tuyển sinh 2022) | 6 | 6 | 19 |
+| 25 | Chuẩn đầu ra ngoại ngữ, tin học | Quyết định đào tạo tiếng Anh cho chương trình giảng dạy bằng tiếng Anh (tuyển sinh 2022) | 6 | 6 | 16 |
+| 26 | Chuẩn đầu ra ngoại ngữ, tin học | Quyết định số 457 (2026) sửa đổi, bổ sung Quy định tiếng Anh cho khóa 2024 trở về trước | 3 | 3 | 4 |
+| 27 | Chuẩn đầu ra ngoại ngữ, tin học | Quyết định bổ sung danh mục chứng chỉ tiếng Anh (2023, Aptis ESOL) | 2 | 2 | 6 |
+| 28 | Chuẩn đầu ra ngoại ngữ, tin học | Quyết định đào tạo các học phần Cơ sở tin học (tuyển sinh 2022) | 4 | 4 | 14 |
+| 29 | Học phí | Quy định hoàn học phí | 76 | 76 | 24 |
+| 30 | Học phí | Quyết định số 1276 sửa đổi, bổ sung Quyết định số 1830 | 1 | 1 | 3 |
+| 31 | Sau đại học | Quy chế quản lý người học trình độ thạc sĩ, tiến sĩ | 8 | 0 | 58 |
+| 32 | Thông tin đơn vị | Thông tin chức năng, đầu mối liên hệ các phòng ban | 6 | 0 | 10 |
+| | **Tổng** | **32 văn bản (16 văn bản có trang scan)** | **345** | **171** | **953** |
+
+Trong Bảng 3.4, văn bản số 18 có 9 trang được ghi đè nội dung đã sửa bảng (`override`), văn bản số 27 và 28 có 2 trang scan sửa tay (`verified`, mục 3.2.3), và văn bản số 29 (Quy định hoàn học phí) có 54/76 trang scan bị loại vì dưới ngưỡng độ tin cậy 80 (Bảng 3.2).
+
 ## 3.3 Kho câu hỏi thật của sinh viên
 
 ### 3.3.1 Vì sao dùng câu hỏi thật
@@ -109,9 +151,9 @@ Câu hỏi do người làm đồ án tự đặt thường dùng đúng thuật
 
 ### 3.3.2 Thu thập và lọc
 
-Câu hỏi được thu từ các bài đăng hỏi đáp trên Diễn đàn sinh viên TDTU. <!-- CẦN: khoảng thời gian thu thập. --> Bảng 3.4 cho số câu qua từng bước lọc.
+Câu hỏi được thu từ các bài đăng hỏi đáp trên Diễn đàn sinh viên TDTU. <!-- CẦN: khoảng thời gian thu thập. --> Bảng 3.5 cho số câu qua từng bước lọc.
 
-**Bảng 3.4.** Số câu hỏi qua các bước lọc
+**Bảng 3.5.** Số câu hỏi qua các bước lọc
 
 | Bước | Còn lại | Bị loại |
 |---|---|---|
@@ -139,7 +181,7 @@ Câu hỏi thật không được đưa vào kho mã nguồn. Kho mã nguồn ch
 
 Mỗi câu được gán một trong năm loại. Loại quyết định cách hệ thống được đánh giá ở câu đó, ví dụ câu ngoài phạm vi được chấm theo việc có từ chối đúng không.
 
-**Bảng 3.5.** Năm loại câu hỏi
+**Bảng 3.6.** Năm loại câu hỏi
 
 | Loại | Định nghĩa |
 |---|---|
@@ -155,7 +197,7 @@ Loại ban đầu do chương trình gợi ý dựa trên từ khóa và việc 
 
 ### 3.4.1 Các tập
 
-**Bảng 3.6.** Các tập dữ liệu và vai trò
+**Bảng 3.7.** Các tập dữ liệu và vai trò
 
 | Tập | Số câu | Thành phần | Vai trò |
 |---|---|---|---|
@@ -164,9 +206,9 @@ Loại ban đầu do chương trình gợi ý dựa trên từ khóa và việc 
 | Tập thăm dò v2 | 76 | Câu hỏi thật | Đã dùng để phân tích lỗi và sửa hệ thống, không dùng để kết luận |
 | Dữ liệu tinh chỉnh | 732 câu → 523 mẫu | Câu hỏi thật còn lại | Tinh chỉnh Qwen2.5-7B (mục 3.7) |
 
-75 câu kiểm tra và 60 câu phát triển được lấy ngẫu nhiên từ kho 871 câu với hạt giống cố định (20261103). Bảng 3.7 cho phân bố loại câu.
+75 câu kiểm tra và 60 câu phát triển được lấy ngẫu nhiên từ kho 871 câu với hạt giống cố định (20261103). Bảng 3.8 cho phân bố loại câu.
 
-**Bảng 3.7.** Phân bố loại câu ở tập kiểm tra và tập phát triển
+**Bảng 3.8.** Phân bố loại câu ở tập kiểm tra và tập phát triển
 
 | Loại | Tập kiểm tra (câu hỏi thật) | Câu tính toán soạn riêng | Tập phát triển |
 |---|---|---|---|
@@ -202,7 +244,7 @@ Nhóm nghiên cứu soạn đáp án tham chiếu với sự hỗ trợ của m�
 
 Vì bản nháp và lượt rà soát đầu do mô hình ngôn ngữ thực hiện, quy trình này có rủi ro: lỗi chung của hai mô hình có thể lọt qua, và giám khảo ở Chương 5 có thể ưu ái câu trả lời giống văn phong đáp án tham chiếu. Lượt duyệt của nhóm và việc chấm mù ở Chương 5 nhằm giảm rủi ro này, không loại bỏ được hoàn toàn.
 
-**Bảng 3.8.** Đoạn chuẩn ở các tập
+**Bảng 3.9.** Đoạn chuẩn ở các tập
 
 | Tập | Số câu có đoạn chuẩn | Số đoạn chuẩn trung bình mỗi câu |
 |---|---|---|
@@ -218,7 +260,7 @@ Vì bản nháp và lượt rà soát đầu do mô hình ngôn ngữ thực hi�
 
 Điểm quan trọng là đáp án được **tính độc lập** với mô-đun suy luận dựa trên luật: chương trình soạn câu tự cài lại phép tính từ điều khoản quy chế, không gọi mô-đun luật để lấy đáp án. Sau đó hai kết quả được đối chiếu; câu nào mô-đun luật trích sai tham số hoặc ra kết luận khác vẫn được giữ trong tập, và được tính là lỗi của mô-đun luật. Câu trích căn cứ của mỗi câu được kiểm tra là đoạn nguyên văn trong kho. Cả 40 câu đã được người duyệt.
 
-**Bảng 3.9.** Phân bố câu tính toán theo dạng
+**Bảng 3.10.** Phân bố câu tính toán theo dạng
 
 | Dạng | Căn cứ | Số câu |
 |---|---|---|
@@ -248,7 +290,7 @@ Tỉ lệ câu "một phần" và "không" cao cho thấy đặc điểm của c
 
 **Mẫu.** Sau khi thêm mẫu chỉ có đoạn nhiễu và giới hạn tổng số mẫu có đích là từ chối ở mức tối đa 15%, dữ liệu gồm 523 mẫu, chia theo câu hỏi thành 467 mẫu huấn luyện và 56 mẫu validation.
 
-**Bảng 3.10.** Thành phần dữ liệu tinh chỉnh
+**Bảng 3.11.** Thành phần dữ liệu tinh chỉnh
 
 | Loại mẫu | Huấn luyện | Validation |
 |---|---|---|
