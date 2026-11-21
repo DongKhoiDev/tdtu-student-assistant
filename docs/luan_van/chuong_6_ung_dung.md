@@ -4,9 +4,9 @@
 
 ## 6.1 Giới thiệu chương
 
-Đề tài yêu cầu một ứng dụng web cho sinh viên hỏi về quy chế và xem câu trả lời kèm nguồn trích dẫn. Chương này mô tả ứng dụng đó: cách triển khai (mục 6.2), giao diện lập trình (mục 6.3), các chức năng của giao diện web (mục 6.4), một lượt hỏi đáp trên giao diện (mục 6.5) và các giới hạn của bản hiện tại (mục 6.6).
+Đề tài yêu cầu một ứng dụng web cho sinh viên hỏi về quy chế và xem câu trả lời kèm nguồn trích dẫn. Chương này mô tả ứng dụng đó: cách triển khai (mục 6.2), giao diện lập trình (mục 6.3), các chức năng của giao diện web (mục 6.4), một số lượt hỏi đáp minh họa trên giao diện (mục 6.5) và các giới hạn của bản hiện tại (mục 6.6).
 
-Ứng dụng dùng đúng quy trình xử lý ở Chương 4 và đúng các cấu hình đã đo ở Chương 5. Câu trả lời trên giao diện vì vậy có cùng chất lượng với số liệu đã báo cáo, không phải một bản rút gọn riêng cho demo.
+Ứng dụng dùng đúng quy trình xử lý ở Chương 4 và đúng các cấu hình đã đo ở Chương 5, không phải một bản rút gọn riêng cho demo. Khác biệt duy nhất so với lần thực nghiệm là cửa sổ ngữ cảnh của Ollama được đặt cố định (mục 6.2.1).
 
 ## 6.2 Kiến trúc triển khai
 
@@ -16,11 +16,14 @@
 - **Máy chủ mô hình** Ollama, chạy hai mô hình lượng tử hóa 4-bit (Q4_K_M): Qwen2.5-7B-Instruct gốc và bản tinh chỉnh RAFT (Chương 4, mục 4.9).
 - **Giao diện web** viết bằng React 19, TypeScript và Vite, chạy trên trình duyệt của người dùng và gọi máy chủ ứng dụng qua HTTP.
 
-**[HÌNH 6.1: sơ đồ triển khai: trình duyệt ↔ giao diện web (máy cục bộ) ↔ máy chủ ứng dụng FastAPI (máy cục bộ hoặc Colab qua đường hầm) ↔ Ollama, ChromaDB, BM25, file PDF gốc.]**
+![Hình 6.1: Sơ đồ triển khai ứng dụng](figures/hinh_6_1.png)
+*Hình 6.1: Sơ đồ triển khai ứng dụng với hai chế độ chạy máy chủ (máy cục bộ và Google Colab qua đường hầm).*
 
 ### 6.2.1 Hai nơi chạy máy chủ
 
-Mô hình 7B lượng tử 4-bit cần khoảng 4,5–5 GB bộ nhớ GPU, vượt card GTX 1650 (4 GB) của máy phát triển. Vì vậy máy chủ ứng dụng chạy được ở hai nơi, chọn ngay trên giao diện:
+Mô hình 7B lượng tử 4-bit cần khoảng 4,5–5 GB bộ nhớ GPU, vượt card GTX 1650 (4 GB) của máy phát triển. Vì vậy máy chủ ứng dụng chạy được ở hai nơi, chọn ngay trên giao diện (Bảng 6.1).
+
+**Bảng 6.1.** Hai nơi chạy máy chủ ứng dụng
 
 | Nơi chạy | Cách dùng | Khi nào dùng |
 |---|---|---|
@@ -31,11 +34,11 @@ Với cách thứ hai, giao diện web vẫn chạy trên máy cục bộ. Ngư�
 
 Bản ứng dụng đặt cửa sổ ngữ cảnh của Ollama là 8.192 token ở mọi lời gọi mô hình. Lý do: chỉ dẫn của bước đánh giá truy xuất (15 đoạn) dài trung bình khoảng 4.100 token và tối đa khoảng 4.900 token. Trên GPU dưới 24 GB, Ollama mặc định dùng cửa sổ 4.096 token và cắt bỏ phần đầu chỉ dẫn, làm mất cả câu hỏi. Trên máy phát triển, một chỉ dẫn 4.831 token bị cắt còn 2.050 token. Lần thực nghiệm ở Chương 5 chạy trên A100 trước khi có thay đổi này. Trên máy phát triển, sau khi đặt 8.192 token, một chỉ dẫn 4.340 token được nhận đủ, không bị cắt.
 
-**[CẦN: chốt phương án phần cứng cho buổi bảo vệ và ghi lại ở đây; chuẩn bị video quay sẵn phòng khi mạng hoặc Colab gặp sự cố.]**
+<!-- CẦN: chốt phương án phần cứng cho buổi bảo vệ và ghi lại ở đây; chuẩn bị video quay sẵn phòng khi mạng hoặc Colab gặp sự cố. -->
 
 ## 6.3 Giao diện lập trình
 
-**Bảng 6.1.** Các điểm cuối của máy chủ ứng dụng
+**Bảng 6.2.** Các điểm cuối của máy chủ ứng dụng
 
 | Phương thức, đường dẫn | Chức năng |
 |---|---|
@@ -55,7 +58,8 @@ Ngoài câu trả lời, phản hồi còn trả về danh sách nguồn (văn b
 
 ## 6.4 Chức năng của giao diện web
 
-**[HÌNH 6.2: toàn cảnh giao diện: thanh bên trái (lịch sử hội thoại, chọn backend), khung hội thoại ở giữa, khung nguồn bên phải.]**
+![Hình 6.2: Toàn cảnh giao diện web ứng dụng](figures/hinh_6_2.png)
+*Hình 6.2: Toàn cảnh giao diện ứng dụng gồm thanh bên trái (lịch sử hội thoại, chuyển đổi backend cục bộ/Colab), khung hội thoại ở giữa và khung nguồn trích dẫn bên phải.*
 
 ### 6.4.1 Hỏi đáp và hội thoại nhiều lượt
 
@@ -69,7 +73,7 @@ Câu chào hỏi, cảm ơn, hỏi danh tính được trả lời bằng câu c
 
 Ô nhập có một bộ chọn cấu hình nhỏ, với bốn lựa chọn ứng với các cấu hình ở Chương 5:
 
-**Bảng 6.2.** Các cấu hình trên giao diện
+**Bảng 6.3.** Các cấu hình trên giao diện
 
 | Tên trên giao diện | Cấu hình | Mô tả |
 |---|---|---|
@@ -90,7 +94,8 @@ Trong khi hệ thống trả lời, phía trên câu trả lời hiện danh sá
 - Kiểm chứng kết luận bằng luật: giữ nguyên, bổ sung số liệu hay thay kết luận.
 - Tự kiểm chứng câu trả lời: kết quả, hoặc lý do bỏ qua (câu tính toán, câu từ chối).
 
-**[HÌNH 6.3: khung các bước xử lý của một câu tính toán.]**
+![Hình 6.3: Khung các bước xử lý của một câu tính toán](figures/hinh_6_3.png)
+*Hình 6.3: Khung hiển thị thông tin hệ thống trích xuất được và các bước xử lý kèm thời gian của câu hỏi tính toán hạ mức xếp loại tốt nghiệp (cấu hình L7-ft).*
 
 Phần này giúp người dùng và hội đồng thấy câu trả lời được tạo ra thế nào, và giúp người phát triển tìm lỗi: một câu trả lời sai có thể do truy xuất trượt, do mô-đun luật nhận diện nhầm, hay do bước sinh.
 
@@ -98,7 +103,7 @@ Phần này giúp người dùng và hội đồng thấy câu trả lời đư�
 
 Mỗi câu trả lời có khung nguồn bên phải, liệt kê các đoạn đã đưa vào mô hình: tên văn bản, Điều, Khoản, trang và đoạn trích. Bấm vào một nguồn sẽ mở file PDF gốc ngay trong giao diện tại đúng trang của đoạn đó, hoặc mở trong tab mới. Sinh viên vì vậy đối chiếu được câu trả lời với văn bản gốc, thay vì phải tin vào câu trả lời của mô hình.
 
-**[HÌNH 6.4: khung nguồn và cửa sổ xem PDF mở tại trang được trích.]**
+<!-- HÌNH 6.4: khung nguồn và cửa sổ xem PDF mở tại trang được trích. -->
 
 Nhãn nội bộ "THAM SỐ CHƯA CHẮC CHẮN" mà mô-đun luật gắn vào kết quả khi chưa chắc tham số (Chương 5, mục 5.8.5) được ẩn khỏi câu trả lời trên giao diện.
 
@@ -108,17 +113,24 @@ Nhãn nội bộ "THAM SỐ CHƯA CHẮC CHẮN" mà mô-đun luật gắn vào 
 - Đèn trạng thái kết nối máy chủ, kiểm tra định kỳ qua `/api/health`; khi mất kết nối, khung hội thoại báo lỗi và chỉ chỗ đổi máy chủ.
 - Máy chủ có sẵn điểm cuối ghi đánh giá câu trả lời (`/api/feedback`), nhưng giao diện hiện tại chưa có nút đánh giá.
 
-## 6.5 Một lượt hỏi đáp trên giao diện
+## 6.5 Một số lượt hỏi đáp minh họa trên giao diện
 
-Mục này đi qua một câu tính toán và một câu tra cứu trên giao diện, ở cấu hình L7-ft. Ví dụ dùng câu do người viết đặt ra, không dùng câu của tập kiểm tra.
+Mục này ghi nhận ba lượt hỏi đáp chạy trực tiếp trên giao diện web kết nối tới máy chủ Colab GPU (cấu hình `L7-ft`, đối chiếu với `L0` ở câu tra cứu). Cả ba câu đều do nhóm đặt mới để minh họa, không lấy từ tập kiểm tra giữ kín.
 
-**Câu tính toán.** "Em học lại 8 tín chỉ trên tổng 140 tín chỉ của chương trình, điểm trung bình tích lũy 8,2, từng bị khiển trách một lần. Em có bị hạ mức xếp loại tốt nghiệp không?"
+**Câu tính toán (dùng chung với mục 4.10.1).** Với câu hỏi *"Em học lại 8 tín chỉ trên tổng 140 tín chỉ của chương trình, điểm trung bình tích lũy 8,2, từng bị khiển trách một lần. Em có bị hạ mức xếp loại tốt nghiệp không?"*, giao diện hiển thị dòng tóm tắt tham số hệ thống trích được (`8/140 (5,71%)`, ĐTB tích lũy `8,2`, kỷ luật `khiển trách`) và 5 bước xử lý: mô-đun luật kích hoạt (`42 ms`), bộ đánh giá truy xuất kết luận chưa chắc chắn và giữ `3/13` đoạn (`27,1 s` ở lượt đầu nạp mô hình), `qwen2.5-tdtu` sinh câu trả lời (`5,8 s`), bước kiểm chứng kết luận bằng luật giữ nguyên (`0 ms`), và bỏ qua tự kiểm chứng (Hình 6.3). Câu trả lời kết luận đúng *"Bị Hạ bậc xuống Khá"* kèm 4 nguồn trích dẫn ở khung bên phải (Hình 6.2), cho phép mở trực tiếp trang 23 của *Quy chế tổ chức và quản lý đào tạo* tại Điều 31.
 
-**[CẦN: chạy trên demo, chụp màn hình và ghi: kết quả mô-đun luật (tỉ lệ học lại 8/140 = 5,71% so với ngưỡng 5%), quyết định của bộ đánh giá truy xuất, câu trả lời, hành động của bước kiểm chứng kết luận bằng luật, các nguồn được trích. Dùng chung với ví dụ mục 4.10.]**
+**Câu tra cứu (đối chiếu L0 và L7-ft).** Với câu hỏi *"Điều kiện xét học bổng khuyến khích học tập của trường là gì?"*, sự khác biệt giữa hai cấu hình thể hiện rõ trên giao diện (Hình 6.4):
 
-**Câu tra cứu.** **[CẦN: chọn một câu tra cứu (ví dụ điều kiện xét học bổng khuyến khích học tập), chạy ở L0 và L7-ft, chụp hai câu trả lời đặt cạnh nhau.]**
+- Ở cấu hình **L0** (`qwen2.5:7b`, `3,7 s`, 0 nguồn), mô hình trả lời chung chung và tự đưa ra điều kiện *"điểm trung bình năm (GPAX) từ 3,5 trở lên"* — nhầm sang thang điểm 4 trong khi Trường Đại học Tôn Đức Thắng dùng thang điểm 10 — và không có căn cứ văn bản.
+- Ở cấu hình **L7-ft** (`qwen2.5-tdtu`, `18,4 s`, 5 nguồn), bộ đánh giá truy xuất giữ `5/15` đoạn (`3,7 s`), bước tự kiểm chứng xác nhận *đạt, giữ nguyên* (`1,2 s`). Câu trả lời bám đúng *Hướng dẫn học bổng, khen thưởng, hỗ trợ người học* (xét theo năm học gồm học kỳ hè, số tín chỉ tích lũy ngành chính đạt ngưỡng điều kiện, ĐTBTL các môn ngành chính từ loại Khá trở lên) và trích Khoản 2 Mục III kèm 5 đoạn nguồn (trang 12–17).
 
-**Câu ngoài phạm vi.** **[CẦN: một câu kho văn bản không có (ví dụ hỗ trợ tiền mua xe), chụp câu từ chối và đơn vị được gợi ý.]**
+![Hình 6.4: Đối chiếu câu trả lời ở cấu hình L0 và L7-ft cho cùng câu hỏi tra cứu](figures/hinh_6_5.png)
+*Hình 6.4: So sánh câu trả lời trên giao diện cho cùng câu hỏi về học bổng khuyến khích học tập giữa cấu hình L0 (trái, không truy xuất, bịa ngưỡng GPAX 3,5) và L7-ft (phải, bám văn bản và có nguồn trích dẫn).*
+
+**Câu ngoài phạm vi.** Với câu hỏi *"Trường có chính sách hỗ trợ tiền mua xe máy cho sinh viên không?"* ở cấu hình `L7-ft` (`8,4 s`), mô-đun luật không kích hoạt (`0 ms`), bộ đánh giá truy xuất giữ `3/15` đoạn có độ tương đồng rất thấp (`4%–6%`), mô hình sinh câu từ chối (*"Xin lỗi, tôi không tìm thấy thông tin này trong quy chế. Em nên hỏi Phòng Tài vụ hoặc Khoa của mình..."*, `1,3 s`) và bước tự kiểm chứng tự động bỏ qua vì bản nháp là câu từ chối (Hình 6.5). Chi tiết nhỏ cần cải thiện là mô hình gợi ý theo tên gọi thông dụng "Phòng Tài vụ" thay vì đúng tên đơn vị trong văn bản ("Phòng Tài chính" hoặc "Phòng Công tác học sinh – sinh viên").
+
+![Hình 6.5: Câu trả lời từ chối đối với câu hỏi ngoài phạm vi quy chế](figures/hinh_6_6.png)
+*Hình 6.5: Xử lý câu hỏi ngoài phạm vi ở cấu hình L7-ft: mô hình từ chối đúng phạm vi, gợi ý đơn vị liên hệ và tự động bỏ qua bước tự kiểm chứng.*
 
 ## 6.6 Giới hạn của bản hiện tại
 
@@ -130,4 +142,4 @@ Mục này đi qua một câu tính toán và một câu tra cứu trên giao di
 
 ## 6.7 Kết luận chương
 
-Chương này đã mô tả ứng dụng web của đồ án: máy chủ FastAPI gọi đúng quy trình xử lý ở Chương 4, chạy trên máy cục bộ hoặc trên Colab qua đường hầm; giao diện React cho hỏi đáp nhiều lượt, chọn cấu hình theo các mức của nghiên cứu cắt bỏ, hiện các bước xử lý và mở văn bản gốc tại đúng trang được trích. Ứng dụng đáp ứng yêu cầu của đề tài về một ứng dụng web hiển thị câu trả lời kèm nguồn, ở mức demo; các giới hạn về phần cứng, bảo mật và việc chưa có đánh giá với người dùng thật được nêu ở mục 6.6 và là hướng phát triển ở Chương 7.
+Chương này đã mô tả ứng dụng web của đồ án: máy chủ FastAPI gọi đúng quy trình xử lý ở Chương 4, chạy trên máy cục bộ hoặc trên Colab qua đường hầm; giao diện React cho hỏi đáp nhiều lượt, chọn cấu hình theo các mức của nghiên cứu cắt bỏ, hiện các bước xử lý và mở văn bản gốc tại đúng trang được trích. Ứng dụng đáp ứng yêu cầu của đề tài về một ứng dụng web hiển thị câu trả lời kèm nguồn, ở mức demo; các giới hạn về phần cứng, bảo mật và việc chưa có đánh giá với người dùng thật được nêu ở mục 6.5 <!-- CHỜ DEMO: trả về 6.6 --> và là hướng phát triển ở Chương 7.

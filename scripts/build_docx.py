@@ -1,0 +1,873 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+r"""
+Script tạo file Word luận văn từ các file Markdown theo mẫu định dạng của Đại học Tôn Đức Thắng (TDTU).
+- Không dùng Pandoc, sử dụng python-docx và Microsoft Word COM automation.
+- Giữ nguyên cấu trúc bìa, logo, font, lề, header/footer từ template gốc.
+- Tự động cập nhật Mục lục (TOC), Danh mục hình vẽ (TOC \c "Hình"), Danh mục bảng biểu (TOC \c "Bảng") và xuất PDF.
+"""
+
+import os
+import sys
+import re
+import subprocess
+import tempfile
+import docx
+from docx.shared import Pt, Inches, Cm
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+
+# Đường dẫn thư mục
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_DIR = os.path.dirname(SCRIPT_DIR)
+BASE_DIR = os.path.dirname(os.path.dirname(REPO_DIR))
+
+DOCS_DIR = os.path.join(REPO_DIR, "docs")
+LUAN_VAN_DIR = os.path.join(DOCS_DIR, "luan_van")
+TEMPLATE_PATH = os.path.join(DOCS_DIR, "ĐỒ ÁN TỐT NGHIỆP FILE CHÍNH.docx")
+# Tên file kèm số phiên bản tự tăng và ngày dựng, ví dụ Luan_van_v3_2026-11-16.docx
+import datetime as _dt, re as _re
+def _next_version():
+    nums = [int(m.group(1)) for f in os.listdir(os.path.join(BASE_DIR, "word"))
+            if (m := _re.match(r"Luan_van_v(\d+)_.*\.docx$", f))]
+    return max(nums, default=0) + 1
+VERSION_NAME = f"Luan_van_v{_next_version()}_{_dt.date.today().isoformat()}"
+OUTPUT_DOCX = os.path.join(BASE_DIR, "word", VERSION_NAME + ".docx")
+OUTPUT_PDF = os.path.join(BASE_DIR, "word", VERSION_NAME + ".pdf")
+
+FIGURE_DIRS = [
+    os.path.join(LUAN_VAN_DIR, "figures"),
+    os.path.join(DOCS_DIR, "figures"),
+    LUAN_VAN_DIR,
+    DOCS_DIR
+]
+
+
+def find_image_file(rel_path):
+    """Tìm đường dẫn tuyệt đối của ảnh trong các thư mục hình ảnh."""
+    filename = os.path.basename(rel_path)
+    for d in FIGURE_DIRS:
+        p = os.path.join(d, filename)
+        if os.path.exists(p):
+            return p
+        p_sub = os.path.join(d, rel_path)
+        if os.path.exists(p_sub):
+            return p_sub
+    return None
+
+
+def tokenize_inline(text):
+    """Phân tích các định dạng inline markdown: code, bold, italic, bold_italic."""
+    pattern = re.compile(r'(`[^`]+`|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*)')
+    tokens = []
+    last_end = 0
+    for m in pattern.finditer(text):
+        start, end = m.span()
+        if start > last_end:
+            tokens.append(('text', text[last_end:start]))
+        matched = m.group(0)
+        if matched.startswith('`') and matched.endswith('`'):
+            tokens.append(('code', matched[1:-1]))
+        elif matched.startswith('***') and matched.endswith('***'):
+            tokens.append(('bold_italic', matched[3:-3]))
+        elif matched.startswith('**') and matched.endswith('**'):
+            tokens.append(('bold', matched[2:-2]))
+        elif matched.startswith('*') and matched.endswith('*'):
+            tokens.append(('italic', matched[1:-1]))
+        last_end = end
+        
+    if last_end < len(text):
+        tokens.append(('text', text[last_end:]))
+    return tokens
+
+
+# ---------------------------------------------------------------------------
+# Công thức LaTeX ($...$, $$...$$) -> phương trình Word (OMML).
+# Pandoc chỉ dùng để dịch công thức, file Word vẫn do script này dựng.
+# ---------------------------------------------------------------------------
+PANDOC_EXE = os.path.join(BASE_DIR, "tools", "pandoc.exe")
+# code trong `...` được giữ nguyên (nhóm 1); $$...$$ (nhóm 2); $...$ (nhóm 3)
+MATH_SPLIT = re.compile(r'(`[^`]+`)|(\$\$.+?\$\$)|(?<![\\$])(\$[^$\n]+?\$)')
+_MATH_CACHE = {}
+
+
+def strip_html_comments(text):
+    """Bỏ ghi chú ẩn <!-- ... --> (việc còn phải làm, mục chờ demo) khỏi bản Word."""
+    text = re.sub(r"[ \t]*<!--.*?-->", "", text, flags=re.S)
+    return re.sub(r"[ \t]+\n", "\n", text)
+
+
+def prepare_math(md_texts):
+    """Dịch một lượt mọi công thức trong các file md sang OMML, lưu vào _MATH_CACHE."""
+    import copy, zipfile
+    snippets = []
+    for t in md_texts:
+        for m in MATH_SPLIT.finditer(t):
+            s = m.group(2) or m.group(3)
+            if s and s not in snippets:
+                snippets.append(s)
+    if not snippets:
+        return
+    if not os.path.exists(PANDOC_EXE):
+        print(f"[CẢNH BÁO] Không thấy {PANDOC_EXE}; công thức sẽ giữ dạng LaTeX.")
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        md_path = os.path.join(tmp, "math.md")
+        out_path = os.path.join(tmp, "math.docx")
+        with open(md_path, "w", encoding="utf-8") as f:
+            f.write("\n\n".join(snippets) + "\n")
+        subprocess.run([PANDOC_EXE, md_path, "-f", "markdown", "-t", "docx", "-o", out_path], check=True)
+        from lxml import etree
+        root = etree.fromstring(zipfile.ZipFile(out_path).read("word/document.xml"))
+    paras = root.find(qn("w:body")).findall(qn("w:p"))
+    if len(paras) != len(snippets):
+        print(f"[CẢNH BÁO] Pandoc trả {len(paras)} đoạn cho {len(snippets)} công thức; bỏ qua phần công thức.")
+        return
+    m_ns = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+    for s, p in zip(snippets, paras):
+        el = p.find(f"{{{m_ns}}}oMathPara")
+        if el is None:
+            el = p.find(f"{{{m_ns}}}oMath")
+        if el is not None:
+            _MATH_CACHE[s] = el
+    print(f"Đã dịch {len(_MATH_CACHE)}/{len(snippets)} công thức sang phương trình Word.")
+
+
+def add_formatted_runs(paragraph, text, base_font_size=None, is_bold=False):
+    """Như _add_formatted_runs_plain, nhưng chèn công thức LaTeX dưới dạng phương trình Word."""
+    import copy
+    pos = 0
+    for m in MATH_SPLIT.finditer(text):
+        s = m.group(2) or m.group(3)
+        if not s or s not in _MATH_CACHE:
+            continue
+        if m.start() > pos:
+            _add_formatted_runs_plain(paragraph, text[pos:m.start()], base_font_size, is_bold)
+        paragraph._p.append(copy.deepcopy(_MATH_CACHE[s]))
+        if m.group(2):
+            paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            paragraph.paragraph_format.first_line_indent = Pt(0)
+        pos = m.end()
+    if pos < len(text):
+        _add_formatted_runs_plain(paragraph, text[pos:], base_font_size, is_bold)
+
+
+def _add_formatted_runs_plain(paragraph, text, base_font_size=None, is_bold=False):
+    """Thêm runs vào paragraph với định dạng font, bold, italic, code Consolas."""
+    tokens = tokenize_inline(text)
+    for kind, val in tokens:
+        r = paragraph.add_run(val)
+        if base_font_size:
+            r.font.size = base_font_size
+        if is_bold:
+            r.bold = True
+            
+        if kind == 'bold':
+            r.bold = True
+        elif kind == 'italic':
+            r.italic = True
+        elif kind == 'bold_italic':
+            r.bold = True
+            r.italic = True
+        elif kind == 'code':
+            r.font.name = 'Consolas'
+            rPr = r._r.get_or_add_rPr()
+            rFonts = rPr.get_or_add_rFonts()
+            rFonts.set(qn('w:ascii'), 'Consolas')
+            rFonts.set(qn('w:hAnsi'), 'Consolas')
+            r.font.size = Pt(11)
+
+
+def disable_numbering(paragraph, ilvl=0):
+    """Tắt đánh số heading (numId=0) để mục vẫn hiển thị trong TOC nhưng không có tiền tố số."""
+    pPr = paragraph._p.get_or_add_pPr()
+    numPr = pPr.find(qn('w:numPr'))
+    if numPr is None:
+        numPr = OxmlElement('w:numPr')
+        pPr.append(numPr)
+    else:
+        numPr.clear()
+    
+    ilvl_el = OxmlElement('w:ilvl')
+    ilvl_el.set(qn('w:val'), str(ilvl))
+    numPr.append(ilvl_el)
+    
+    numId_el = OxmlElement('w:numId')
+    numId_el.set(qn('w:val'), '0')
+    numPr.append(numId_el)
+
+
+def set_list_numbering(paragraph, num_id=34, ilvl=0):
+    """Gán định dạng danh sách (bullet hoặc numbered) qua numPr."""
+    pPr = paragraph._p.get_or_add_pPr()
+    numPr = pPr.find(qn('w:numPr'))
+    if numPr is None:
+        numPr = OxmlElement('w:numPr')
+        pPr.append(numPr)
+    else:
+        numPr.clear()
+        
+    ilvl_el = OxmlElement('w:ilvl')
+    ilvl_el.set(qn('w:val'), str(ilvl))
+    numPr.append(ilvl_el)
+    
+    numId_el = OxmlElement('w:numId')
+    numId_el.set(qn('w:val'), str(num_id))
+    numPr.append(numId_el)
+
+
+def create_numbered_list_instance(doc, abstract_num_id=20):
+    """Tạo instance numbering mới để mỗi danh sách có số thứ tự tự động bắt đầu lại từ 1."""
+    numbering_part = doc.part.numbering_part
+    root = numbering_part._element
+    ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+    max_id = 0
+    for num in root.findall(f'{{{ns}}}num'):
+        nid = int(num.attrib.get(f'{{{ns}}}numId', 0))
+        if nid > max_id:
+            max_id = nid
+    new_id = max_id + 1
+    new_num = OxmlElement('w:num')
+    new_num.set(qn('w:numId'), str(new_id))
+    abs_ref = OxmlElement('w:abstractNumId')
+    abs_ref.set(qn('w:val'), str(abstract_num_id))
+    new_num.append(abs_ref)
+    # Cùng abstractNum thì Word đánh số nối tiếp; startOverride buộc danh sách mới bắt đầu lại từ 1
+    for lvl in range(2):
+        ov = OxmlElement('w:lvlOverride')
+        ov.set(qn('w:ilvl'), str(lvl))
+        so = OxmlElement('w:startOverride')
+        so.set(qn('w:val'), '1')
+        ov.append(so)
+        new_num.append(ov)
+    root.append(new_num)
+    return new_id
+
+
+def add_caption_seq(paragraph, prefix, text, default_ch="1", default_num="1"):
+    r"""Tạo chú thích hình hoặc bảng chứa field STYLEREF 1 \s và SEQ để tự động đánh số và lập danh mục."""
+    paragraph.style = 'Caption'
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    
+    paragraph.add_run(prefix + " ")
+    
+    fld1 = OxmlElement('w:fldSimple')
+    fld1.set(qn('w:instr'), ' STYLEREF 1 \\s ')
+    r_fld1 = OxmlElement('w:r')
+    rPr1 = OxmlElement('w:rPr')
+    rPr1.append(OxmlElement('w:noProof'))
+    r_fld1.append(rPr1)
+    t_fld1 = OxmlElement('w:t')
+    t_fld1.text = str(default_ch)
+    r_fld1.append(t_fld1)
+    fld1.append(r_fld1)
+    paragraph._p.append(fld1)
+    
+    paragraph.add_run(".")
+    
+    fld2 = OxmlElement('w:fldSimple')
+    fld2.set(qn('w:instr'), f' SEQ {prefix} \\* ARABIC \\s 1 ')
+    r_fld2 = OxmlElement('w:r')
+    rPr2 = OxmlElement('w:rPr')
+    rPr2.append(OxmlElement('w:noProof'))
+    r_fld2.append(rPr2)
+    t_fld2 = OxmlElement('w:t')
+    t_fld2.text = str(default_num)
+    r_fld2.append(t_fld2)
+    fld2.append(r_fld2)
+    paragraph._p.append(fld2)
+    
+    paragraph.add_run(": ")
+    add_formatted_runs(paragraph, text)
+
+
+def parse_markdown_table(lines):
+    """Phân tích các dòng markdown table thành danh sách các hàng dữ liệu."""
+    rows = []
+    for l in lines:
+        line = l.strip()
+        if not line.startswith('|') or not line.endswith('|'):
+            continue
+        cells = [c.strip() for c in line.split('|')[1:-1]]
+        if all(re.match(r'^:?-+:?$', c) for c in cells):
+            continue
+        rows.append(cells)
+    return rows
+
+
+def build_thesis_docx():
+    """Xây dựng tài liệu Word hoàn chỉnh từ file template và các file Markdown."""
+    print(f"[1/3] Đang nạp template: {TEMPLATE_PATH}")
+    if not os.path.exists(TEMPLATE_PATH):
+        raise FileNotFoundError(f"Không tìm thấy template: {TEMPLATE_PATH}")
+
+    doc = docx.Document(TEMPLATE_PATH)
+    
+    # Thiết lập dot leader cho style 'table of figures'
+    tof_style = doc.styles['table of figures']
+    pPr = tof_style._element.get_or_add_pPr()
+    tabs = pPr.find(qn('w:tabs'))
+    if tabs is None:
+        tabs = OxmlElement('w:tabs')
+        pPr.append(tabs)
+    else:
+        tabs.clear()
+    tab = OxmlElement('w:tab')
+    tab.set(qn('w:val'), 'right')
+    tab.set(qn('w:leader'), 'dot')
+    tab.set(qn('w:pos'), '9111')
+    tabs.append(tab)
+    
+    body = doc._body._body
+    body_elements = list(body)
+    
+    p93 = body_elements[93]
+    p140 = body_elements[140]
+    p157 = body_elements[157]
+    p158 = body_elements[158]
+    p177 = body_elements[177]
+    
+    # 1. Xóa nội dung thân cũ (phần tử 178 đến 595), giữ lại sectPr cuối body
+    print("Xóa nội dung thân cũ...")
+    for el in body_elements[178:596]:
+        body.remove(el)
+        
+    # 2. Thiết lập DANH MỤC HÌNH VẼ và DANH MỤC BẢNG BIỂU
+    print("Thiết lập danh mục hình và bảng...")
+    for el in body_elements[141:157]:
+        body.remove(el)
+        
+    p_tof_hinh = OxmlElement('w:p')
+    pPr_h = OxmlElement('w:pPr')
+    pStyle_h = OxmlElement('w:pStyle')
+    pStyle_h.set(qn('w:val'), 'TableofFigures')
+    pPr_h.append(pStyle_h)
+    p_tof_hinh.append(pPr_h)
+    
+    r1 = OxmlElement('w:r')
+    f1 = OxmlElement('w:fldChar')
+    f1.set(qn('w:fldCharType'), 'begin')
+    r1.append(f1)
+    p_tof_hinh.append(r1)
+    
+    r2 = OxmlElement('w:r')
+    instr = OxmlElement('w:instrText')
+    instr.set(qn('xml:space'), 'preserve')
+    instr.text = ' TOC \\h \\z \\c "Hình" '
+    r2.append(instr)
+    p_tof_hinh.append(r2)
+    
+    r3 = OxmlElement('w:r')
+    f2 = OxmlElement('w:fldChar')
+    f2.set(qn('w:fldCharType'), 'separate')
+    r3.append(f2)
+    p_tof_hinh.append(r3)
+    
+    r4 = OxmlElement('w:r')
+    f3 = OxmlElement('w:fldChar')
+    f3.set(qn('w:fldCharType'), 'end')
+    r4.append(f3)
+    p_tof_hinh.append(r4)
+    
+    p140.addnext(p_tof_hinh)
+    
+    for el in body_elements[159:177]:
+        body.remove(el)
+        
+    p_tof_bang = OxmlElement('w:p')
+    pPr_b = OxmlElement('w:pPr')
+    pStyle_b = OxmlElement('w:pStyle')
+    pStyle_b.set(qn('w:val'), 'TableofFigures')
+    pPr_b.append(pStyle_b)
+    p_tof_bang.append(pPr_b)
+    
+    r1 = OxmlElement('w:r')
+    f1 = OxmlElement('w:fldChar')
+    f1.set(qn('w:fldCharType'), 'begin')
+    r1.append(f1)
+    p_tof_bang.append(r1)
+    
+    r2 = OxmlElement('w:r')
+    instr = OxmlElement('w:instrText')
+    instr.set(qn('xml:space'), 'preserve')
+    instr.text = ' TOC \\h \\z \\c "Bảng" '
+    r2.append(instr)
+    p_tof_bang.append(r2)
+    
+    r3 = OxmlElement('w:r')
+    f2 = OxmlElement('w:fldChar')
+    f2.set(qn('w:fldCharType'), 'separate')
+    r3.append(f2)
+    p_tof_bang.append(r3)
+    
+    r4 = OxmlElement('w:r')
+    f3 = OxmlElement('w:fldChar')
+    f3.set(qn('w:fldCharType'), 'end')
+    r4.append(f3)
+    p_tof_bang.append(r4)
+    
+    p158.addnext(p_tof_bang)
+    
+    # Dịch trước mọi công thức LaTeX sang phương trình Word
+    import glob
+    prepare_math([strip_html_comments(open(f, encoding='utf-8').read()) for f in glob.glob(os.path.join(LUAN_VAN_DIR, "*.md"))])
+
+    # 3. Thay tóm tắt cũ (71..92) bằng tom_tat.md theo đúng thứ tự
+    print("Nạp nội dung tom_tat.md...")
+    for el in body_elements[71:93]:
+        body.remove(el)
+        
+    tom_tat_path = os.path.join(LUAN_VAN_DIR, "tom_tat.md")
+    with open(tom_tat_path, 'r', encoding='utf-8') as f:
+        tt_content = strip_html_comments(f.read())
+        
+    tt_parts = tt_content.split('---')
+    
+    def create_p_elem(doc, style_name, text="", is_bullet=False, num_id=34):
+        p = doc.add_paragraph(style=style_name)
+        if text:
+            add_formatted_runs(p, text)
+        if is_bullet:
+            set_list_numbering(p, num_id=num_id, ilvl=0)
+        p_el = p._p
+        body.remove(p_el)
+        return p_el
+
+    def create_page_break_elem(doc):
+        p = doc.add_paragraph()
+        r = p.add_run()
+        r.add_break(docx.enum.text.WD_BREAK.PAGE)
+        p_el = p._p
+        body.remove(p_el)
+        return p_el
+
+    tt_elements_to_insert = []
+    
+    # Phần 1: TÓM TẮT
+    p_title1 = create_p_elem(doc, 'Tiêu đề các trang mở đầu', 'TÓM TẮT')
+    tt_elements_to_insert.append(p_title1)
+    
+    for line in tt_parts[0].splitlines():
+        line_s = line.strip()
+        if not line_s or line_s.startswith('#'):
+            continue
+        if line_s.startswith('- '):
+            p_b = create_p_elem(doc, 'Nội dung văn bản', line_s[2:], is_bullet=True, num_id=34)
+            tt_elements_to_insert.append(p_b)
+        else:
+            p_t = create_p_elem(doc, 'Nội dung văn bản', line_s)
+            tt_elements_to_insert.append(p_t)
+            
+    # Ngắt trang giữa TÓM TẮT và ABSTRACT
+    tt_elements_to_insert.append(create_page_break_elem(doc))
+    
+    # Phần 2: ABSTRACT
+    if len(tt_parts) > 1:
+        p_title2 = create_p_elem(doc, 'Tiêu đề các trang mở đầu', 'ABSTRACT')
+        tt_elements_to_insert.append(p_title2)
+        for line in tt_parts[1].splitlines():
+            line_s = line.strip()
+            if not line_s or line_s.startswith('#'):
+                continue
+            if line_s.startswith('- '):
+                p_b = create_p_elem(doc, 'Nội dung văn bản', line_s[2:], is_bullet=True, num_id=34)
+                tt_elements_to_insert.append(p_b)
+            else:
+                p_t = create_p_elem(doc, 'Nội dung văn bản', line_s)
+                tt_elements_to_insert.append(p_t)
+                
+    for elem in tt_elements_to_insert:
+        p93.addprevious(elem)
+        
+    # 4. Đọc và chèn các chương, tài liệu tham khảo và phụ lục
+    chapter_files = [
+        'chuong_1_gioi_thieu.md',
+        'chuong_2_co_so.md',
+        'chuong_3_du_lieu.md',
+        'chuong_4_phuong_phap.md',
+        'chuong_5_thuc_nghiem.md',
+        'chuong_6_ung_dung.md',
+        'chuong_7_ket_luan.md',
+        'tai_lieu_tham_khao.md',
+        'phu_luc_van_ban.md',
+    ]
+    
+    table_caption_pattern = re.compile(r'^\*{0,2}Bảng\s+(\d+)\.(\d+)[\.:\s*]+(.*?)\*{0,2}$')
+    appendix_table_caption_pattern = re.compile(r'^\*{0,2}(Bảng\s+[A-Z]\.\d+\.?)\*{0,2}\s*(.*)$')
+    
+    # Trích dẫn IEEE: .md giữ dạng tác giả–năm, bản Word đổi sang [số] theo thứ tự xuất hiện
+    sys.path.insert(0, SCRIPT_DIR)
+    from ieee_citations import IEEECitations
+    citations = IEEECitations(os.path.join(LUAN_VAN_DIR, "tai_lieu_ieee.json"))
+
+    print("[2/3] Đang phân tích và chèn các chương Markdown...")
+    for ch_idx, fname in enumerate(chapter_files):
+        fpath = os.path.join(LUAN_VAN_DIR, fname)
+        print(f"  -> Xử lý: {fname}")
+        with open(fpath, 'r', encoding='utf-8') as f:
+            md_text = strip_html_comments(f.read())
+
+        is_references = (fname == 'tai_lieu_tham_khao.md')
+        is_appendix = fname.startswith('phu_luc_')
+        if is_references:
+            # Danh mục sinh từ tai_lieu_ieee.json, chỉ gồm tài liệu đã được trích, xếp theo số IEEE
+            md_text = citations.references_markdown()
+            if citations.unmatched:
+                print(f"  [Cảnh báo] Trích dẫn không khớp danh mục: {citations.unmatched}")
+            if citations.uncited():
+                print(f"  [Cảnh báo] Tài liệu chưa được trích: {citations.uncited()}")
+        else:
+            md_text = citations.convert(md_text)
+        lines = md_text.splitlines(keepends=True)
+        
+        # Ngắt trang trước mỗi chương (từ chương 2 trở đi và tài liệu tham khảo)
+        if ch_idx > 0:
+            doc.add_page_break()
+            
+        in_draft_quote = False
+        current_list_num_id = None
+        
+        i = 0
+        n_lines = len(lines)
+        while i < n_lines:
+            raw_line = lines[i]
+            line_s = raw_line.strip()
+            
+            # Bỏ qua dòng trống
+            if not line_s:
+                current_list_num_id = None
+                i += 1
+                continue
+                
+            # Bỏ qua khối ghi chú đầu chương '> Bản nháp...'
+            if line_s.startswith('> Bản nháp') or line_s.startswith('>Bản nháp'):
+                in_draft_quote = True
+                i += 1
+                continue
+            if in_draft_quote:
+                if line_s.startswith('>'):
+                    i += 1
+                    continue
+                else:
+                    in_draft_quote = False
+                    
+            # Kiểm tra tiêu đề bảng đặt trước bảng
+            m_tbl_cap = table_caption_pattern.match(line_s)
+            m_app_cap = appendix_table_caption_pattern.match(line_s) if is_appendix else None
+            if m_tbl_cap or m_app_cap:
+                next_is_tbl = False
+                for check_i in range(i+1, min(n_lines, i+4)):
+                    check_l = lines[check_i].strip()
+                    if check_l.startswith('|') and check_l.endswith('|'):
+                        next_is_tbl = True
+                        break
+                    elif check_l:
+                        break
+                if next_is_tbl:
+                    if m_tbl_cap:
+                        ch_num = m_tbl_cap.group(1)
+                        seq_num = m_tbl_cap.group(2)
+                        cap_title = m_tbl_cap.group(3).strip()
+                        p_cap = doc.add_paragraph()
+                        add_caption_seq(p_cap, "Bảng", cap_title, default_ch=ch_num, default_num=seq_num)
+                    else:
+                        p_cap = doc.add_paragraph(style='Normal')
+                        p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                        p_cap.paragraph_format.space_before = Pt(6)
+                        p_cap.paragraph_format.space_after = Pt(4)
+                        r_lbl = p_cap.add_run(m_app_cap.group(1).strip() + " ")
+                        r_lbl.bold = True
+                        r_lbl.font.size = Pt(12)
+                        r_ttl = p_cap.add_run(m_app_cap.group(2).strip())
+                        r_ttl.font.size = Pt(12)
+                    p_cap.paragraph_format.keep_with_next = True  # chú thích không bị tách khỏi bảng
+                    current_list_num_id = None
+                    i += 1
+                    continue
+                    
+            # Bảng Markdown
+            if line_s.startswith('|') and line_s.endswith('|'):
+                tbl_lines = []
+                while i < n_lines and lines[i].strip().startswith('|') and lines[i].strip().endswith('|'):
+                    tbl_lines.append(lines[i])
+                    i += 1
+                rows = parse_markdown_table(tbl_lines)
+                if rows:
+                    tbl = doc.add_table(rows=len(rows), cols=len(rows[0]))
+                    tbl.style = 'Table Grid'
+                    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+                    tbl.autofit = True
+                    for r_idx, row_cells in enumerate(rows):
+                        trPr = tbl.rows[r_idx]._tr.get_or_add_trPr()
+                        trPr.append(OxmlElement('w:cantSplit'))
+                        if r_idx == 0:
+                            trPr.append(OxmlElement('w:tblHeader'))
+                        for c_idx, cell_text in enumerate(row_cells):
+                            cell = tbl.cell(r_idx, c_idx)
+                            p = cell.paragraphs[0]
+                            p.style = 'Normal'
+                            if r_idx == 0:
+                                add_formatted_runs(p, cell_text, base_font_size=Pt(11), is_bold=True)
+                            else:
+                                add_formatted_runs(p, cell_text, base_font_size=Pt(11), is_bold=False)
+                    p_after = doc.add_paragraph()
+                    p_after.paragraph_format.space_before = Pt(0)
+                    p_after.paragraph_format.space_after = Pt(6)
+                current_list_num_id = None
+                continue
+                
+            # Ảnh Markdown
+            m_img = re.match(r'^!\[(.*?)\]\((.*?)\)$', line_s)
+            if m_img:
+                alt_text = m_img.group(1).strip()
+                img_rel = m_img.group(2).strip()
+                full_img_path = find_image_file(img_rel)
+                if full_img_path and os.path.exists(full_img_path):
+                    p_img = doc.add_paragraph()
+                    p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    # Ảnh dọc cao quá thì giới hạn chiều cao để ảnh và chú thích nằm cùng một trang
+                    from PIL import Image as _PILImage
+                    with _PILImage.open(full_img_path) as _im:
+                        _w, _h = _im.size
+                    if 15 * _h / _w > 19.5:
+                        p_img.add_run().add_picture(full_img_path, height=Cm(19.5))
+                    else:
+                        p_img.add_run().add_picture(full_img_path, width=Cm(15))
+                    p_img.paragraph_format.keep_with_next = True  # ảnh không bị tách khỏi chú thích
+                    
+                    # Kiểm tra xem dòng kế tiếp có phải là chú thích ảnh riêng biệt không
+                    cap_text = alt_text
+                    look_idx = i + 1
+                    while look_idx < n_lines and not lines[look_idx].strip():
+                        look_idx += 1
+                    if look_idx < n_lines:
+                        next_line = lines[look_idx].strip()
+                        m_next_cap = re.match(r'^\*?(?:Hình|H\u00ecnh)\s+\d+\.\d+[\.:\s*]+(.*)$', next_line)
+                        if m_next_cap:
+                            cap_text = next_line.strip('*').strip()
+                            i = look_idx
+                            
+                    m_fig = re.match(r'^(?:Hình|H\u00ecnh)\s+(\d+)\.(\d+)[\.:\s]+(.*)$', cap_text)
+                    if m_fig:
+                        ch_num = m_fig.group(1)
+                        seq_num = m_fig.group(2)
+                        fig_title = m_fig.group(3).strip()
+                    else:
+                        m_fig_simple = re.match(r'^(?:Hình|H\u00ecnh)[\.:\s]+(.*)$', cap_text)
+                        ch_num = str(ch_idx + 1)
+                        seq_num = "1"
+                        fig_title = m_fig_simple.group(1).strip() if m_fig_simple else cap_text
+                        
+                    p_cap = doc.add_paragraph()
+                    add_caption_seq(p_cap, "Hình", fig_title, default_ch=ch_num, default_num=seq_num)
+                else:
+                    print(f"  [Cảnh báo] Không tìm thấy ảnh: {img_rel}")
+                current_list_num_id = None
+                i += 1
+                continue
+                
+            # Tiêu đề Heading
+            if line_s.startswith('#'):
+                current_list_num_id = None
+                if is_references or is_appendix:
+                    if line_s.startswith('# '):
+                        title = line_s[2:].strip()
+                        p = doc.add_paragraph(style='Heading 1')
+                        disable_numbering(p, ilvl=0)
+                        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                        p.add_run(title)
+                    elif line_s.startswith('## '):
+                        title = line_s[3:].strip()
+                        p = doc.add_paragraph(style='Heading 2')
+                        disable_numbering(p, ilvl=1)
+                        p.add_run(title)
+                    elif line_s.startswith('### '):
+                        title = line_s[4:].strip()
+                        p = doc.add_paragraph(style='Heading 3')
+                        disable_numbering(p, ilvl=2)
+                        p.add_run(title)
+                else:
+                    m1 = re.match(r'^#\s+CHƯƠNG\s+\d+[\.:\s]+(.*)$', line_s, re.IGNORECASE)
+                    m2 = re.match(r'^##\s+\d+\.\d+[\.:\s]+(.*)$', line_s)
+                    m3 = re.match(r'^###\s+\d+\.\d+\.\d+[\.:\s]+(.*)$', line_s)
+                    m4 = re.match(r'^####\s+\d+\.\d+\.\d+\.\d+[\.:\s]+(.*)$', line_s)
+                    
+                    if m1:
+                        title = m1.group(1).strip()
+                        p = doc.add_paragraph(style='Heading 1')
+                        p.add_run(title)
+                    elif m2:
+                        title = m2.group(1).strip()
+                        p = doc.add_paragraph(style='Heading 2')
+                        p.add_run(title)
+                    elif m3:
+                        title = m3.group(1).strip()
+                        p = doc.add_paragraph(style='Heading 3')
+                        p.add_run(title)
+                    elif m4:
+                        title = m4.group(1).strip()
+                        p = doc.add_paragraph(style='Heading 4')
+                        p.add_run(title)
+                    elif line_s.startswith('# '):
+                        title = line_s[2:].strip()
+                        p = doc.add_paragraph(style='Heading 1')
+                        p.add_run(title)
+                    elif line_s.startswith('## '):
+                        title = line_s[3:].strip()
+                        p = doc.add_paragraph(style='Heading 2')
+                        p.add_run(title)
+                    elif line_s.startswith('### '):
+                        title = line_s[4:].strip()
+                        p = doc.add_paragraph(style='Heading 3')
+                        p.add_run(title)
+                i += 1
+                continue
+                
+            # Danh sách có dấu chấm tròn (bullet)
+            m_bullet = re.match(r'^(\s*)[-*]\s+(.*)$', raw_line)
+            if m_bullet:
+                indent_str, text = m_bullet.groups()
+                ilvl = 1 if len(indent_str) >= 2 else 0
+                p = doc.add_paragraph(style='Nội dung văn bản')
+                set_list_numbering(p, num_id=34, ilvl=ilvl)
+                add_formatted_runs(p, text.strip())
+                current_list_num_id = None
+                i += 1
+                continue
+                
+            # Mục tài liệu tham khảo IEEE: "[n] ..." với thụt dòng treo
+            if is_references and re.match(r'^\[\d+\]\s', line_s):
+                p = doc.add_paragraph(style='Nội dung văn bản')
+                p.paragraph_format.left_indent = Pt(30)
+                p.paragraph_format.first_line_indent = Pt(-30)
+                p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                add_formatted_runs(p, line_s)
+                i += 1
+                continue
+
+            # Danh sách đánh số (numbered list)
+            m_num = re.match(r'^(\s*)(\d+)\.\s+(.*)$', raw_line)
+            if m_num:
+                indent_str, num_str, text = m_num.groups()
+                ilvl = 1 if len(indent_str) >= 2 else 0
+                if is_references:
+                    # Danh mục tài liệu tham khảo: thụt dòng treo (hanging indent)
+                    p = doc.add_paragraph(style='Nội dung văn bản')
+                    p.paragraph_format.left_indent = Pt(24)
+                    p.paragraph_format.first_line_indent = Pt(-18)
+                    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                    add_formatted_runs(p, line_s)
+                else:
+                    if current_list_num_id is None:
+                        current_list_num_id = create_numbered_list_instance(doc, abstract_num_id=20)
+                    p = doc.add_paragraph(style='Nội dung văn bản')
+                    set_list_numbering(p, num_id=current_list_num_id, ilvl=ilvl)
+                    add_formatted_runs(p, text.strip())
+                i += 1
+                continue
+                
+            # Đoạn trích dẫn trong thân (blockquote)
+            if line_s.startswith('>'):
+                current_list_num_id = None
+                p = doc.add_paragraph(style='Nội dung văn bản')
+                p.paragraph_format.left_indent = Pt(36)
+                p.paragraph_format.first_line_indent = Pt(0)
+                add_formatted_runs(p, line_s[1:].strip())
+                i += 1
+                continue
+                
+            # Đoạn văn bản bình thường (style 'Nội dung văn bản')
+            current_list_num_id = None
+            p = doc.add_paragraph(style='Nội dung văn bản')
+            add_formatted_runs(p, line_s)
+            # Câu viết tiếp sau công thức ("và ...", "trong đó ...") là phần của cùng đoạn: không thụt đầu dòng
+            prev_s = ""
+            k = i - 1
+            while k >= 0 and not lines[k].strip():
+                k -= 1
+            if k >= 0:
+                prev_s = lines[k].strip()
+            if prev_s.startswith('$$') and line_s[:1].islower():
+                p.paragraph_format.first_line_indent = Pt(0)
+            i += 1
+
+    print(f"Lưu file Word tại: {OUTPUT_DOCX}")
+    os.makedirs(os.path.dirname(OUTPUT_DOCX), exist_ok=True)
+    doc.save(OUTPUT_DOCX)
+    print("Xây dựng file Word thành công!")
+
+
+def update_word_and_export_pdf():
+    """Gọi Word COM qua PowerShell để cập nhật toàn bộ mục lục, danh mục và xuất PDF."""
+    print("[3/3] Đang cập nhật Mục lục, Danh mục hình/bảng và xuất PDF qua Word COM...")
+    
+    ps_script = f"""
+$ErrorActionPreference = 'Stop'
+$docxPath = "{OUTPUT_DOCX}"
+$pdfPath = "{OUTPUT_PDF}"
+
+Stop-Process -Name WINWORD -Force -ErrorAction SilentlyContinue
+Start-Sleep -Milliseconds 600
+
+$word = New-Object -ComObject Word.Application
+$word.Visible = $false
+$word.DisplayAlerts = 0
+
+try {{
+    $doc = $word.Documents.Open($docxPath, $false, $false)
+    Write-Host "Updating fields..."
+    $doc.Fields.Update()
+
+    Write-Host "Updating Tables of Contents..."
+    foreach ($toc in $doc.TablesOfContents) {{
+        $toc.Update()
+    }}
+
+    Write-Host "Updating Tables of Figures..."
+    foreach ($tof in $doc.TablesOfFigures) {{
+        $tof.Update()
+    }}
+
+    Write-Host "Saving Word document..."
+    $doc.Save()
+
+    Write-Host "Exporting PDF..."
+    $doc.ExportAsFixedFormat($pdfPath, 17) # 17 = wdExportFormatPDF
+    Write-Host "Export PDF completed: $pdfPath"
+}}
+finally {{
+    if ($doc) {{
+        $doc.Close([ref]$false)
+    }}
+    $word.Quit()
+    [System.Runtime.InteropServices.Marshal]::ReleaseComObject($word) | Out-Null
+    [System.GC]::Collect()
+    [System.GC]::WaitForPendingFinalizers()
+}}
+"""
+    with tempfile.NamedTemporaryFile('w', suffix='.ps1', delete=False, encoding='utf-8') as f:
+        f.write(ps_script)
+        temp_ps1 = f.name
+
+    try:
+        cmd = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", temp_ps1]
+        res = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        print(res.stdout)
+    except subprocess.CalledProcessError as e:
+        print(f"Lỗi khi chạy PowerShell Word COM:\n{e.stderr}\n{e.stdout}", file=sys.stderr)
+        raise
+    finally:
+        if os.path.exists(temp_ps1):
+            os.remove(temp_ps1)
+
+
+def main():
+    build_thesis_docx()
+    update_word_and_export_pdf()
+    print("HOÀN TẤT TOÀN BỘ QUY TRÌNH!")
+
+
+if __name__ == '__main__':
+    main()

@@ -7,7 +7,7 @@
 Trường Đại học Tôn Đức Thắng ban hành nhiều văn bản quy định trực tiếp quyền lợi và nghĩa vụ của sinh viên: quy chế tổ chức và quản lý đào tạo, quy chế công tác sinh viên, quy chế đánh giá kết quả rèn luyện, các hướng dẫn học bổng, quy định chuẩn đầu ra ngoại ngữ và tin học, quy định học phí. Các văn bản này được đăng trên Cổng thông tin sinh viên dưới dạng danh mục file PDF, tìm được theo đơn vị ban hành và theo tiêu đề (Hình 1.1).
 
 ![Hình 1.1: Mục Quy chế – Quy định trên Cổng thông tin sinh viên](figures/hinh_1_1.png)
-*Hình 1.1: Mục Quy chế – Quy định trên Cổng thông tin sinh viên.* **[CẦN: chép `docs/figures/hinh_1_1.png` sang `docs/luan_van/figures/`.]**
+*Hình 1.1: Mục Quy chế – Quy định trên Cổng thông tin sinh viên.*
 
 Cách tra cứu này khó dùng với sinh viên vì bốn lý do:
 

@@ -52,7 +52,7 @@ $$\text{sim}(\mathbf{u}, \mathbf{v}) = \frac{\mathbf{u} \cdot \mathbf{v}}{\|\mat
 
 Vì đoạn văn được mã hóa độc lập với câu hỏi, vector của toàn bộ kho được tính trước và lưu trong cơ sở dữ liệu vector; khi có câu hỏi chỉ cần mã hóa câu hỏi và tìm các vector gần nhất. Karpukhin và cs. (2020) cho thấy bộ truy xuất hai tháp học từ dữ liệu hỏi đáp hơn BM25 từ 9 đến 19 điểm về độ chính xác top-20 trên các bộ hỏi đáp miền mở.
 
-Đồ án dùng mô hình `bkai-foundation-models/vietnamese-bi-encoder` cho tiếng Việt (vector 768 chiều), thuộc nhóm công bố của Nguyen Quang Duc và cs. (2024), và cơ sở dữ liệu vector ChromaDB.
+Đồ án dùng mô hình `bkai-foundation-models/vietnamese-bi-encoder` [@bkai-bi-encoder] cho tiếng Việt (vector 768 chiều), thuộc nhóm công bố của Nguyen Quang Duc và cs. (2024), và cơ sở dữ liệu vector ChromaDB.
 
 ### 2.3.4 Truy xuất thưa bằng BM25
 
@@ -90,7 +90,7 @@ QLoRA (Dettmers và cs., 2023) lưu $W$ ở dạng lượng tử hóa 4-bit (ki�
 
 ### 2.4.2 Tinh chỉnh để nạp kiến thức và tinh chỉnh để dùng tài liệu
 
-Có hai cách dùng tinh chỉnh cho một miền cụ thể. Cách thứ nhất nạp kiến thức của miền vào tham số mô hình, bằng các cặp hỏi–đáp không kèm tài liệu. Cách thứ hai dạy mô hình kỹ năng dùng tài liệu được đưa vào: mỗi mẫu huấn luyện gồm câu hỏi, các đoạn truy xuất và câu trả lời dựa trên các đoạn đó. RAFT (Zhang và cs., 2024) theo cách thứ hai: mẫu huấn luyện có cả tài liệu đúng lẫn tài liệu nhiễu, câu trả lời trích dẫn tài liệu đúng, và một phần mẫu chỉ có tài liệu nhiễu để mô hình không học cách luôn tin vào ngữ cảnh. **[CẦN: xác nhận nơi đăng chính thức của RAFT (có thể là COLM 2024) trên OpenReview; trang arXiv không ghi nơi đăng.]**
+Có hai cách dùng tinh chỉnh cho một miền cụ thể. Cách thứ nhất nạp kiến thức của miền vào tham số mô hình, bằng các cặp hỏi–đáp không kèm tài liệu. Cách thứ hai dạy mô hình kỹ năng dùng tài liệu được đưa vào: mỗi mẫu huấn luyện gồm câu hỏi, các đoạn truy xuất và câu trả lời dựa trên các đoạn đó. RAFT (Zhang và cs., 2024) theo cách thứ hai: mẫu huấn luyện có cả tài liệu đúng lẫn tài liệu nhiễu, câu trả lời trích dẫn tài liệu đúng, và một phần mẫu chỉ có tài liệu nhiễu để mô hình không học cách luôn tin vào ngữ cảnh.
 
 Đồ án đã thử cả hai cách. Cách thứ nhất làm mô hình kém hơn mô hình nền khi đặt trong hệ thống có RAG; cách thứ hai được chọn (Chương 4, mục 4.9).
 
@@ -160,8 +160,8 @@ Các công trình này cho thấy RAG trên văn bản của trường là hư�
 
 | Bộ dữ liệu | Nội dung | Có dùng không |
 |---|---|---|
-| UIT-ViQuAD 2.0 (VLSP 2021) | Đọc hiểu kiểu trích đoạn, có hơn 12 nghìn câu không có đáp án trên cùng đoạn văn | Không. Dạng trích đoạn với ngữ cảnh cho sẵn, không đo được truy xuất và không giống bài toán sinh có trích dẫn |
-| ALQAC 2023 | Hỏi đáp pháp luật tiếng Việt gán nhãn tay: truy xuất điều luật và hỏi đáp | Không. Gần nhất về bản chất và có thể dùng để kiểm tra truy xuất lai trên miền khác, nhưng nằm ngoài phạm vi đồ án; để lại làm hướng phát triển (Chương 7) |
+| UIT-ViQuAD 2.0 (Nguyen Van Kiet và cs., 2022) | Đọc hiểu kiểu trích đoạn, có hơn 12 nghìn câu không có đáp án trên cùng đoạn văn | Không. Dạng trích đoạn với ngữ cảnh cho sẵn, không đo được truy xuất và không giống bài toán sinh có trích dẫn |
+| ALQAC 2023 [@alqac2023] | Hỏi đáp pháp luật tiếng Việt gán nhãn tay: truy xuất điều luật và hỏi đáp | Không. Gần nhất về bản chất và có thể dùng để kiểm tra truy xuất lai trên miền khác, nhưng nằm ngoài phạm vi đồ án; để lại làm hướng phát triển (Chương 7) |
 | Zalo AI Challenge 2021, truy xuất văn bản pháp luật | Truy xuất văn bản pháp luật | Không. Theo thẻ mô hình, 80% tập huấn luyện của bộ này đã dùng để huấn luyện `vietnamese-bi-encoder`, nên kết quả truy xuất sẽ bị thổi phồng |
 
 Chưa có bộ dữ liệu công khai nào về quy chế của Trường Đại học Tôn Đức Thắng, nên đồ án tự xây dữ liệu đánh giá từ câu hỏi thật của sinh viên (Chương 3).
