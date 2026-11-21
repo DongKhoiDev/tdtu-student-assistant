@@ -44,6 +44,9 @@ def resolve_ollama_target(cfg: Dict, use_finetuned: bool, default_timeout: float
     )
     base_url = model_cfg.get("ollama_base_url", "http://localhost:11434")
     timeout = float(model_cfg.get("ollama_timeout", default_timeout))
+    # Cửa sổ ngữ cảnh truyền cho Ollama ở mỗi lời gọi. Không truyền thì Ollama tự chọn theo VRAM
+    # (4k khi GPU dưới 24 GB) và cắt bỏ phần đầu prompt dài, ví dụ prompt của bộ đánh giá truy xuất.
+    num_ctx = model_cfg.get("ollama_runtime_num_ctx")
 
     model = requested
     if not _is_ollama_available(base_url, model):
@@ -57,6 +60,7 @@ def resolve_ollama_target(cfg: Dict, use_finetuned: bool, default_timeout: float
         "requested": requested,
         "base_url": base_url,
         "timeout": timeout,
+        "num_ctx": int(num_ctx) if num_ctx else None,
         "available": _is_ollama_available(base_url, model),
     }
 
@@ -135,6 +139,7 @@ def _generate_with_ollama(
     max_new_tokens: int = 1024,
     timeout: float = 180.0,
     info: Optional[Dict] = None,
+    num_ctx: Optional[int] = None,
 ) -> str:
     """Sinh câu trả lời qua Ollama API (/api/chat).
 
@@ -163,6 +168,8 @@ def _generate_with_ollama(
                 "num_predict": max_new_tokens,
             },
         }
+        if num_ctx:
+            payload["options"]["num_ctx"] = num_ctx
         try:
             import httpx
             with httpx.Client(timeout=timeout) as client:
@@ -215,6 +222,7 @@ def _stream_with_ollama(
     max_new_tokens: int = 1024,
     timeout: float = 240.0,
     info: Optional[Dict] = None,
+    num_ctx: Optional[int] = None,
 ):
     """Generator sinh câu trả lời qua Ollama API (/api/chat) ở chế độ streaming.
 
@@ -239,6 +247,8 @@ def _stream_with_ollama(
                 "num_predict": max_new_tokens,
             },
         }
+        if num_ctx:
+            payload["options"]["num_ctx"] = num_ctx
         with httpx.Client(timeout=timeout) as client:
             with client.stream("POST", endpoint, json=payload) as resp:
                 resp.raise_for_status()
@@ -405,6 +415,7 @@ def generate_answer(
                     max_new_tokens=max_new_tokens,
                     timeout=target["timeout"],
                     info=info,
+                    num_ctx=target["num_ctx"],
                 )
                 if has_cjk(answer) and temperature > 0:
                     # Lẫn tiếng Trung: sinh lại một lần ở nhiệt độ 0; còn sót thì pipeline lọc bằng clean_answer
@@ -412,6 +423,7 @@ def generate_answer(
                     retry = _generate_with_ollama(
                         messages=messages, model=ollama_model, base_url=target["base_url"], temperature=0.0,
                         top_p=top_p, max_new_tokens=max_new_tokens, timeout=target["timeout"], info=info,
+                        num_ctx=target["num_ctx"],
                     )
                     if retry and not has_cjk(retry):
                         answer = retry
