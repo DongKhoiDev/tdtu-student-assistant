@@ -70,7 +70,7 @@
 
 | Câu hỏi | Ý trả lời | Chỗ trong luận văn |
 |---|---|---|
-| Lấy gì đảm bảo LLM-as-a-Judge chấm đúng? | So với điểm chấm tay trên 36 câu, độ đồng thuận κ = [điền sau khi chấm xong] | Chương 5 |
+| Lấy gì đảm bảo LLM-as-a-Judge chấm đúng? | Độ đồng thuận người–giám khảo trên 50 câu tập thăm dò v2 đạt κ = 0,96 / 0,86 / 0,97; độ ổn định chấm lặp (test-retest) trên tập kiểm thử v3 đạt κ = 0,96 / 0,92 / 0,94; ngoài ra 34/36 đáp án tham chiếu duyệt tay đạt 94,4% (và mọi kết luận đều đối chiếu song song với độ đo tự động) | Chương 3, 5 |
 | Vì sao tinh chỉnh làm từ chối nhầm tăng? | Dữ liệu RAFT có 14,9% mẫu từ chối; mô hình học thận trọng hơn, nhất là ở câu thủ tục | Chương 3, 5 |
 | Vì sao Qwen2.5-3B không dùng được bộ đánh giá truy xuất? | Mô hình 3B trả đầu ra sai định dạng ở 110/115 câu, nên bước này coi như không chạy | Chương 5, 7 |
 | Tập kiểm tra có bị dùng để chỉnh hệ thống không? | Không. Mọi lựa chọn chốt trên tập phát triển; tập kiểm tra chạy một lần ngày 11/11/2026 | Chương 3, 5 |

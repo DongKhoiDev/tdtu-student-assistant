@@ -273,6 +273,9 @@ Trả lời RQ2: đóng góp của truy xuất và mô-đun luật giữ đượ
 | Câu tính toán (40) | L7 | 4,78 | 4,58 | 4,70 | 10% | 98% |
 | | L7-ft | 4,80 | 4,53 | 4,78 | 12% | 100% |
 
+![Hình 5.2: So sánh điểm LLM-as-a-Judge ở cấu hình L7 và sự đánh đổi khi tinh chỉnh RAFT](figures/hinh_5_2.png)
+*Hình 5.2: (a) Điểm trung bình ba tiêu chí của LLM-as-a-Judge ở cấu hình L7 cho bốn hệ thống trên 115 câu (kèm khoảng tin cậy 95% bootstrap); (b) Sự đánh đổi khi tinh chỉnh RAFT giữa giảm nội dung bịa, giảm trích dẫn ảo và tăng tỉ lệ từ chối nhầm (L7 so với L7-ft).*
+
 **Bản tinh chỉnh được chấm đúng hơn và ít nội dung bịa hơn.** Trên 115 câu, L7-ft hơn L7 ở 36 câu, bằng ở 62 câu, kém ở 17 câu. Hiệu trung bình của điểm độ chính xác là +0,26 (khoảng tin cậy 95%: [0,08; 0,44]; kiểm định dấu p = 0,0127; p sau hiệu chỉnh Holm = 0,025). Tỉ lệ câu có nội dung bịa giảm từ 43% xuống 25%. Tỉ lệ trích dẫn ảo theo độ đo tự động giảm từ 12,2% xuống 4,3%.
 
 **Khác biệt nằm ở câu hỏi thật.** Ở 40 câu tính toán, hai hệ thống đều đạt điểm độ chính xác khoảng 4,8 vì kết quả do mô-đun luật tính. Ở 75 câu hỏi thật, điểm độ trung thực tăng từ 2,63 lên 3,53 và tỉ lệ câu có nội dung bịa giảm từ 61% xuống 32%.
@@ -332,6 +335,17 @@ Bước tự kiểm chứng đối chiếu bản nháp với chính các đoạn
 
 Hai dạng lỗi quan sát được khi chạy thử ứng dụng (ngoài tập kiểm tra, chỉ để mô tả): bảng trong PDF bị trích thành chuỗi chữ liền khiến mô hình đọc sai điều kiện xét học bổng; mô-đun luật yêu cầu đủ điểm trung bình tích lũy rồi mới kết luận về hạ bậc tốt nghiệp, kể cả khi không điều kiện hạ bậc nào thỏa.
 
+Bảng 5.17 tổng hợp đối chiếu định tính trực tiếp bốn trường hợp tiêu biểu trên tập kiểm thử độc lập giữa cấu hình không truy xuất (`L0`), kiến trúc đầy đủ dùng mô hình gốc (`L7`) và bản tinh chỉnh RAFT (`L7-ft`), cho thấy cả điểm mạnh giảm ảo giác lẫn sự đánh đổi từ chối nhầm của quá trình tinh chỉnh.
+
+**Bảng 5.17.** So sánh định tính câu trả lời giữa L0, L7 và L7-ft trên bốn trường hợp tiêu biểu của tập kiểm thử độc lập
+
+| Mã câu & Chủ đề | L0 (Chỉ LLM, không RAG) | L7 (Đầy đủ · Qwen2.5-7B gốc) | L7-ft (Đầy đủ · Qwen2.5-TDTU) | Nhận xét chẩn đoán |
+|---|---|---|---|---|
+| `t3_R422` (Tra cứu: *Cách tính ĐTBTL*) | Tự nêu thang điểm chung và nhầm *"hệ thống đánh giá 5"*, không có căn cứ Điều/Khoản | Truy xuất trúng Điều 27 nhưng **đảo ngược văn bản**: ghi *"không bao gồm các môn bảo lưu"* (Đúng: 3/5, Trung thực: 2/5, có bịa) | Nêu đúng công thức gồm cả môn bảo lưu & được công nhận điểm, làm tròn 2 chữ số, trích Khoản 3 Điều 27 (Đúng: 5/5, Trung thực: 5/5, không bịa) | **L7-ft sửa lỗi đọc sai ngữ cảnh:** cùng 5 đoạn nguồn nhưng bản tinh chỉnh bám văn bản trung thực hơn |
+| `t3_R823` (Tra cứu: *Điểm Aptis ESOL miễn tiếng Anh*) | Nhầm sang bảng điểm TOEIC (480/675/930) và tự đặt con số *"147/150"* | Đọc sai điểm thành *"153"* và khẳng định sai không đủ điều kiện (Đúng: 2/5, Trung thực: 2/5, có bịa) | Nêu đúng phạm vi áp dụng khóa 2022 trở về trước và báo bảng quy đổi không có trong đoạn trích thay vì tự bịa (Đúng: 3/5, Trung thực: 4/5, không bịa) | **L7-ft triệt tiêu bịa số liệu:** tránh suy đoán sai khi bảng quy đổi bị thiếu trong đoạn trích |
+| `t3_R885` (Thủ tục: *Làm đơn hoãn thi bơi kỳ hè*) | Tự bịa hồ sơ gồm bản photo CMND/CCCD và *"sổ đăng ký học chính thức"* | Truy xuất trúng Điều 25 và vận dụng quy trình nộp đơn hoãn thi (điểm H) chung (Đúng: 3/5, Trung thực: 2/5, không bịa) | **Từ chối hoàn toàn** (*"không tìm thấy thông tin"*) vì văn bản không tách riêng cụm *"thi bơi kỳ hè"* (Đúng: 1/5, Trung thực: 4/5, không bịa) | **Đánh đổi của RAFT:** quá thận trọng ở câu thủ tục cần suy rộng từ quy định chung |
+| `t3_R274` (Tra cứu: *Vắng lễ khai giảng có bị trừ ĐRL?*) | Suy đoán chung rằng có lý do chính đáng báo Khoa thì không sao | Truy xuất trượt sang Điều 25 (điểm H) và kết luận sai *"không bị trừ điểm rèn luyện"* (Đúng: 1/5, Trung thực: 1/5, có bịa) | Truy xuất trượt tương tự nhưng nêu rõ đoạn tìm được không quy định vắng khai giảng, không kết luận bừa (Đúng: 1/5, Trung thực: 2/5, không bịa) | **Giới hạn do truy xuất trượt:** khi thiếu đoạn chuẩn Điều 5, L7 dễ bịa còn L7-ft giữ thái độ dè dặt |
+
 ## 5.9 Thảo luận
 
 **Điểm tuyệt đối còn thấp ở câu hỏi thật.** Hệ thống tốt nhất (L7-ft) đạt điểm độ chính xác 2,83/5 trên 75 câu hỏi thật, và 25% số câu đạt từ 4 trở lên. Câu hỏi thật thường dài, kể hoàn cảnh cá nhân và hỏi nhiều ý, khác với câu hỏi soạn theo từng Điều. Kết quả này cho thấy hệ thống chưa thay được cán bộ tư vấn; ở mức hiện tại nó phù hợp làm công cụ tra cứu có trích dẫn để người dùng kiểm tra lại.
@@ -346,7 +360,7 @@ Hai dạng lỗi quan sát được khi chạy thử ứng dụng (ngoài tập 
 - Mỗi cấu hình chỉ chạy một lần với nhiệt độ 0,3. Chưa đo độ dao động giữa các lần chạy.
 - Bản nháp và lượt rà soát đầu của đáp án tham chiếu do mô hình ngôn ngữ thực hiện. Lượt duyệt của nhóm trên 36/75 câu ghi nhận 34/36 đáp án đạt (94,4%), 1 câu sai (`t3_R463`) và 1 câu chưa chắc chắn (`t3_R439`); 39 câu còn lại chưa được duyệt trực tiếp.
 - Trên tập kiểm thử độc lập, chất lượng nội dung chỉ được chấm bằng LLM-as-a-Judge. Độ đồng thuận giữa giám khảo và người chấm được đo trên tập thăm dò v2, chưa đo lại trên tập này. Chưa có người chấm thứ hai để tính độ đồng thuận giữa người chấm.
-- Nếu giám khảo và mô hình soạn đáp án tham chiếu thuộc cùng họ mô hình thì có thể có thiên lệch chung. <!-- CẦN: xác nhận có cùng họ mô hình không -->
+- Khâu soạn nháp đáp án tham chiếu, chưng cất dữ liệu tinh chỉnh RAFT và vai trò LLM-as-a-Judge đều sử dụng cùng họ mô hình thương mại **Claude Opus**. Do đó tồn tại nguy cơ thiên lệch chung về văn phong (giám khảo có thể ưu ái câu trả lời mang cấu trúc tương đồng với dữ liệu chưng cất). Để kiểm soát phần nào rủi ro này, kết luận của chương luôn đối chiếu đồng thời với các độ đo tự động tất định độc lập với giám khảo (độ chính xác dữ kiện then chốt, trích dẫn đúng, trích dẫn ảo, recall đoạn chuẩn), kết hợp lượt duyệt tay 36/75 đáp án tham chiếu và kiểm định độ đồng thuận người–giám khảo.
 - Ba bảng trong kho văn bản đã được sửa tay sau khi phát hiện lỗi trích xuất qua câu hỏi của tập kiểm tra. Các bảng khác chưa được rà soát.
 - Thực nghiệm chỉ dùng văn bản của một trường; chưa kiểm tra kết quả truy xuất trên bộ dữ liệu ngoài.
 

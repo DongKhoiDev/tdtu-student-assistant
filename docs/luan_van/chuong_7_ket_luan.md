@@ -64,7 +64,7 @@ Bộ đánh giá truy xuất tăng recall 7,0 điểm % (p = 0,056) và giảm t
 
 - Tập kiểm tra có 115 câu, nên khoảng tin cậy rộng (khoảng ±9 điểm % với độ đo tự động).
 - Mỗi cấu hình chỉ chạy một lần.
-- Trên tập kiểm thử độc lập, chất lượng nội dung chỉ được chấm bằng LLM-as-a-Judge. Độ đồng thuận giữa giám khảo và người chấm được đo trên tập thăm dò v2, chưa đo lại trên tập này, và chưa có người chấm thứ hai. <!-- CẦN: cập nhật nếu làm kịp. -->
+- Trên tập kiểm thử độc lập, chất lượng nội dung chính được chấm bằng LLM-as-a-Judge. Độ đồng thuận giữa giám khảo và người chấm đã đo trên 50 câu tập thăm dò v2 (κ = 0,96 / 0,86 / 0,97) và độ ổn định chấm lặp trên tập kiểm thử độc lập đạt κ = 0,96 / 0,92 / 0,94; tuy nhiên chưa hoàn tất lượt chấm của hai người chấm độc lập trên tập kiểm thử v3 (gói chấm mù 40 câu và công cụ tính Cohen's κ đã được chuẩn bị sẵn trong `scripts/prepare_human_kappa_v3.py` và `scripts/compute_human_kappa_v3.py`).
 - Kết quả chỉ trên văn bản của một trường.
 
 **Về ứng dụng.**

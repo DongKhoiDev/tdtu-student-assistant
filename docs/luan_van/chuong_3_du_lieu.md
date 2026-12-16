@@ -151,7 +151,7 @@ Câu hỏi do người làm đồ án tự đặt thường dùng đúng thuật
 
 ### 3.3.2 Thu thập và lọc
 
-Câu hỏi được thu từ các bài đăng hỏi đáp trên Diễn đàn sinh viên TDTU. <!-- CẦN: khoảng thời gian thu thập. --> Bảng 3.5 cho số câu qua từng bước lọc.
+Câu hỏi được thu thập vào tháng 10/2026 từ các bài đăng hỏi đáp trên Diễn đàn sinh viên TDTU. Bảng 3.5 cho số câu qua từng bước lọc.
 
 **Bảng 3.5.** Số câu hỏi qua các bước lọc
 
@@ -173,7 +173,7 @@ Các bước lọc theo chủ đề dùng biểu thức chính quy. Bài về l�
 Bài đăng có thể chứa thông tin cá nhân của người hỏi. Ẩn danh hóa được làm trước mọi bước khác, kể cả trước khi gửi câu hỏi cho mô hình ngôn ngữ để soạn đáp án:
 
 - Quy tắc tự động thay đường dẫn (kể cả đường dẫn trang cá nhân), địa chỉ email, số điện thoại, mã số sinh viên (8 chữ số hoặc dạng 3 số, 1 chữ, 4 số) bằng nhãn giữ chỗ (`[link]`, `[email]`, `[sđt]`, `[mssv]`). Tên người được thay bằng `[tên]` khi đứng sau ký hiệu gắn thẻ `@` hoặc sau các cụm tự giới thiệu như "mình là", "em tên là".
-- Câu còn nghi có tên người hoặc thông tin định danh sau bước tự động được gắn cờ để người đọc lại: 8 câu ở tập kiểm tra và 7 câu ở tập phát triển. <!-- CẦN: ghi kết quả đọc lại 15 câu này. -->
+- Câu còn nghi có tên người hoặc thông tin định danh sau bước tự động được gắn cờ để người đọc lại: 8 câu ở tập kiểm tra và 7 câu ở tập phát triển. Kết quả rà soát trực tiếp toàn bộ 15 câu gắn cờ cho thấy không có câu nào còn chứa họ tên sinh viên hoặc thông tin định danh cá nhân; cả 15 trường hợp đều là cảnh báo giả do cụm từ viết hoa (tên ngành, tên môn học hoặc tên địa danh).
 
 Câu hỏi thật không được đưa vào kho mã nguồn. Kho mã nguồn chỉ lưu mã định danh câu và mã băm của tập kiểm tra (mục 3.4.2). Ví dụ câu hỏi trong luận văn được chọn từ các câu đã ẩn danh và được diễn đạt lại khi cần.
 
@@ -237,7 +237,7 @@ Mỗi câu của tập kiểm tra và tập phát triển có một đáp án th
 
 Nhóm nghiên cứu soạn đáp án tham chiếu với sự hỗ trợ của mô hình ngôn ngữ lớn. Nhóm thiết kế quy trình soạn, gồm hướng dẫn soạn, khung đáp án (trả lời trực tiếp, số liệu, căn cứ) và các bước kiểm tra; mô hình ngôn ngữ lớn sinh bản nháp theo hướng dẫn đó. Quy trình gồm bốn lượt:
 
-1. **Soạn nháp.** Mô hình ngôn ngữ lớn đọc câu hỏi đã ẩn danh cùng các đoạn truy xuất được, soạn đáp án nháp theo hướng dẫn của nhóm và chỉ ra đoạn chuẩn kèm câu trích. <!-- CẦN: ghi tên mô hình. -->
+1. **Soạn nháp.** Mô hình ngôn ngữ lớn thương mại (Claude Opus) đọc câu hỏi đã ẩn danh cùng các đoạn truy xuất được, soạn đáp án nháp theo hướng dẫn của nhóm và chỉ ra đoạn chuẩn kèm câu trích.
 2. **Kiểm tra trích dẫn tự động.** Chương trình kiểm tra từng câu trích có xuất hiện nguyên văn trong đoạn được nêu (cho phép khác khoảng trắng). Đáp án có câu trích không khớp bị trả lại soạn tiếp.
 3. **Rà soát độc lập bằng mô hình khác.** Nhóm dùng một mô hình khác rà soát lại từng đáp án nháp, tự tra kho văn bản và PDF gốc. Lượt này sửa 26/75 đáp án của tập kiểm tra và đổi loại 12 câu; ba bảng bị trích sai ở mục 3.2.3 được phát hiện ở lượt này.
 4. **Nhóm duyệt.** Nhóm nghiên cứu đọc toàn bộ 26 đáp án bị sửa và 10 đáp án lấy ngẫu nhiên (hạt giống cố định) trong số được đánh giá đúng, đối chiếu với văn bản gốc. Kết quả: 34/36 đáp án đạt (94,4%), gồm 10/10 đáp án ở nhóm mẫu ngẫu nhiên và 24/26 đáp án ở nhóm bị sửa. Hai trường hợp không đạt thuộc nhóm bị sửa: một câu bị đánh giá sai (`t3_R463`, liên quan việc công nhận chứng chỉ Aptis ESOL cho khóa 2024 khi kho văn bản chỉ có quyết định năm 2023 ghi đến khóa 2022 trở về trước) và một câu ở mức chưa chắc chắn (`t3_R439`, văn bản không nêu rõ môn học lại nhiều lần có cộng dồn số tín chỉ hay không). Vì tập kiểm tra đã được khóa trước lần thực nghiệm cuối, đáp án tham chiếu giữ nguyên theo lần chạy đã công bố và sai số này được ghi nhận ở mục giới hạn.
@@ -274,9 +274,7 @@ Vì bản nháp và lượt rà soát đầu do mô hình ngôn ngữ thực hi�
 
 Các điều trên thuộc Quy chế tổ chức và quản lý đào tạo (2021), trừ dòng cuối. Trong quá trình làm, giám khảo phát hiện hai câu cảnh báo học vụ thiếu điều kiện "dưới 3,00 ở 2 học kỳ liên tiếp" trong đáp án; hai câu này đã được sửa trước lần thực nghiệm cuối.
 
-Bộ câu này đo khả năng của hệ thống với câu tính toán đủ tham số. Nó không đo được khả năng xử lý câu tính toán theo cách sinh viên thật hỏi (thiếu tham số, kể lẫn với hoàn cảnh), vì câu hỏi thật loại này quá ít.
-
-<!-- CẦN: nếu kịp, một người thứ hai tự giải lại khoảng 15 câu chỉ từ văn bản quy chế để kiểm tra đáp án không phụ thuộc cách hiểu của người soạn. -->
+Bộ câu này đo khả năng của hệ thống với câu tính toán đủ tham số. Nó không đo được khả năng xử lý câu tính toán theo cách sinh viên thật hỏi (thiếu tham số, kể lẫn với hoàn cảnh), vì câu hỏi thật loại này quá ít. Ngoài ra, cả 40 câu mới được nhóm tự đối chiếu theo văn bản quy chế, chưa có người thẩm định độc lập thứ hai giải lại chỉ từ văn bản gốc; đây là một giới hạn của bộ câu tính toán.
 
 ## 3.7 Dữ liệu tinh chỉnh
 
@@ -302,7 +300,21 @@ Tỉ lệ câu "một phần" và "không" cao cho thấy đặc điểm của c
 
 Mẫu có đích là từ chối chiếm 78/523 mẫu (14,9%). Phần lớn câu "không" (280 câu) bị bỏ do giới hạn này. Lần dựng đầu với giới hạn 30% (567 mẫu huấn luyện, 68 mẫu validation) làm mô hình từ chối nhầm 45,9% số câu có đáp án trên tập phát triển, nên bị loại.
 
-Đáp án tinh chỉnh chưa được người duyệt. <!-- CẦN: người duyệt một mẫu ngẫu nhiên khoảng 50 đáp án, hoặc ghi rõ là giới hạn. -->
+Do giới hạn thời gian, 523 đáp án tinh chỉnh chưa được người duyệt trực tiếp từng mẫu mà chỉ qua bước kiểm tra trích dẫn nguyên văn tự động; giới hạn này được ghi nhận ở mục 3.9 và Chương 7.
+
+![Hình 3.1: Phân bố loại câu hỏi đánh giá và thành phần dữ liệu tinh chỉnh RAFT](figures/hinh_3_1.png)
+*Hình 3.1: (a) Phân bố năm loại câu hỏi trên tập kiểm thử độc lập (115 câu) và tập phát triển (60 câu); (b) Thành phần bốn nhóm mẫu trong tập dữ liệu tinh chỉnh RAFT (523 mẫu, tỉ lệ mẫu từ chối được giới hạn ở 14,9%).*
+
+Để minh họa trực quan chuỗi tiền xử lý từ bài đăng diễn đàn đến mẫu đánh giá và mẫu huấn luyện RAFT, Bảng 3.12 trình bày các ví dụ tiêu biểu (mọi thông tin định danh minh họa đều ở dạng giữ chỗ, không chứa dữ liệu cá nhân thật).
+
+**Bảng 3.12.** Ví dụ minh họa quá trình tiền xử lý câu hỏi và cấu trúc mẫu tinh chỉnh RAFT
+
+| Giai đoạn / Loại mẫu | Dữ liệu đầu vào (hoặc ngữ cảnh) | Đầu ra sau xử lý / Đáp án đích |
+|---|---|---|
+| Ẩn danh hóa bài đăng | Bài đăng có kèm đường dẫn trang cá nhân, MSSV (8 chữ số) và tên sau cụm tự giới thiệu | Thay tự động bằng nhãn giữ chỗ `[link]`, `[mssv]`, `[tên]`, `[sđt]`, `[email]`; câu còn cụm viết hoa nghi vấn được gắn cờ duyệt tay |
+| Phân loại & gán đoạn chuẩn (tập kiểm thử, `t3_R422`) | *"Cách tính điểm trung bình tích lũy của trường mình tính thế nào?"* | Loại: `tra cứu`; Đoạn chuẩn: Khoản 3 và Khoản 4 Điều 27 (*Quy chế tổ chức và quản lý đào tạo*, 2021) kèm câu trích nguyên văn đã kiểm tự động |
+| Mẫu RAFT có đoạn đúng + đoạn nhiễu (`raft_R576`) | Câu hỏi thật về *"rớt kỹ năng mấy lần có bị hạ bằng không"* + 5 đoạn truy xuất (2 đoạn đúng về Điều 31 & Thông báo hạ bậc; 3 đoạn nhiễu về TSNN, rèn luyện, tiếng Anh) | Đáp án đích bám đúng Điều 31 (chỉ hạ một mức cho bằng Giỏi/Xuất sắc khi học lại vượt 5% tổng tín chỉ) và nêu rõ phần quy chế hiện có chưa tách riêng môn kỹ năng |
+| Mẫu RAFT chỉ có đoạn nhiễu (nhóm từ chối) | Câu hỏi thật + 5 đoạn truy xuất lấy từ câu hỏi khác không chung văn bản nguồn nào | Đáp án đích từ chối chuẩn (*"Xin lỗi, tôi không tìm thấy thông tin này trong quy chế..."*) kèm gợi ý phòng ban liên hệ |
 
 ## 3.8 Bộ dữ liệu sinh tự động ở giai đoạn đầu
 

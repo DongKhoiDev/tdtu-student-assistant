@@ -75,6 +75,8 @@ Luận điểm được kiểm tra qua ba câu hỏi nghiên cứu:
 - Bản tinh chỉnh được giám khảo chấm đúng hơn mô hình nền (3,51 so với 3,25 trên thang 5; p = 0,013), và tỉ lệ câu có nội dung bịa giảm từ 43% xuống 25%. Đổi lại, tỉ lệ từ chối nhầm tăng từ 9,1% lên 22,2%.
 - Trên 75 câu hỏi thật, điểm độ chính xác của hệ thống tốt nhất là 2,83/5. Hệ thống hiện phù hợp làm công cụ tra cứu có trích dẫn để người dùng kiểm tra lại, chưa thay được cán bộ tư vấn.
 
+**Mã nguồn và khả năng tái lập.** Toàn bộ mã nguồn hệ thống, kho 953 đoạn quy chế đã xử lý, bộ 40 câu tính toán, các kịch bản đánh giá và bảng số liệu tổng hợp được công bố tại `https://github.com/DongKhoiDev/tdtu-student-assistant`; trọng số tinh chỉnh LoRA công bố tại `https://huggingface.co/decoyy/qwen2.5-7b-tdtu-lora`. Riêng nội dung câu hỏi thật thu từ diễn đàn không đưa lên kho công khai để bảo vệ quyền riêng tư sinh viên, nhưng tập kiểm thử độc lập được xác thực tính toàn vẹn bằng mã băm SHA-256 (`b8c67762feeb403e`).
+
 ## 1.6 Cấu trúc luận văn
 
 - **Chương 2** trình bày kiến thức nền (mô hình ngôn ngữ lớn, RAG, truy xuất lai, tinh chỉnh, phương pháp đánh giá) và các công trình liên quan.

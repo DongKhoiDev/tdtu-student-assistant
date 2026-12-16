@@ -6,7 +6,7 @@
 
 Chương 1 (mục 1.2) đã chỉ ra ba vấn đề khi dùng RAG cho văn bản quy chế. Thứ nhất, câu hỏi của sinh viên dùng từ ngữ đời thường, khác thuật ngữ trong văn bản, nên truy xuất dễ trượt. Thứ hai, nhiều câu hỏi cần tính toán hoặc đối chiếu ngưỡng (điểm trung bình, tỉ lệ tín chỉ học lại), là việc mô hình ngôn ngữ hay làm sai. Thứ ba, mô hình có thể thêm chi tiết không có trong tài liệu dù đã được đưa đúng đoạn văn bản.
 
-Chương này trình bày kiến trúc hệ thống để xử lý ba vấn đề đó. Mỗi thành phần được mô tả theo cùng một khung: vấn đề cần giải quyết, công trình đã có, cách đồ án làm, và điểm khác với công trình gốc. Mục 4.2 trình bày kiến trúc tổng quát. Mục 4.3 đến 4.8 mô tả từng khối. Mục 4.9 trình bày cách tinh chỉnh mô hình. <!-- CHỜ DEMO: Mục 4.10 đưa một câu hỏi đi qua toàn bộ luồng xử lý. -->
+Chương này trình bày kiến trúc hệ thống để xử lý ba vấn đề đó. Mỗi thành phần được mô tả theo cùng một khung: vấn đề cần giải quyết, công trình đã có, cách đồ án làm, và điểm khác với công trình gốc. Mục 4.2 trình bày kiến trúc tổng quát. Mục 4.3 đến 4.8 mô tả từng khối. Mục 4.9 trình bày cách tinh chỉnh mô hình. Mục 4.10 đưa hai câu hỏi thật đi qua toàn bộ luồng xử lý.
 
 Cách xây dựng kho văn bản và các tập câu hỏi được trình bày ở Chương 3. Kết quả đo từng thành phần được trình bày ở Chương 5.
 
@@ -226,7 +226,7 @@ Dữ liệu được dựng theo các bước sau.
 
 1. **Câu hỏi.** Lấy câu hỏi thật của sinh viên còn lại sau khi trừ tập kiểm thử độc lập, tập phát triển, tập thăm dò v2 và các câu gần trùng với ba tập đó, được 732 câu (mục 3.7). Không dùng câu tính toán sinh tự động; 24 câu có mô-đun luật kích hoạt được kèm kết quả tính trong ngữ cảnh.
 2. **Ngữ cảnh.** Với mỗi câu, chạy chính bộ truy xuất của hệ thống và lấy 5 đoạn, kèm kết quả của mô-đun luật nếu có. Ngữ cảnh vì vậy giống hệt lúc chạy thật, gồm cả đoạn đúng lẫn đoạn nhiễu.
-3. **Đáp án.** Nhóm viết hướng dẫn soạn theo khung của hệ thống; mô hình ngôn ngữ lớn sinh đáp án theo hướng dẫn đó. Mỗi đáp án ghi mức tài liệu trả lời được (đủ, một phần, không), các đoạn đã dùng và các câu trích nguyên văn. Chương trình kiểm tra từng câu trích có thật trong đoạn được trích; mẫu không qua kiểm tra bị loại. Đây là chưng cất kiến thức (distillation) từ mô hình lớn sang mô hình 7B. <!-- CẦN: ghi tên mô hình. -->
+3. **Đáp án.** Nhóm viết hướng dẫn soạn theo khung của hệ thống; mô hình ngôn ngữ lớn thương mại (Claude Opus) sinh đáp án theo hướng dẫn đó. Mỗi đáp án ghi mức tài liệu trả lời được (đủ, một phần, không), các đoạn đã dùng và các câu trích nguyên văn. Chương trình kiểm tra từng câu trích có thật trong đoạn được trích; mẫu không qua kiểm tra bị loại. Đây là chưng cất kiến thức (distillation) từ mô hình lớn (Claude Opus) sang mô hình 7B.
 4. **Mẫu chỉ có đoạn nhiễu.** Với khoảng 20% câu trả lời được, ngữ cảnh được thay bằng 5 đoạn truy xuất cho một câu hỏi khác không chung văn bản nguồn nào; đích là câu từ chối chuẩn.
 5. **Giới hạn tỉ lệ từ chối.** Tổng số mẫu có đích là từ chối được giới hạn ở 15%. Lần dựng đầu với giới hạn 30% làm mô hình từ chối nhầm 45,9% số câu có đáp án trên tập phát triển.
 6. **Định dạng.** Mẫu được dựng bằng chính hàm dựng chỉ dẫn của hệ thống (có chỉ dẫn theo chủ đề, cùng giới hạn token), nên khớp với cấu hình L7.
@@ -236,7 +236,6 @@ Dữ liệu được dựng theo các bước sau.
 
 Mô hình Qwen2.5-7B-Instruct được tinh chỉnh bằng QLoRA (Dettmers và cs., 2023): trọng số gốc được giữ cố định ở dạng lượng tử hóa 4-bit, chỉ huấn luyện các ma trận hạng thấp của LoRA (Hu và cs., 2022) gắn vào bảy lớp chiếu của mỗi khối Transformer (q, k, v, o của attention; gate, up, down của MLP). Tham số huấn luyện ở Bảng 5.5. Huấn luyện chạy trên một GPU A100 bằng thư viện Unsloth. Mô hình sau huấn luyện được gộp trọng số, lượng tử hóa Q4_K_M và xuất sang GGUF để chạy bằng Ollama.
 
-<!-- CHỜ DEMO: bỏ ghi chú quanh mục này sau khi có kết quả chạy demo, rồi trả số mục ở phần mở đầu chương về như cũ -->
 ## 4.10 Ví dụ đi qua luồng xử lý
 
 Mục này trình bày hai lượt chạy thật trên hệ thống ở cấu hình đầy đủ có bản tinh chỉnh (`L7-ft`): một câu hỏi tính toán (đi qua mô-đun luật và bước kiểm chứng kết luận bằng luật) và một câu hỏi tra cứu (đi qua bộ đánh giá truy xuất và bước tự kiểm chứng câu trả lời).

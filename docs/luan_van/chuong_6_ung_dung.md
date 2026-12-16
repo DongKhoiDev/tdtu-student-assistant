@@ -12,9 +12,9 @@
 
 Ứng dụng gồm ba phần:
 
-- **Máy chủ ứng dụng** viết bằng FastAPI, gọi quy trình xử lý ở Chương 4. Khi khởi động, máy chủ nạp mô hình embedding, cơ sở dữ liệu vector ChromaDB (953 đoạn) và chỉ mục BM25, để lượt hỏi đầu tiên không phải chờ nạp.
-- **Máy chủ mô hình** Ollama, chạy hai mô hình lượng tử hóa 4-bit (Q4_K_M): Qwen2.5-7B-Instruct gốc và bản tinh chỉnh RAFT (Chương 4, mục 4.9).
-- **Giao diện web** viết bằng React 19, TypeScript và Vite, chạy trên trình duyệt của người dùng và gọi máy chủ ứng dụng qua HTTP.
+- **Máy chủ ứng dụng** viết bằng FastAPI, gọi quy trình xử lý ở Chương 4. Khi khởi động, máy chủ nạp mô hình embedding, cơ sở dữ liệu vector ChromaDB và chỉ mục BM25 (tùy chọn nạp sẵn cross-encoder xếp hạng lại qua biến môi trường `PRELOAD_RERANKER=1`), để lượt hỏi đầu tiên không phải chờ nạp.
+- **Máy chủ mô hình** Ollama, chạy hai mô hình lượng tử hóa 4-bit (Q4_K_M): Qwen2.5-7B-Instruct gốc và bản tinh chỉnh RAFT (Chương 4, mục 4.9). Trên Colab GPU, hai mô hình được giữ đồng thời trong VRAM (`OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_FLASH_ATTENTION=1`) để chuyển đổi cấu hình không tốn thời gian nạp lại.
+- **Giao diện web** viết bằng React 19, TypeScript và Vite, chạy trên trình duyệt của người dùng và gọi máy chủ ứng dụng qua HTTP. Toàn bộ mã nguồn ứng dụng và notebook triển khai công bố tại `https://github.com/DongKhoiDev/tdtu-student-assistant`.
 
 ![Hình 6.1: Sơ đồ triển khai ứng dụng](figures/hinh_6_1.png)
 *Hình 6.1: Sơ đồ triển khai ứng dụng với hai chế độ chạy máy chủ (máy cục bộ và Google Colab qua đường hầm).*
@@ -34,7 +34,7 @@ Với cách thứ hai, giao diện web vẫn chạy trên máy cục bộ. Ngư�
 
 Bản ứng dụng đặt cửa sổ ngữ cảnh của Ollama là 8.192 token ở mọi lời gọi mô hình. Lý do: chỉ dẫn của bước đánh giá truy xuất (15 đoạn) dài trung bình khoảng 4.100 token và tối đa khoảng 4.900 token. Trên GPU dưới 24 GB, Ollama mặc định dùng cửa sổ 4.096 token và cắt bỏ phần đầu chỉ dẫn, làm mất cả câu hỏi. Trên máy phát triển, một chỉ dẫn 4.831 token bị cắt còn 2.050 token. Lần thực nghiệm ở Chương 5 chạy trên A100 trước khi có thay đổi này. Trên máy phát triển, sau khi đặt 8.192 token, một chỉ dẫn 4.340 token được nhận đủ, không bị cắt.
 
-<!-- CẦN: chốt phương án phần cứng cho buổi bảo vệ và ghi lại ở đây; chuẩn bị video quay sẵn phòng khi mạng hoặc Colab gặp sự cố. -->
+**Phương án phần cứng cho buổi bảo vệ.** Buổi demo chạy giao diện React cục bộ kết nối tới máy chủ FastAPI và Ollama trên Google Colab GPU (A100 hoặc L4/T4) qua đường hầm `cloudflared` (các tiến trình nền tách phiên bằng `start_new_session=True` để không bị ngắt ngoài ý muốn), khởi động và làm nóng hai mô hình trước tối thiểu 30 phút. Nhóm đồng thời chuẩn bị sẵn video quay trước ba tình huống minh họa trên đúng hệ thống này làm phương án dự phòng nếu mạng hoặc phiên Colab gián đoạn.
 
 ## 6.3 Giao diện lập trình
 
@@ -59,7 +59,7 @@ Ngoài câu trả lời, phản hồi còn trả về danh sách nguồn (văn b
 ## 6.4 Chức năng của giao diện web
 
 ![Hình 6.2: Toàn cảnh giao diện web ứng dụng](figures/hinh_6_2.png)
-*Hình 6.2: Toàn cảnh giao diện ứng dụng gồm thanh bên trái (lịch sử hội thoại, chuyển đổi backend cục bộ/Colab), khung hội thoại ở giữa và khung nguồn trích dẫn bên phải.*
+*Hình 6.2: Toàn cảnh giao diện ứng dụng sau hoàn thiện gồm thanh bên trái (lịch sử hội thoại, chuyển đổi backend cục bộ/Colab), khung hội thoại ở giữa và khung ngữ cảnh truy xuất & trích dẫn đẩy ngang bên phải (cấu hình L5-ft chạy cục bộ).*
 
 ### 6.4.1 Hỏi đáp và hội thoại nhiều lượt
 
@@ -101,9 +101,7 @@ Phần này giúp người dùng và hội đồng thấy câu trả lời đư�
 
 ### 6.4.4 Khung nguồn và xem văn bản gốc
 
-Mỗi câu trả lời có khung nguồn bên phải, liệt kê các đoạn đã đưa vào mô hình: tên văn bản, Điều, Khoản, trang và đoạn trích. Bấm vào một nguồn sẽ mở file PDF gốc ngay trong giao diện tại đúng trang của đoạn đó, hoặc mở trong tab mới. Sinh viên vì vậy đối chiếu được câu trả lời với văn bản gốc, thay vì phải tin vào câu trả lời của mô hình.
-
-<!-- HÌNH 6.4: khung nguồn và cửa sổ xem PDF mở tại trang được trích. -->
+Mỗi câu trả lời có khung nguồn bên phải (bố cục đẩy ngang trên màn hình rộng để không che nội dung hội thoại), liệt kê các đoạn đã đưa vào mô hình: tên văn bản, Điều, Khoản, trang, điểm liên quan (`Score: 0.xx`) và đoạn trích. Bấm vào một nguồn sẽ mở file PDF gốc ngay trong giao diện tại đúng trang của đoạn đó, hoặc mở trong tab mới. Sinh viên vì vậy đối chiếu được câu trả lời với văn bản gốc, thay vì phải tin vào câu trả lời của mô hình.
 
 Nhãn nội bộ "THAM SỐ CHƯA CHẮC CHẮN" mà mô-đun luật gắn vào kết quả khi chưa chắc tham số (Chương 5, mục 5.8.5) được ẩn khỏi câu trả lời trên giao diện.
 
@@ -117,7 +115,7 @@ Nhãn nội bộ "THAM SỐ CHƯA CHẮC CHẮN" mà mô-đun luật gắn vào 
 
 Mục này ghi nhận ba lượt hỏi đáp chạy trực tiếp trên giao diện web kết nối tới máy chủ Colab GPU (cấu hình `L7-ft`, đối chiếu với `L0` ở câu tra cứu). Cả ba câu đều do nhóm đặt mới để minh họa, không lấy từ tập kiểm thử độc lập.
 
-**Câu tính toán (dùng chung với mục 4.10.1).** Với câu hỏi *"Em học lại 8 tín chỉ trên tổng 140 tín chỉ của chương trình, điểm trung bình tích lũy 8,2, từng bị khiển trách một lần. Em có bị hạ mức xếp loại tốt nghiệp không?"*, giao diện hiển thị dòng tóm tắt tham số hệ thống trích được (`8/140 (5,71%)`, ĐTB tích lũy `8,2`, kỷ luật `khiển trách`) và 5 bước xử lý: mô-đun luật kích hoạt (`42 ms`), bộ đánh giá truy xuất kết luận chưa chắc chắn và giữ `3/13` đoạn (`27,1 s` ở lượt đầu nạp mô hình), `qwen2.5-tdtu` sinh câu trả lời (`5,8 s`), bước kiểm chứng kết luận bằng luật giữ nguyên (`0 ms`), và bỏ qua tự kiểm chứng (Hình 6.3). Câu trả lời kết luận đúng *"Bị Hạ bậc xuống Khá"* kèm 4 nguồn trích dẫn ở khung bên phải (Hình 6.2), cho phép mở trực tiếp trang 23 của *Quy chế tổ chức và quản lý đào tạo* tại Điều 31.
+**Câu tính toán (dùng chung với mục 4.10.1).** Với câu hỏi *"Em học lại 8 tín chỉ trên tổng 140 tín chỉ của chương trình, điểm trung bình tích lũy 8,2, từng bị khiển trách một lần. Em có bị hạ mức xếp loại tốt nghiệp không?"*, giao diện hiển thị dòng tóm tắt tham số hệ thống trích được (`8/140 (5,71%)`, ĐTB tích lũy `8,2`, kỷ luật `khiển trách`) và 5 bước xử lý: mô-đun luật kích hoạt (`42 ms`), bộ đánh giá truy xuất kết luận chưa chắc chắn và giữ `3/13` đoạn (`27,1 s` ở lượt đầu nạp mô hình), `qwen2.5-tdtu` sinh câu trả lời (`5,8 s`), bước kiểm chứng kết luận bằng luật giữ nguyên (`0 ms`), và bỏ qua tự kiểm chứng (Hình 6.3). Câu trả lời kết luận đúng *"Bị Hạ bậc xuống Khá"* kèm 4 nguồn trích dẫn ở khung bên phải, cho phép mở trực tiếp trang 23 của *Quy chế tổ chức và quản lý đào tạo* tại Điều 31.
 
 **Câu tra cứu (đối chiếu L0 và L7-ft).** Với câu hỏi *"Điều kiện xét học bổng khuyến khích học tập của trường là gì?"*, sự khác biệt giữa hai cấu hình thể hiện rõ trên giao diện (Hình 6.4):
 
@@ -142,4 +140,4 @@ Mục này ghi nhận ba lượt hỏi đáp chạy trực tiếp trên giao di�
 
 ## 6.7 Kết luận chương
 
-Chương này đã mô tả ứng dụng web của đồ án: máy chủ FastAPI gọi đúng quy trình xử lý ở Chương 4, chạy trên máy cục bộ hoặc trên Colab qua đường hầm; giao diện React cho hỏi đáp nhiều lượt, chọn cấu hình theo các mức của ablation study, hiện các bước xử lý và mở văn bản gốc tại đúng trang được trích. Ứng dụng đáp ứng yêu cầu của đề tài về một ứng dụng web hiển thị câu trả lời kèm nguồn, ở mức demo; các giới hạn về phần cứng, bảo mật và việc chưa có đánh giá với người dùng thật được nêu ở mục 6.5 <!-- CHỜ DEMO: trả về 6.6 --> và là hướng phát triển ở Chương 7.
+Chương này đã mô tả ứng dụng web của đồ án: máy chủ FastAPI gọi đúng quy trình xử lý ở Chương 4, chạy trên máy cục bộ hoặc trên Colab qua đường hầm; giao diện React cho hỏi đáp nhiều lượt, chọn cấu hình theo các mức của ablation study, hiện các bước xử lý và mở văn bản gốc tại đúng trang được trích. Ứng dụng đáp ứng yêu cầu của đề tài về một ứng dụng web hiển thị câu trả lời kèm nguồn, ở mức demo; các giới hạn về phần cứng, bảo mật và việc chưa có đánh giá với người dùng thật được nêu ở mục 6.6 và là hướng phát triển ở Chương 7.
