@@ -201,7 +201,7 @@ Loại ban đầu do chương trình gợi ý dựa trên từ khóa và việc 
 
 | Tập | Số câu | Thành phần | Vai trò |
 |---|---|---|---|
-| Tập kiểm tra giữ kín | 115 | 75 câu hỏi thật và 40 câu tính toán (mục 3.6) | Chạy một lần duy nhất ở lần thực nghiệm cuối |
+| Tập kiểm thử độc lập (held-out test set) | 115 | 75 câu hỏi thật và 40 câu tính toán (mục 3.6) | Chạy một lần duy nhất ở lần thực nghiệm cuối |
 | Tập phát triển | 60 | Câu hỏi thật | Chỉnh chỉ dẫn, bộ đánh giá truy xuất, truy xuất; chọn bản tinh chỉnh |
 | Tập thăm dò v2 | 76 | Câu hỏi thật | Đã dùng để phân tích lỗi và sửa hệ thống, không dùng để kết luận |
 | Dữ liệu tinh chỉnh | 732 câu → 523 mẫu | Câu hỏi thật còn lại | Tinh chỉnh Qwen2.5-7B (mục 3.7) |
@@ -323,4 +323,4 @@ Hai lỗi này là lý do đồ án chuyển sang câu hỏi thật, chia tập 
 
 ## 3.10 Kết luận chương
 
-Chương này đã trình bày hai nguồn dữ liệu của đồ án. Kho văn bản gồm 32 văn bản quy chế, 953 đoạn, phân đoạn theo Điều để câu trả lời trích được Điều, Khoản. Kho câu hỏi gồm 871 câu hỏi thật đã ẩn danh hóa, từ đó dựng tập kiểm tra giữ kín 115 câu (75 câu thật và 40 câu tính toán), tập phát triển 60 câu và 523 mẫu tinh chỉnh, với kiểm tra gần trùng giữa các tập và mã băm khóa tập kiểm tra. Chương 4 trình bày kiến trúc hệ thống dùng kho văn bản này; Chương 5 đo hệ thống trên các tập vừa mô tả.
+Chương này đã trình bày hai nguồn dữ liệu của đồ án. Kho văn bản gồm 32 văn bản quy chế, 953 đoạn, phân đoạn theo Điều để câu trả lời trích được Điều, Khoản. Kho câu hỏi gồm 871 câu hỏi thật đã ẩn danh hóa, từ đó dựng tập kiểm thử độc lập 115 câu (75 câu thật và 40 câu tính toán), tập phát triển 60 câu và 523 mẫu tinh chỉnh, với kiểm tra gần trùng giữa các tập và mã băm khóa tập kiểm thử. Chương 4 trình bày kiến trúc hệ thống dùng kho văn bản này; Chương 5 đo hệ thống trên các tập vừa mô tả.

@@ -51,6 +51,17 @@ class TestSchemas(unittest.TestCase):
         )
         self.assertEqual(fb.rating, 1)
 
+    def test_raw_document_blocks_path_traversal(self):
+        """Endpoint tải PDF phải chặn đường dẫn thoát khỏi data/raw."""
+        from fastapi import HTTPException
+        from src.api.main import get_raw_document
+
+        for bad in ("../../.env", "..%2F..%2F.env", "..\\..\\README.md"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(HTTPException) as ctx:
+                    get_raw_document(bad)
+                self.assertEqual(ctx.exception.status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

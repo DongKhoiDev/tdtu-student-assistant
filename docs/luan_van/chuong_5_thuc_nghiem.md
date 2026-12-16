@@ -12,7 +12,7 @@ Chương 4 đã mô tả kiến trúc hệ thống gồm truy xuất lai, xếp 
 
 Mục 5.2 và 5.3 trình bày dữ liệu và thiết lập. Mục 5.4 định nghĩa các độ đo. Mục 5.5 đến 5.7 trình bày kết quả cho từng câu hỏi nghiên cứu. Mục 5.8 phân tích lỗi, mục 5.9 thảo luận và nêu giới hạn của thực nghiệm.
 
-Toàn bộ số liệu trong chương đến từ một lần thực nghiệm duy nhất ngày 11/11/2026 trên tập kiểm tra giữ kín. Tập này không được dùng để chỉnh hệ thống ở bất kỳ bước nào trước đó.
+Toàn bộ số liệu trong chương đến từ một lần thực nghiệm duy nhất ngày 11/11/2026 trên tập kiểm thử độc lập (held-out test set). Tập này không được dùng để chỉnh hệ thống ở bất kỳ bước nào trước đó.
 
 ## 5.2 Dữ liệu thực nghiệm
 
@@ -22,12 +22,12 @@ Cách thu thập, ẩn danh hóa và chia tập được trình bày ở Chươn
 
 | Tập | Số câu | Nguồn | Vai trò |
 |---|---|---|---|
-| Tập kiểm tra giữ kín | 115 | 75 câu hỏi thật của sinh viên và 40 câu tính toán | Đo một lần ở lần thực nghiệm cuối |
+| Tập kiểm thử độc lập (held-out test set) | 115 | 75 câu hỏi thật của sinh viên và 40 câu tính toán | Đo một lần ở lần thực nghiệm cuối |
 | Tập phát triển | 60 | Câu hỏi thật của sinh viên | Chỉnh chỉ dẫn, bộ đánh giá truy xuất, chọn bản tinh chỉnh |
 | Tập huấn luyện tinh chỉnh | 467 | Câu hỏi thật còn lại sau khi trừ các tập trên và câu gần trùng | Tinh chỉnh Qwen2.5-7B |
 | Tập validation tinh chỉnh | 56 | Tách theo câu hỏi từ cùng nguồn với tập huấn luyện | Theo dõi hàm mất mát khi tinh chỉnh |
 
-**Bảng 5.2.** Phân bố loại câu hỏi trong tập kiểm tra giữ kín
+**Bảng 5.2.** Phân bố loại câu hỏi trong tập kiểm thử độc lập
 
 | Loại câu | Số câu | Mô tả |
 |---|---|---|
@@ -70,12 +70,12 @@ Mọi bước dùng mô hình ngôn ngữ trong một cấu hình (đánh giá t
 
 Để trả lời RQ1, hệ thống được chạy ở 8 cấu hình, mỗi cấu hình thêm một thành phần so với cấu hình trước.
 
-**Bảng 5.4.** Các cấu hình trong nghiên cứu cắt bỏ
+**Bảng 5.4.** Các cấu hình trong ablation study
 
 | Cấu hình | Thành phần thêm vào |
 |---|---|
 | L0 | Chỉ mô hình ngôn ngữ, không truy xuất |
-| L1 | + Truy xuất bằng vector dày |
+| L1 | + Truy xuất bằng dense vector |
 | L2 | + Truy xuất lai (thêm BM25, hợp nhất bằng RRF) |
 | L3 | + Xếp hạng lại bằng cross-encoder |
 | L4 | + Mô-đun suy luận dựa trên luật |
@@ -103,7 +103,7 @@ Mô hình Qwen2.5-7B-Instruct được tinh chỉnh bằng QLoRA (Dettmers và c
 | Lớp gắn LoRA | q, k, v, o, gate, up, down |
 | Số mẫu huấn luyện / validation | 467 / 56 |
 
-Tỉ lệ mẫu có đích là từ chối được chọn trên tập phát triển. Bản đầu tiên giới hạn ở 30% thì mô hình từ chối nhầm 45,9% số câu có đáp án trên tập phát triển nên bị loại. Bản dùng trong chương này giới hạn ở 15%. Trên tập phát triển, bản này được giám khảo chấm cao hơn mô hình nền ở 29 câu, bằng ở 24 câu và thấp hơn ở 7 câu (kiểm định dấu, p ≈ 0,0003). Việc lựa chọn kết thúc trước khi chạy tập kiểm tra giữ kín.
+Tỉ lệ mẫu có đích là từ chối được chọn trên tập phát triển. Bản đầu tiên giới hạn ở 30% thì mô hình từ chối nhầm 45,9% số câu có đáp án trên tập phát triển nên bị loại. Bản dùng trong chương này giới hạn ở 15%. Trên tập phát triển, bản này được giám khảo chấm cao hơn mô hình nền ở 29 câu, bằng ở 24 câu và thấp hơn ở 7 câu (kiểm định dấu, p ≈ 0,0003). Việc lựa chọn kết thúc trước khi chạy tập kiểm thử độc lập.
 
 ## 5.4 Độ đo
 
@@ -139,7 +139,7 @@ Việc chấm là chấm mù: tên hệ thống được thay bằng mã ngẫu 
 
 Để kiểm tra độ ổn định, 20 lượt được chấm lặp dưới mã ẩn khác. Hệ số κ có trọng số giữa lượt gốc và lượt lặp là 0,96 (tính đúng), 0,92 (tính trung thực) và 0,94 (tính đầy đủ).
 
-Độ đồng thuận giữa giám khảo này và người chấm đã được đo trước đó trên 50 câu trả lời thuộc tập thăm dò v2 với cùng bảng tiêu chí: κ = 0,96 / 0,86 / 0,97 cho ba tiêu chí. Trên tập kiểm tra giữ kín chưa có đánh giá của con người; đây là một giới hạn, nêu ở mục 5.9.
+Độ đồng thuận giữa giám khảo này và người chấm đã được đo trước đó trên 50 câu trả lời thuộc tập thăm dò v2 với cùng bảng tiêu chí: κ = 0,96 / 0,86 / 0,97 cho ba tiêu chí. Trên tập kiểm thử độc lập chưa có đánh giá của con người; đây là một giới hạn, nêu ở mục 5.9.
 
 ### 5.4.3 Kiểm định thống kê
 
@@ -149,7 +149,7 @@ Vì có nhiều so sánh, chương này báo cáo thêm kết quả sau hiệu c
 
 ## 5.5 RQ1: Đóng góp của từng thành phần
 
-**Bảng 5.7.** Nghiên cứu cắt bỏ trên Qwen2.5-7B, tập kiểm tra giữ kín (115 câu). Đơn vị: %, trừ độ trễ.
+**Bảng 5.7.** Ablation study trên Qwen2.5-7B, tập kiểm thử độc lập (115 câu). Đơn vị: %, trừ độ trễ.
 
 | Cấu hình | Dữ kiện then chốt | Trích dẫn đúng | Trích dẫn ảo | Recall đoạn chuẩn | Từ chối nhầm | p50 (giây) | p90 (giây) |
 |---|---|---|---|---|---|---|---|
@@ -163,7 +163,7 @@ Vì có nhiều so sánh, chương này báo cáo thêm kết quả sau hiệu c
 | L7 | 60,8 | 66,7 | 12,2 | 80,0 | 9,1 | 5,1 | 8,8 |
 
 ![Hình 5.1: Diễn biến các độ đo theo cấu hình cắt bỏ L0–L7](figures/hinh_5_1.png)
-*Hình 5.1: Độ chính xác dữ kiện then chốt, độ chính xác trích dẫn và recall theo đoạn chuẩn từ L0 đến L7 trên tập kiểm tra giữ kín (115 câu), kèm khoảng tin cậy 95% (bootstrap 5.000 lần).*
+*Hình 5.1: Độ chính xác dữ kiện then chốt, độ chính xác trích dẫn và recall theo đoạn chuẩn từ L0 đến L7 trên tập kiểm thử độc lập (115 câu), kèm khoảng tin cậy 95% (bootstrap 5.000 lần).*
 
 **Bảng 5.8.** So sánh cặp giữa hai cấu hình liền kề (hiệu = cấu hình sau trừ cấu hình trước, điểm %)
 
@@ -224,7 +224,7 @@ Bộ đánh giá xếp gần 90% số câu vào mức "chưa chắc chắn" và 
 | Qwen2.5-3B | 2,90 | 2,92 | 2,76 | 52% | 37% |
 | Llama-3.1-8B | 2,98 | 3,28 | 2,76 | 38% | 40% |
 
-**Bảng 5.12.** So sánh cặp với Qwen2.5-7B ở cấu hình L7 (điểm tính đúng)
+**Bảng 5.12.** So sánh cặp với Qwen2.5-7B ở cấu hình L7 (điểm độ chính xác)
 
 | So sánh | Hơn / bằng / kém | Hiệu trung bình [KTC 95%] | p (kiểm định dấu) |
 |---|---|---|---|
@@ -273,9 +273,9 @@ Trả lời RQ2: đóng góp của truy xuất và mô-đun luật giữ đượ
 | Câu tính toán (40) | L7 | 4,78 | 4,58 | 4,70 | 10% | 98% |
 | | L7-ft | 4,80 | 4,53 | 4,78 | 12% | 100% |
 
-**Bản tinh chỉnh được chấm đúng hơn và ít nội dung bịa hơn.** Trên 115 câu, L7-ft hơn L7 ở 36 câu, bằng ở 62 câu, kém ở 17 câu. Hiệu trung bình của điểm tính đúng là +0,26 (khoảng tin cậy 95%: [0,08; 0,44]; kiểm định dấu p = 0,0127; p sau hiệu chỉnh Holm = 0,025). Tỉ lệ câu có nội dung bịa giảm từ 43% xuống 25%. Tỉ lệ trích dẫn ảo theo độ đo tự động giảm từ 12,2% xuống 4,3%.
+**Bản tinh chỉnh được chấm đúng hơn và ít nội dung bịa hơn.** Trên 115 câu, L7-ft hơn L7 ở 36 câu, bằng ở 62 câu, kém ở 17 câu. Hiệu trung bình của điểm độ chính xác là +0,26 (khoảng tin cậy 95%: [0,08; 0,44]; kiểm định dấu p = 0,0127; p sau hiệu chỉnh Holm = 0,025). Tỉ lệ câu có nội dung bịa giảm từ 43% xuống 25%. Tỉ lệ trích dẫn ảo theo độ đo tự động giảm từ 12,2% xuống 4,3%.
 
-**Khác biệt nằm ở câu hỏi thật.** Ở 40 câu tính toán, hai hệ thống đều đạt điểm tính đúng khoảng 4,8 vì kết quả do mô-đun luật tính. Ở 75 câu hỏi thật, điểm tính trung thực tăng từ 2,63 lên 3,53 và tỉ lệ câu có nội dung bịa giảm từ 61% xuống 32%.
+**Khác biệt nằm ở câu hỏi thật.** Ở 40 câu tính toán, hai hệ thống đều đạt điểm độ chính xác khoảng 4,8 vì kết quả do mô-đun luật tính. Ở 75 câu hỏi thật, điểm độ trung thực tăng từ 2,63 lên 3,53 và tỉ lệ câu có nội dung bịa giảm từ 61% xuống 32%.
 
 **Đổi lại, bản tinh chỉnh từ chối nhầm nhiều hơn.** Tỉ lệ từ chối nhầm tăng từ 9,1% lên 22,2%. Mức tăng tập trung ở câu thủ tục (từ 18,8% lên 62,5%) và câu tra cứu (từ 15,4% lên 25,6%). Mục 5.8 xem kỹ các câu này.
 
@@ -289,16 +289,16 @@ Trả lời RQ3: trong kiến trúc đầy đủ, tinh chỉnh theo cách dựng
 
 ### 5.8.1 Lỗi do truy xuất hay do sinh câu trả lời
 
-**Bảng 5.16.** Điểm tính đúng theo việc truy xuất có trúng đoạn chuẩn (65 câu tra cứu và thủ tục)
+**Bảng 5.16.** Điểm độ chính xác theo việc truy xuất có trúng đoạn chuẩn (65 câu tra cứu và thủ tục)
 
-| Hệ thống | Truy xuất | Số câu | Điểm tính đúng trung bình | Số câu đạt ≥ 4 |
+| Hệ thống | Truy xuất | Số câu | Điểm độ chính xác trung bình | Số câu đạt ≥ 4 |
 |---|---|---|---|---|
 | L7 | trúng | 54 | 2,63 | 12 |
 | L7 | trượt | 11 | 1,91 | 0 |
 | L7-ft | trúng | 55 | 2,91 | 14 |
 | L7-ft | trượt | 10 | 2,20 | 1 |
 
-Phần lớn lỗi xảy ra sau khi đã truy xuất trúng. L7 có đoạn chuẩn ở 54/65 câu nhưng chỉ 12 câu đạt điểm tính đúng từ 4 trở lên. Giám khảo đánh dấu nội dung bịa ở 33/54 câu trúng của L7 và ở 17/55 câu trúng của L7-ft. Tinh chỉnh giảm nội dung bịa ở chính nhóm câu đã có tài liệu đúng.
+Phần lớn lỗi xảy ra sau khi đã truy xuất trúng. L7 có đoạn chuẩn ở 54/65 câu nhưng chỉ 12 câu đạt điểm độ chính xác từ 4 trở lên. Giám khảo đánh dấu nội dung bịa ở 33/54 câu trúng của L7 và ở 17/55 câu trúng của L7-ft. Tinh chỉnh giảm nội dung bịa ở chính nhóm câu đã có tài liệu đúng.
 
 **Ví dụ 1 (truy xuất trúng nhưng L7 đảo ngược nội dung quy chế, L7-ft trả lời đúng — mã câu `t3_R422`).** Sinh viên hỏi: *"Cách tính điểm trung bình tích lũy của trường mình tính thế nào?"* Cả hai hệ thống đều truy xuất đúng Khoản 3 và Khoản 4 Điều 27 (*Quy chế tổ chức và quản lý đào tạo*, 2021), nêu rõ điểm trung bình tích lũy *"bao gồm cả các môn học được bảo lưu và được công nhận điểm, tính theo điểm chính thức của môn học và trọng số là số tín chỉ của môn học đó"* và *"được làm tròn đến 2 chữ số thập phân"*. Tuy nhiên, L7 lại kết luận sai ngược văn bản rằng điểm trung bình tích lũy *"không bao gồm các môn có điểm chữ theo Bảng 2 hoặc các môn bảo lưu"* (giám khảo chấm 3/5 tính đúng, 2/5 tính trung thực, đánh dấu có nội dung bịa). Với cùng năm đoạn ngữ cảnh đó, L7-ft nêu đúng việc tính gồm cả môn bảo lưu và môn được công nhận điểm, trọng số theo số tín chỉ, làm tròn hai chữ số thập phân và trích đúng Khoản 3 Điều 27 (5/5 tính đúng, 5/5 tính trung thực, không bịa).
 
@@ -312,7 +312,7 @@ Phần lớn lỗi xảy ra sau khi đã truy xuất trúng. L7 có đoạn chu�
 
 Đếm theo bộ nhận diện câu từ chối, L7-ft từ chối hoặc báo thiếu thông tin ở 25/109 câu có đáp án, so với 11/109 của L7. (Con số này đếm mọi câu trả lời có lời từ chối; tỉ lệ từ chối nhầm ở Bảng 5.14 loại các câu mà đáp án tham chiếu cũng ghi "quy chế không nêu", nên mẫu số khác.) Trong 25 câu đó, 17 câu đã truy xuất trúng đoạn chuẩn.
 
-Nhiều câu trong nhóm này là trả lời một phần rồi thêm ý "quy chế không nêu": điểm tính đúng trung bình của 25 câu là 2,48 và 14 câu đạt từ 3 trở lên. Bộ đánh giá truy xuất giảm số câu từ chối với mô hình nền (L5: 19 câu, L7: 11 câu) nhưng không giảm với bản tinh chỉnh (L5-ft: 24 câu, L7-ft: 25 câu).
+Nhiều câu trong nhóm này là trả lời một phần rồi thêm ý "quy chế không nêu": điểm độ chính xác trung bình của 25 câu là 2,48 và 14 câu đạt từ 3 trở lên. Bộ đánh giá truy xuất giảm số câu từ chối với mô hình nền (L5: 19 câu, L7: 11 câu) nhưng không giảm với bản tinh chỉnh (L5-ft: 24 câu, L7-ft: 25 câu).
 
 Một cách giải thích là tập huấn luyện có tối đa 15% mẫu đích là từ chối, nên mô hình học cách từ chối cả khi tài liệu chỉ trả lời được một phần câu hỏi. Thực nghiệm chưa kiểm tra giả thuyết này.
 
@@ -320,7 +320,7 @@ Một cách giải thích là tập huấn luyện có tối đa 15% mẫu đíc
 
 ### 5.8.4 Bước tự kiểm chứng
 
-Bước tự kiểm chứng sinh lại câu trả lời ở 20/56 câu được kiểm tra với L7 và 13/44 câu với L7-ft. Các câu bị sinh lại có điểm tính đúng thấp (1,90 và 2,54). Tuy vậy đây là nhóm câu đã bị đánh giá là có vấn đề, nên không suy ra được bước này làm tốt lên hay xấu đi từ con số đó. Kết quả cắt bỏ ở Bảng 5.8 cho thấy thêm bước này không đổi kết quả.
+Bước tự kiểm chứng sinh lại câu trả lời ở 20/56 câu được kiểm tra với L7 và 13/44 câu với L7-ft. Các câu bị sinh lại có điểm độ chính xác thấp (1,90 và 2,54). Tuy vậy đây là nhóm câu đã bị đánh giá là có vấn đề, nên không suy ra được bước này làm tốt lên hay xấu đi từ con số đó. Kết quả ablation study ở Bảng 5.8 cho thấy thêm bước này không đổi kết quả.
 
 Bước tự kiểm chứng đối chiếu bản nháp với chính các đoạn đã truy xuất. Nếu lỗi nằm ở đoạn (truy xuất trượt, hoặc bảng bị trích sai) thì lần sinh lại vẫn dựa trên cùng ngữ cảnh và lặp lại lỗi. Đây là giới hạn của thiết kế hiện tại.
 
@@ -334,7 +334,7 @@ Hai dạng lỗi quan sát được khi chạy thử ứng dụng (ngoài tập 
 
 ## 5.9 Thảo luận
 
-**Điểm tuyệt đối còn thấp ở câu hỏi thật.** Hệ thống tốt nhất (L7-ft) đạt điểm tính đúng 2,83/5 trên 75 câu hỏi thật, và 25% số câu đạt từ 4 trở lên. Câu hỏi thật thường dài, kể hoàn cảnh cá nhân và hỏi nhiều ý, khác với câu hỏi soạn theo từng Điều. Kết quả này cho thấy hệ thống chưa thay được cán bộ tư vấn; ở mức hiện tại nó phù hợp làm công cụ tra cứu có trích dẫn để người dùng kiểm tra lại.
+**Điểm tuyệt đối còn thấp ở câu hỏi thật.** Hệ thống tốt nhất (L7-ft) đạt điểm độ chính xác 2,83/5 trên 75 câu hỏi thật, và 25% số câu đạt từ 4 trở lên. Câu hỏi thật thường dài, kể hoàn cảnh cá nhân và hỏi nhiều ý, khác với câu hỏi soạn theo từng Điều. Kết quả này cho thấy hệ thống chưa thay được cán bộ tư vấn; ở mức hiện tại nó phù hợp làm công cụ tra cứu có trích dẫn để người dùng kiểm tra lại.
 
 **Thành phần nào đáng giữ.** Truy xuất lai, xếp hạng lại và mô-đun luật có đóng góp rõ và lặp lại trên ba mô hình nền. Bộ đánh giá truy xuất có xu hướng tăng recall và giảm từ chối nhầm, với chi phí khoảng 1,3 giây mỗi câu, và chỉ dùng được với mô hình theo đúng định dạng đầu ra. Bước tự kiểm chứng thêm độ trễ mà không cải thiện kết quả đo; với thiết kế hiện tại có thể bỏ bước này khi triển khai.
 
@@ -345,7 +345,7 @@ Hai dạng lỗi quan sát được khi chạy thử ứng dụng (ngoài tập 
 - Tập kiểm tra có 115 câu. Khoảng tin cậy rộng (khoảng ±9 điểm % với các độ đo tự động), nên các chênh lệch nhỏ không kết luận được.
 - Mỗi cấu hình chỉ chạy một lần với nhiệt độ 0,3. Chưa đo độ dao động giữa các lần chạy.
 - Bản nháp và lượt rà soát đầu của đáp án tham chiếu do mô hình ngôn ngữ thực hiện. Lượt duyệt của nhóm trên 36/75 câu ghi nhận 34/36 đáp án đạt (94,4%), 1 câu sai (`t3_R463`) và 1 câu chưa chắc chắn (`t3_R439`); 39 câu còn lại chưa được duyệt trực tiếp.
-- Trên tập kiểm tra giữ kín, chất lượng nội dung chỉ được chấm bằng LLM làm giám khảo. Độ đồng thuận giữa giám khảo và người chấm được đo trên tập thăm dò v2, chưa đo lại trên tập này. Chưa có người chấm thứ hai để tính độ đồng thuận giữa người chấm.
+- Trên tập kiểm thử độc lập, chất lượng nội dung chỉ được chấm bằng LLM-as-a-Judge. Độ đồng thuận giữa giám khảo và người chấm được đo trên tập thăm dò v2, chưa đo lại trên tập này. Chưa có người chấm thứ hai để tính độ đồng thuận giữa người chấm.
 - Nếu giám khảo và mô hình soạn đáp án tham chiếu thuộc cùng họ mô hình thì có thể có thiên lệch chung. <!-- CẦN: xác nhận có cùng họ mô hình không -->
 - Ba bảng trong kho văn bản đã được sửa tay sau khi phát hiện lỗi trích xuất qua câu hỏi của tập kiểm tra. Các bảng khác chưa được rà soát.
 - Thực nghiệm chỉ dùng văn bản của một trường; chưa kiểm tra kết quả truy xuất trên bộ dữ liệu ngoài.

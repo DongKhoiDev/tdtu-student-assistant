@@ -8,14 +8,13 @@ import {
   Check, 
   ExternalLink, 
   Layers, 
-  Clock, 
   Database,
   Eye,
   Maximize2,
   Minimize2
 } from 'lucide-react';
 import { cn } from '../utils';
-import { Message, SourceInfo } from '../types';
+import { Message } from '../types';
 import { getApiBaseUrl } from '../api';
 
 interface ArtifactPanelProps {
@@ -52,25 +51,43 @@ export function ArtifactPanel({ isOpen, onClose, activeMessage }: ArtifactPanelP
       (s.text ? `Nội dung: ${s.text}\n` : '')
     )).join('\n---\n');
 
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      navigator.clipboard?.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard không khả dụng trên HTTP mạng LAN
+    }
   };
 
   return (
     <>
+      {/* Backdrop cho màn hình nhỏ (< lg) khi bảng nguồn mở dạng drawer */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 bg-black/25 z-20 lg:hidden"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
+
       <aside
         className={cn(
-          "fixed inset-y-0 right-0 w-96 bg-panel border-l border-border-subtle shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] z-20 flex flex-col shrink-0 select-none",
-          isOpen ? "translate-x-0" : "translate-x-full"
+          "bg-panel border-l border-border-subtle h-screen transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] flex flex-col shrink-0 select-none overflow-hidden",
+          // Mobile/tablet (< lg): drawer trượt từ phải; Desktop (>= lg): đẩy ngang bố cục chat, không che nội dung
+          "fixed inset-y-0 right-0 z-30 shadow-2xl w-[min(24rem,92vw)] lg:static lg:z-auto lg:shadow-none",
+          isOpen
+            ? "translate-x-0 lg:w-96"
+            : "translate-x-full pointer-events-none lg:pointer-events-auto lg:translate-x-0 lg:w-0 lg:border-l-0"
         )}
       >
+      <div className="w-[min(24rem,92vw)] lg:w-96 h-full flex flex-col">
       {/* Header */}
       <div className="h-14 border-b border-border-subtle flex items-center px-4 justify-between bg-black/5 dark:bg-white/5 shrink-0">
         <div className="flex items-center gap-2">
           <Layers className="w-4 h-4 text-accent-primary" />
           <span className="text-xs font-bold uppercase tracking-wider text-content-secondary">
-            Cơ chế RAG & Nguồn trích dẫn
+            Ngữ cảnh truy xuất & Trích dẫn
           </span>
         </div>
         <div className="flex gap-2 items-center">
@@ -91,10 +108,16 @@ export function ArtifactPanel({ isOpen, onClose, activeMessage }: ArtifactPanelP
           <span className="text-[10px] font-bold text-content-tertiary uppercase tracking-wider">
             Trạng thái xác thực
           </span>
-          <span className="text-[10px] bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/20 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3" />
-            Đã đối chiếu với kho quy chế
-          </span>
+          {sources.length > 0 ? (
+            <span className="text-[10px] bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/20 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
+              <CheckCircle2 className="w-3 h-3" />
+              Đã đối chiếu với kho quy chế
+            </span>
+          ) : (
+            <span className="text-[10px] bg-black/5 dark:bg-white/5 text-content-tertiary border border-border-subtle px-2 py-0.5 rounded-full font-semibold">
+              Chưa có nguồn đối chiếu
+            </span>
+          )}
         </div>
 
         {/* Quick Stats Grid */}
@@ -129,7 +152,7 @@ export function ArtifactPanel({ isOpen, onClose, activeMessage }: ArtifactPanelP
           ) : (
             <div className="space-y-3">
               {sources.map((src, idx) => {
-                const relevance = Math.round((src.relevance_score || 0) * 100);
+                const rawScore = Number(src.relevance_score || 0);
                 return (
                   <div 
                     key={idx}
@@ -147,9 +170,9 @@ export function ArtifactPanel({ isOpen, onClose, activeMessage }: ArtifactPanelP
                       </div>
                       <span className={cn(
                         "text-[9px] font-mono px-1.5 py-0.5 rounded font-bold shrink-0",
-                        relevance >= 65 ? "bg-green-500/10 text-green-700 dark:text-green-400" : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                        rawScore >= 0.65 ? "bg-green-500/10 text-green-700 dark:text-green-400" : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
                       )}>
-                        {relevance}% match
+                        Score: {rawScore.toFixed(2)}
                       </span>
                     </div>
 
@@ -238,6 +261,7 @@ export function ArtifactPanel({ isOpen, onClose, activeMessage }: ArtifactPanelP
         >
           Đóng
         </button>
+      </div>
       </div>
     </aside>
 

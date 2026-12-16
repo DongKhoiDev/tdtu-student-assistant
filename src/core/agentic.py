@@ -27,9 +27,9 @@ logger = logging.getLogger(__name__)
 
 # Số đoạn truy xuất đưa vào Doc Grader, số ký tự trích mỗi đoạn khi chấm, số đoạn và tổng ký tự giữ lại để sinh
 GRADER_DEPTH = 15
-GRADER_EXCERPT_CHARS = 700
+GRADER_EXCERPT_CHARS = 1000
 GRADER_MAX_KEEP = 5
-GRADER_MAX_CONTEXT_CHARS = 6000
+GRADER_MAX_CONTEXT_CHARS = 9000
 GRADER_ANCHOR = 3   # số đoạn hạng đầu theo rerank luôn được giữ, grader không loại được
 
 VERDICT_RANK = {"CORRECT": 3, "UNVERIFIED": 2, "AMBIGUOUS": 1, "INCORRECT": 0}

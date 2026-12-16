@@ -13,12 +13,12 @@ model:
   ollama_finetuned_model: "qwen2.5-tdtu"
   ollama_base_url: "http://localhost:11434"
   ollama_timeout: 240
-  max_new_tokens: 512
-  # Cửa sổ ngữ cảnh của Ollama (mặc định 4096). Prompt được cắt bớt (lịch sử cũ trước,
+  max_new_tokens: 1024
+  # Cửa sổ ngữ cảnh của Ollama. Prompt được cắt bớt (lịch sử cũ trước,
   # rồi đến trích dẫn) để prompt + max_new_tokens không vượt giá trị này.
-  ollama_num_ctx: 4096
+  ollama_num_ctx: 8192
   # Cửa sổ ngữ cảnh truyền thẳng cho Ollama (options.num_ctx). Prompt của bộ đánh giá truy xuất
-  # (15 đoạn) dài tới khoảng 4.900 token; không đặt thì Ollama trên GPU dưới 24 GB dùng 4k và cắt prompt.
+  # (15 đoạn) dài khoảng 4.900–6.000 token; không đặt thì Ollama trên GPU dưới 24 GB dùng 4k và cắt prompt.
   # Lần thực nghiệm cuối (A100) chạy trước khi có tham số này.
   ollama_runtime_num_ctx: 8192
 

@@ -50,7 +50,7 @@ Bản ứng dụng đặt cửa sổ ngữ cảnh của Ollama là 8.192 token �
 | `POST /api/feedback` | Ghi đánh giá của người dùng (điểm, nhận xét) vào file JSONL |
 | `GET /api/debug/last`, `/api/debug/history` | Xem đầu vào, đầu ra của các lượt gọi mô hình gần nhất, dùng khi phát triển |
 
-Yêu cầu hỏi đáp gồm câu hỏi, lịch sử hội thoại, có dùng truy xuất hay không, dùng mô hình gốc hay bản tinh chỉnh, số đoạn truy xuất, nhiệt độ lấy mẫu, và một bộ công tắc bật tắt từng thành phần: truy xuất lai, xếp hạng lại, mô-đun suy luận dựa trên luật, kiểm chứng kết luận bằng luật, bộ đánh giá truy xuất, chỉ dẫn theo chủ đề, tự kiểm chứng câu trả lời. Đây là cùng bộ công tắc dùng để chạy nghiên cứu cắt bỏ ở Chương 5.
+Yêu cầu hỏi đáp gồm câu hỏi, lịch sử hội thoại, có dùng truy xuất hay không, dùng mô hình gốc hay bản tinh chỉnh, số đoạn truy xuất, nhiệt độ lấy mẫu, và một bộ công tắc bật tắt từng thành phần: truy xuất lai, xếp hạng lại, mô-đun suy luận dựa trên luật, kiểm chứng kết luận bằng luật, bộ đánh giá truy xuất, chỉ dẫn theo chủ đề, tự kiểm chứng câu trả lời. Đây là cùng bộ công tắc dùng để chạy ablation study ở Chương 5.
 
 Ngoài câu trả lời, phản hồi còn trả về danh sách nguồn (văn bản, Điều, Khoản, trang, đoạn trích, điểm liên quan), thời gian từng bước, loại phép tính nếu mô-đun luật kích hoạt, quyết định của bộ đánh giá truy xuất, hành động của bước kiểm chứng kết luận bằng luật và kết quả tự kiểm chứng. Giao diện dùng các trường này để hiện các bước xử lý (mục 6.4.3).
 
@@ -77,10 +77,10 @@ Câu chào hỏi, cảm ơn, hỏi danh tính được trả lời bằng câu c
 
 | Tên trên giao diện | Cấu hình | Mô tả |
 |---|---|---|
-| Đề xuất · tinh chỉnh | L7-ft | Đủ các bước, mô hình tinh chỉnh RAFT |
-| Đề xuất · mô hình nền | L7 | Đủ các bước, Qwen2.5-7B gốc |
-| Rút gọn · tinh chỉnh | L5-ft | Bỏ bộ đánh giá truy xuất và tự kiểm chứng, nhanh hơn |
-| Chỉ mô hình ngôn ngữ | L0 | Không truy xuất, dùng để đối chứng |
+| Đầy đủ · Qwen2.5-TDTU | L7-ft | Hybrid Retrieval + Reranking + Rule Engine + CRAG & Self-Verification (RAFT) |
+| Đầy đủ · Qwen2.5-7B gốc | L7 | Hybrid Retrieval + Reranking + Rule Engine + CRAG & Self-Verification (Base) |
+| RAG + Rule Engine · Qwen2.5-TDTU | L5-ft | Hybrid Retrieval + Reranking + Rule Engine (bỏ CRAG & Self-Verification, nhanh hơn) |
+| LLM thuần (No-RAG) | L0 | Chỉ Qwen2.5-7B gốc, không RAG và không Rule Engine |
 
 Cùng bộ chọn có nút tăng giảm số đoạn truy xuất (1–15, mặc định 5). Bộ chọn cho phép so sánh trực tiếp trước hội đồng: hỏi cùng một câu ở L0 và L7-ft để thấy khác biệt khi có và không có truy xuất. Theo Bảng 5.14, độ trễ trung vị của L7-ft là 4,3 giây và của L5-ft là 2,5 giây trên A100; L5-ft hợp khi phần cứng chậm hơn.
 
@@ -115,7 +115,7 @@ Nhãn nội bộ "THAM SỐ CHƯA CHẮC CHẮN" mà mô-đun luật gắn vào 
 
 ## 6.5 Một số lượt hỏi đáp minh họa trên giao diện
 
-Mục này ghi nhận ba lượt hỏi đáp chạy trực tiếp trên giao diện web kết nối tới máy chủ Colab GPU (cấu hình `L7-ft`, đối chiếu với `L0` ở câu tra cứu). Cả ba câu đều do nhóm đặt mới để minh họa, không lấy từ tập kiểm tra giữ kín.
+Mục này ghi nhận ba lượt hỏi đáp chạy trực tiếp trên giao diện web kết nối tới máy chủ Colab GPU (cấu hình `L7-ft`, đối chiếu với `L0` ở câu tra cứu). Cả ba câu đều do nhóm đặt mới để minh họa, không lấy từ tập kiểm thử độc lập.
 
 **Câu tính toán (dùng chung với mục 4.10.1).** Với câu hỏi *"Em học lại 8 tín chỉ trên tổng 140 tín chỉ của chương trình, điểm trung bình tích lũy 8,2, từng bị khiển trách một lần. Em có bị hạ mức xếp loại tốt nghiệp không?"*, giao diện hiển thị dòng tóm tắt tham số hệ thống trích được (`8/140 (5,71%)`, ĐTB tích lũy `8,2`, kỷ luật `khiển trách`) và 5 bước xử lý: mô-đun luật kích hoạt (`42 ms`), bộ đánh giá truy xuất kết luận chưa chắc chắn và giữ `3/13` đoạn (`27,1 s` ở lượt đầu nạp mô hình), `qwen2.5-tdtu` sinh câu trả lời (`5,8 s`), bước kiểm chứng kết luận bằng luật giữ nguyên (`0 ms`), và bỏ qua tự kiểm chứng (Hình 6.3). Câu trả lời kết luận đúng *"Bị Hạ bậc xuống Khá"* kèm 4 nguồn trích dẫn ở khung bên phải (Hình 6.2), cho phép mở trực tiếp trang 23 của *Quy chế tổ chức và quản lý đào tạo* tại Điều 31.
 
@@ -142,4 +142,4 @@ Mục này ghi nhận ba lượt hỏi đáp chạy trực tiếp trên giao di�
 
 ## 6.7 Kết luận chương
 
-Chương này đã mô tả ứng dụng web của đồ án: máy chủ FastAPI gọi đúng quy trình xử lý ở Chương 4, chạy trên máy cục bộ hoặc trên Colab qua đường hầm; giao diện React cho hỏi đáp nhiều lượt, chọn cấu hình theo các mức của nghiên cứu cắt bỏ, hiện các bước xử lý và mở văn bản gốc tại đúng trang được trích. Ứng dụng đáp ứng yêu cầu của đề tài về một ứng dụng web hiển thị câu trả lời kèm nguồn, ở mức demo; các giới hạn về phần cứng, bảo mật và việc chưa có đánh giá với người dùng thật được nêu ở mục 6.5 <!-- CHỜ DEMO: trả về 6.6 --> và là hướng phát triển ở Chương 7.
+Chương này đã mô tả ứng dụng web của đồ án: máy chủ FastAPI gọi đúng quy trình xử lý ở Chương 4, chạy trên máy cục bộ hoặc trên Colab qua đường hầm; giao diện React cho hỏi đáp nhiều lượt, chọn cấu hình theo các mức của ablation study, hiện các bước xử lý và mở văn bản gốc tại đúng trang được trích. Ứng dụng đáp ứng yêu cầu của đề tài về một ứng dụng web hiển thị câu trả lời kèm nguồn, ở mức demo; các giới hạn về phần cứng, bảo mật và việc chưa có đánh giá với người dùng thật được nêu ở mục 6.5 <!-- CHỜ DEMO: trả về 6.6 --> và là hướng phát triển ở Chương 7.

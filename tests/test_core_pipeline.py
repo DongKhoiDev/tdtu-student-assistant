@@ -72,6 +72,14 @@ class TestSyncAndStreamAgree(_Base):
                 sync, events = self.run_both(question, "KHÔNG ĐƯỢC GỌI LLM")
                 self.assertEqual(_final_text(events).strip(), sync["answer"].strip())
 
+    def test_anomaly_bypasses_retrieval_and_llm(self):
+        with mock.patch.object(pipeline, "retrieve_context", side_effect=AssertionError("Không được gọi retrieval")) as m_ret, \
+             mock.patch.object(generation, "generate_answer", side_effect=AssertionError("Không được gọi LLM")), \
+             mock.patch("src.core.debug_logger.log_interaction"):
+            result = pipeline.rag_pipeline(Q_ANOMALY, use_rag=True)
+        m_ret.assert_not_called()
+        self.assertTrue(result["answer"])
+
     def test_event_order(self):
         _, events = self.run_both(Q_DOWNGRADE, "Em không bị hạ bậc: 2.86%, ngưỡng 5%.")
         types = [e["type"] for e in events if e["type"] != "step"]   # step: vết xử lý, có thể đến trước meta

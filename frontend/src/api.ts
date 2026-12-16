@@ -85,6 +85,7 @@ export async function askQuestion(params: AskParams): Promise<AskResponse> {
       top_k: params.top_k ?? 4,
       temperature: params.temperature ?? 0.3,
       history: params.history ?? [],
+      options: params.options,
     }),
   });
 

@@ -165,7 +165,7 @@ Tên trong code giữ nguyên để không phải sửa code và kết quả cũ
 
 | Tên trong code / tài liệu cũ | Tên trong luận văn | Tiếng Anh |
 |---|---|---|
-| Bộ test v3 (khóa) | Tập kiểm tra giữ kín | Held-out test set |
+| Bộ test v3 (khóa) | Tập kiểm thử độc lập (held-out test set) | Held-out test set |
 | Bộ dev | Tập phát triển | Development set |
 | test_v2 ("bộ phát triển v2" cũ) | Tập thăm dò v2 | Exploratory set |
 | Valid (fine-tune) | Tập validation | Validation set |
@@ -177,11 +177,11 @@ Tên trong code giữ nguyên để không phải sửa code và kết quả cũ
 | Nêu đúng Điều | Độ chính xác trích dẫn | Citation accuracy |
 | Bịa Điều | Tỷ lệ trích dẫn ảo | Hallucinated citation rate |
 | Từ chối đúng | Độ chính xác từ chối (câu ngoài phạm vi) | Refusal accuracy |
-| Judge | LLM làm giám khảo | LLM-as-a-judge (Zheng và cs., 2023) |
+| Judge | LLM-as-a-Judge | LLM-as-a-judge (Zheng và cs., 2023) |
 | Người chấm, chấm tay | Đánh giá của con người | Human evaluation |
 | κ người–người | Độ đồng thuận giữa người chấm | Inter-annotator agreement |
 | So sánh cặp mù | So sánh cặp mù | Blind pairwise comparison |
-| Ablation L0–L7 | Nghiên cứu cắt bỏ, cấu hình L0–L7 | Ablation study |
+| Ablation L0–L7 | Ablation study, cấu hình L0–L7 | Ablation study |
 | Lượt đo, phiên A100 | Lần thực nghiệm | Experimental run |
 | Ẩn danh | Ẩn danh hóa | Anonymization |
 | Gần trùng | Gần trùng lặp | Near-duplicate |

@@ -14,14 +14,14 @@
 | Mô hình ngôn ngữ hỗ trợ tiếng Việt | Qwen2.5-7B-Instruct chạy cục bộ ở dạng 4-bit; so sánh thêm Qwen2.5-3B và Llama-3.1-8B | 4, 5 |
 | Tinh chỉnh bằng LoRA/QLoRA | Tinh chỉnh QLoRA Qwen2.5-7B trên 467 mẫu dựng theo cách của RAFT từ câu hỏi thật; được giám khảo chấm đúng hơn mô hình nền (p = 0,013) | 4, 5 |
 | Tích hợp RAG, câu trả lời kèm tham chiếu | Truy xuất lai, xếp hạng lại, mô-đun suy luận dựa trên luật, bộ đánh giá truy xuất, bước kiểm chứng; câu trả lời nêu Điều, Khoản và văn bản | 4 |
-| Đánh giá bằng độ đo truy xuất, độ đo sinh, đánh giá thủ công | Tập kiểm tra giữ kín 115 câu; độ đo tự động, LLM làm giám khảo chấm mù, kiểm định thống kê. Nhóm đã duyệt 36/75 đáp án tham chiếu của câu hỏi thật (34/36 đạt); độ đồng thuận giữa giám khảo và người chấm đo trên 50 câu tập thăm dò v2 | 3, 5 |
+| Đánh giá bằng độ đo truy xuất, độ đo sinh, đánh giá thủ công | Tập kiểm thử độc lập 115 câu; độ đo tự động, LLM-as-a-Judge chấm mù, kiểm định thống kê. Nhóm đã duyệt 36/75 đáp án tham chiếu của câu hỏi thật (34/36 đạt); độ đồng thuận giữa giám khảo và người chấm đo trên 50 câu tập thăm dò v2 | 3, 5 |
 | Ứng dụng web hiển thị câu trả lời kèm nguồn | Ứng dụng React và FastAPI, chạy trên máy cục bộ hoặc Colab; hiện nguồn và mở văn bản gốc tại đúng trang | 6 |
 
 ## 7.2 Trả lời các câu hỏi nghiên cứu
 
 **RQ1. Mỗi thành phần đóng góp bao nhiêu?** Trên Qwen2.5-7B, độ chính xác dữ kiện then chốt tăng từ 34,9% (L0, chỉ mô hình ngôn ngữ) lên 60,8% (L7, kiến trúc đầy đủ). Các bước còn có ý nghĩa thống kê sau hiệu chỉnh Holm:
 
-- truy xuất bằng vector dày (recall theo đoạn chuẩn +49,6 điểm %, trích dẫn đúng +37,6 điểm %);
+- truy xuất bằng dense vector (recall theo đoạn chuẩn +49,6 điểm %, trích dẫn đúng +37,6 điểm %);
 - truy xuất lai (recall theo đoạn chuẩn +14,8 điểm %, trích dẫn đúng +13,9 điểm %);
 - mô-đun suy luận dựa trên luật (+15,5 điểm % dữ kiện then chốt, p = 0,002).
 
@@ -44,13 +44,13 @@ Bộ đánh giá truy xuất tăng recall 7,0 điểm % (p = 0,056) và giảm t
 
 - **Dữ liệu đánh giá quyết định kết luận.** Bộ 1.500 cặp hỏi–đáp sinh tự động ở giai đoạn đầu cho điểm BLEU cao vì tập kiểm tra trùng tập huấn luyện. Chỉ khi chuyển sang câu hỏi thật, tách tập có kiểm tra gần trùng và khóa tập kiểm tra, các kết quả mới phân biệt được thành phần nào thực sự có ích.
 - **Cách dựng dữ liệu tinh chỉnh quan trọng hơn việc có tinh chỉnh hay không.** Tinh chỉnh bằng cặp hỏi–đáp không kèm tài liệu làm mô hình kém hơn mô hình nền khi có RAG (−12,4 điểm % dữ kiện then chốt). Tinh chỉnh trên mẫu có ngữ cảnh truy xuất thì cải thiện câu trả lời. Tỉ lệ mẫu từ chối trong dữ liệu cũng ảnh hưởng mạnh: giới hạn 30% làm mô hình từ chối nhầm 45,9% trên tập phát triển; với giới hạn 15%, tỉ lệ từ chối nhầm trên tập kiểm tra vẫn gấp hơn hai lần mô hình nền (22,2% so với 9,1%).
-- **Phần tính toán nên giao cho luật.** Ở 40 câu tính toán, cả bốn hệ thống L7 được giám khảo chấm (ba mô hình nền và bản tinh chỉnh) đều đạt điểm tính đúng 4,45–4,80/5. Khác biệt giữa các hệ thống nằm ở câu tra cứu và thủ tục.
-- **Phần lớn lỗi còn lại nằm ở bước sinh.** Mô hình nền truy xuất trúng đoạn chuẩn ở 54/65 câu tra cứu và thủ tục nhưng chỉ 12 câu đạt điểm tính đúng từ 4 trở lên.
+- **Phần tính toán nên giao cho luật.** Ở 40 câu tính toán, cả bốn hệ thống L7 được giám khảo chấm (ba mô hình nền và bản tinh chỉnh) đều đạt điểm độ chính xác 4,45–4,80/5. Khác biệt giữa các hệ thống nằm ở câu tra cứu và thủ tục.
+- **Phần lớn lỗi còn lại nằm ở bước sinh.** Mô hình nền truy xuất trúng đoạn chuẩn ở 54/65 câu tra cứu và thủ tục nhưng chỉ 12 câu đạt điểm độ chính xác từ 4 trở lên.
 - **Lỗi trích xuất bảng khó thấy.** Ba bảng bị trích sai chỉ được phát hiện khi đối chiếu đáp án với PDF gốc. Đánh giá tự động không phát hiện được lỗi nằm trong chính kho văn bản.
 
 ## 7.4 Hạn chế
 
-**Về kết quả.** Điểm tính đúng trên câu hỏi thật còn thấp (2,83/5 với hệ thống tốt nhất; 25% câu đạt từ 4 trở lên). Bản tinh chỉnh từ chối nhầm nhiều hơn mô hình nền. Bước tự kiểm chứng không cải thiện kết quả vì dựa trên cùng ngữ cảnh đã truy xuất.
+**Về kết quả.** Điểm độ chính xác trên câu hỏi thật còn thấp (2,83/5 với hệ thống tốt nhất; 25% câu đạt từ 4 trở lên). Bản tinh chỉnh từ chối nhầm nhiều hơn mô hình nền. Bước tự kiểm chứng không cải thiện kết quả vì dựa trên cùng ngữ cảnh đã truy xuất.
 
 **Về dữ liệu.**
 
@@ -58,13 +58,13 @@ Bộ đánh giá truy xuất tăng recall 7,0 điểm % (p = 0,056) và giảm t
 - Các bảng ngoài ba bảng đã sửa chưa được rà soát.
 - Câu hỏi chỉ đến từ Diễn đàn sinh viên TDTU.
 - Câu tính toán chủ yếu là câu soạn riêng.
-- Đáp án tham chiếu của câu hỏi thật và dữ liệu tinh chỉnh được soạn nháp bằng mô hình ngôn ngữ. Với tập kiểm tra giữ kín, nhóm đã duyệt 36/75 câu (26 câu bị rà soát sửa và 10 câu lấy ngẫu nhiên), ghi nhận 34/36 đạt, 1 sai và 1 chưa chắc chắn; 39 câu còn lại và dữ liệu tinh chỉnh chưa được người duyệt trực tiếp.
+- Đáp án tham chiếu của câu hỏi thật và dữ liệu tinh chỉnh được soạn nháp bằng mô hình ngôn ngữ. Với tập kiểm thử độc lập, nhóm đã duyệt 36/75 câu (26 câu bị rà soát sửa và 10 câu lấy ngẫu nhiên), ghi nhận 34/36 đạt, 1 sai và 1 chưa chắc chắn; 39 câu còn lại và dữ liệu tinh chỉnh chưa được người duyệt trực tiếp.
 
 **Về đánh giá.**
 
 - Tập kiểm tra có 115 câu, nên khoảng tin cậy rộng (khoảng ±9 điểm % với độ đo tự động).
 - Mỗi cấu hình chỉ chạy một lần.
-- Trên tập kiểm tra giữ kín, chất lượng nội dung chỉ được chấm bằng LLM làm giám khảo. Độ đồng thuận giữa giám khảo và người chấm được đo trên tập thăm dò v2, chưa đo lại trên tập này, và chưa có người chấm thứ hai. <!-- CẦN: cập nhật nếu làm kịp. -->
+- Trên tập kiểm thử độc lập, chất lượng nội dung chỉ được chấm bằng LLM-as-a-Judge. Độ đồng thuận giữa giám khảo và người chấm được đo trên tập thăm dò v2, chưa đo lại trên tập này, và chưa có người chấm thứ hai. <!-- CẦN: cập nhật nếu làm kịp. -->
 - Kết quả chỉ trên văn bản của một trường.
 
 **Về ứng dụng.**

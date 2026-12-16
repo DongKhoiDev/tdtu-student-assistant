@@ -61,19 +61,19 @@ Luận điểm được kiểm tra qua ba câu hỏi nghiên cứu:
 
 ## 1.5 Đóng góp
 
-1. **Dữ liệu.** Kho văn bản quy chế 953 đoạn, phân đoạn theo Điều, có nhận dạng ký tự cho trang scan kèm ngưỡng độ tin cậy. Tập kiểm tra giữ kín 115 câu (75 câu hỏi thật của sinh viên đã ẩn danh hóa và 40 câu tính toán có đáp án tính độc lập), tập phát triển 60 câu, có kiểm tra gần trùng giữa các tập và mã băm khóa tập kiểm tra (Chương 3).
+1. **Dữ liệu.** Kho văn bản quy chế 953 đoạn, phân đoạn theo Điều, có nhận dạng ký tự cho trang scan kèm ngưỡng độ tin cậy. Tập kiểm thử độc lập (held-out test set) 115 câu (75 câu hỏi thật của sinh viên đã ẩn danh hóa và 40 câu tính toán có đáp án tính độc lập), tập phát triển 60 câu, có kiểm tra gần trùng giữa các tập và mã băm khóa tập kiểm thử (Chương 3).
 2. **Mô-đun suy luận dựa trên luật và kiểm chứng kết luận bằng luật.** 8 loại phép tính viết từ quy chế, cho kết quả tất định; sau khi mô hình sinh câu trả lời, kết luận được đối chiếu lại với kết quả của luật (Chương 4, mục 4.3 và 4.7.1).
 3. **Bộ đánh giá truy xuất và tự kiểm chứng trên mô hình 7B chạy cục bộ.** Phỏng theo CRAG và Self-Refine, dùng cùng một mô hình 7B được nhắc bằng chỉ dẫn, không huấn luyện thêm bộ đánh giá (Chương 4, mục 4.5 và 4.7.2).
 4. **Tinh chỉnh để dùng tài liệu.** Dựng dữ liệu theo cách của RAFT từ câu hỏi thật, với ngữ cảnh do chính bộ truy xuất của hệ thống trả về và giới hạn tỉ lệ mẫu từ chối (Chương 4, mục 4.9).
-5. **Đánh giá.** Nghiên cứu cắt bỏ 8 cấu hình trên ba mô hình nền và so sánh bản tinh chỉnh với mô hình nền, chạy một lần trên tập kiểm tra giữ kín, có khoảng tin cậy bootstrap, kiểm định cặp và hiệu chỉnh Holm (Chương 5).
+5. **Đánh giá.** Ablation study 8 cấu hình trên ba mô hình nền và so sánh bản tinh chỉnh với mô hình nền, chạy một lần trên tập kiểm thử độc lập, có khoảng tin cậy bootstrap, kiểm định cặp và hiệu chỉnh Holm (Chương 5).
 6. **Ứng dụng web** hiển thị câu trả lời kèm nguồn, các bước xử lý và mở văn bản gốc tại đúng trang được trích (Chương 6).
 
-**Tóm tắt kết quả.** Trên tập kiểm tra giữ kín:
+**Tóm tắt kết quả.** Trên tập kiểm thử độc lập:
 
 - Từ chỉ dùng mô hình ngôn ngữ (L0) đến kiến trúc đầy đủ (L7), độ chính xác dữ kiện then chốt tăng từ 34,9% lên 60,8%. Mô-đun suy luận dựa trên luật đóng góp mức tăng lớn nhất (+15,5 điểm %, p = 0,002).
 - Truy xuất lai và xếp hạng lại tăng recall theo đoạn chuẩn từ 49,6% lên 74,8%.
 - Bản tinh chỉnh được giám khảo chấm đúng hơn mô hình nền (3,51 so với 3,25 trên thang 5; p = 0,013), và tỉ lệ câu có nội dung bịa giảm từ 43% xuống 25%. Đổi lại, tỉ lệ từ chối nhầm tăng từ 9,1% lên 22,2%.
-- Trên 75 câu hỏi thật, điểm tính đúng của hệ thống tốt nhất là 2,83/5. Hệ thống hiện phù hợp làm công cụ tra cứu có trích dẫn để người dùng kiểm tra lại, chưa thay được cán bộ tư vấn.
+- Trên 75 câu hỏi thật, điểm độ chính xác của hệ thống tốt nhất là 2,83/5. Hệ thống hiện phù hợp làm công cụ tra cứu có trích dẫn để người dùng kiểm tra lại, chưa thay được cán bộ tư vấn.
 
 ## 1.6 Cấu trúc luận văn
 

@@ -41,8 +41,20 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Load embedding model + vector store khi server khởi động."""
+    import os
     logger.info("🚀 Starting TDTU Student Assistant API...")
     _ensure_retrieval()
+    if os.environ.get("PRELOAD_RERANKER") == "1":
+        try:
+            from src.common.io_utils import load_config
+            from src.core.config import resolve_config_path
+            from src.data_pipeline.reranker import get_reranker
+            cfg = load_config(str(resolve_config_path("configs/config.yaml")))
+            reranker_name = cfg.get("rag", {}).get("reranker_name", "BAAI/bge-reranker-v2-m3")
+            get_reranker(reranker_name)
+            logger.info("✅ Reranker preloaded: %s", reranker_name)
+        except Exception as e:
+            logger.warning("Preload reranker skipped: %s", e)
     logger.info("✅ Retrieval components loaded")
     yield
     logger.info("👋 Shutting down TDTU Student Assistant API")
@@ -170,7 +182,7 @@ def ask_stream_endpoint(req: QueryRequest):
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
             "Content-Type": "text/event-stream; charset=utf-8",
         },
     )
@@ -240,17 +252,30 @@ def get_raw_document(filename: str):
     from fastapi.responses import FileResponse
 
     project_root = Path(__file__).resolve().parents[2]
-    raw_dir = project_root / "data" / "raw"
-    decoded = urllib.parse.unquote(filename)
-    file_path = raw_dir / decoded
+    raw_dir = (project_root / "data" / "raw").resolve()
+    decoded = urllib.parse.unquote(filename).strip()
+    if not decoded or "\x00" in decoded:
+        raise HTTPException(status_code=400, detail="Tên file không hợp lệ")
+
+    file_path = (raw_dir / decoded).resolve()
+    if not file_path.is_relative_to(raw_dir):
+        raise HTTPException(status_code=400, detail="Đường dẫn file không hợp lệ")
 
     if not file_path.exists():
-        stem = Path(decoded).stem[:15]
-        matches = list(raw_dir.glob(f"*{stem}*.pdf"))
+        safe_name = Path(decoded).name
+        stem = Path(safe_name).stem[:15]
+        matches = [
+            p.resolve()
+            for p in raw_dir.glob(f"*{stem}*.pdf")
+            if p.resolve().is_relative_to(raw_dir)
+        ] if stem else []
         if matches:
             file_path = matches[0]
         else:
-            raise HTTPException(status_code=404, detail=f"Không tìm thấy file: {decoded}")
+            raise HTTPException(status_code=404, detail=f"Không tìm thấy file: {safe_name}")
+
+    if not file_path.is_file() or file_path.suffix.lower() != ".pdf":
+        raise HTTPException(status_code=400, detail="Chỉ cho phép truy cập tài liệu PDF")
 
     return FileResponse(
         str(file_path),

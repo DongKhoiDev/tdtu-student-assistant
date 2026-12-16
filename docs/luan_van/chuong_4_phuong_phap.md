@@ -15,12 +15,12 @@ Cách xây dựng kho văn bản và các tập câu hỏi được trình bày 
 ![Hình 4.1: Lưu đồ kiến trúc hệ thống](figures/hinh_4_1.png)
 *Hình 4.1: Lưu đồ kiến trúc hệ thống.*
 
-Trong Hình 4.1, khối nền xanh là bước có gọi mô hình ngôn ngữ; nhãn L1–L7 ở góc mỗi khối cho biết khối đó bắt đầu có từ cấu hình nào của nghiên cứu cắt bỏ (Chương 5).
+Trong Hình 4.1, khối nền xanh là bước có gọi mô hình ngôn ngữ; nhãn L1–L7 ở góc mỗi khối cho biết khối đó bắt đầu có từ cấu hình nào của ablation study (Chương 5).
 
 Hệ thống nhận một câu hỏi tiếng Việt và trả về câu trả lời kèm danh sách đoạn văn bản làm căn cứ. Luồng xử lý gồm bảy bước:
 
 1. **Mô-đun suy luận dựa trên luật** nhận diện câu hỏi cần tính toán, trích tham số và tính kết quả theo quy chế (mục 4.3).
-2. **Truy xuất lai** lấy các đoạn văn bản bằng BM25 và vector dày, hợp nhất bằng RRF, rồi **xếp hạng lại** bằng cross-encoder (mục 4.4).
+2. **Truy xuất lai** lấy các đoạn văn bản bằng BM25 và dense vector, hợp nhất bằng RRF, rồi **xếp hạng lại** bằng cross-encoder (mục 4.4).
 3. **Bộ đánh giá truy xuất** gán nhãn mức liên quan cho từng đoạn ứng viên, quyết định có đủ căn cứ không và chọn tối đa 5 đoạn. Nếu không đủ căn cứ, hệ thống **viết lại truy vấn** và truy xuất lại một lần (mục 4.5).
 4. **Dựng chỉ dẫn** gồm chỉ dẫn chung, **chỉ dẫn theo chủ đề** và kết quả tính của mô-đun luật nếu có (mục 4.6).
 5. **Mô hình ngôn ngữ** Qwen2.5-7B đã tinh chỉnh sinh câu trả lời (mục 4.9).
@@ -81,13 +81,13 @@ Có hai trường hợp đặc biệt:
 
 ### 4.4.1 Vấn đề
 
-Truy xuất bằng vector dày nắm được nghĩa của câu hỏi nhưng dễ bỏ sót các từ khóa chính xác như số hiệu văn bản, "Điều 31", tên chứng chỉ (TOEIC, MOS). BM25 bắt tốt các từ khóa này nhưng không hiểu cách diễn đạt khác nghĩa. Ngoài ra, thứ hạng của cả hai phương pháp đều dựa trên biểu diễn riêng của câu hỏi và đoạn văn, nên đoạn đúng có thể nằm ở hạng thấp.
+Truy xuất bằng dense vector nắm được nghĩa của câu hỏi nhưng dễ bỏ sót các từ khóa chính xác như số hiệu văn bản, "Điều 31", tên chứng chỉ (TOEIC, MOS). BM25 bắt tốt các từ khóa này nhưng không hiểu cách diễn đạt khác nghĩa. Ngoài ra, thứ hạng của cả hai phương pháp đều dựa trên biểu diễn riêng của câu hỏi và đoạn văn, nên đoạn đúng có thể nằm ở hạng thấp.
 
 ### 4.4.2 Cách làm
 
 **Mở rộng truy vấn.** Trước khi truy xuất, câu hỏi được thêm các thuật ngữ quy chế tương ứng với từ ngữ đời thường theo một bảng ánh xạ viết tay (ví dụ "bị đuổi học" thêm "buộc thôi học").
 
-**Truy xuất vector dày.** Câu hỏi được mã hóa bằng `bkai-foundation-models/vietnamese-bi-encoder` (768 chiều) và tìm các đoạn gần nhất theo độ tương đồng cosine trong ChromaDB.
+**Truy xuất dense vector.** Câu hỏi được mã hóa bằng `bkai-foundation-models/vietnamese-bi-encoder` (768 chiều) và tìm các đoạn gần nhất theo độ tương đồng cosine trong ChromaDB.
 
 **Truy xuất thưa.** BM25Okapi (Robertson và Zaragoza, 2009) chạy song song trên cùng kho đoạn. Bộ tách từ giữ nguyên số hiệu văn bản (như `22/QĐ-TDTU`) và ghép một số từ ghép học vụ. Tên văn bản, Điều, Khoản được ghép vào nội dung lập chỉ mục của mỗi đoạn để BM25 bắt được câu hỏi nêu đích danh điều khoản.
 
@@ -224,7 +224,7 @@ RAFT (Zhang và cs., 2024) huấn luyện mô hình trên mẫu gồm câu hỏi
 
 Dữ liệu được dựng theo các bước sau.
 
-1. **Câu hỏi.** Lấy câu hỏi thật của sinh viên còn lại sau khi trừ tập kiểm tra giữ kín, tập phát triển, tập thăm dò v2 và các câu gần trùng với ba tập đó, được 732 câu (mục 3.7). Không dùng câu tính toán sinh tự động; 24 câu có mô-đun luật kích hoạt được kèm kết quả tính trong ngữ cảnh.
+1. **Câu hỏi.** Lấy câu hỏi thật của sinh viên còn lại sau khi trừ tập kiểm thử độc lập, tập phát triển, tập thăm dò v2 và các câu gần trùng với ba tập đó, được 732 câu (mục 3.7). Không dùng câu tính toán sinh tự động; 24 câu có mô-đun luật kích hoạt được kèm kết quả tính trong ngữ cảnh.
 2. **Ngữ cảnh.** Với mỗi câu, chạy chính bộ truy xuất của hệ thống và lấy 5 đoạn, kèm kết quả của mô-đun luật nếu có. Ngữ cảnh vì vậy giống hệt lúc chạy thật, gồm cả đoạn đúng lẫn đoạn nhiễu.
 3. **Đáp án.** Nhóm viết hướng dẫn soạn theo khung của hệ thống; mô hình ngôn ngữ lớn sinh đáp án theo hướng dẫn đó. Mỗi đáp án ghi mức tài liệu trả lời được (đủ, một phần, không), các đoạn đã dùng và các câu trích nguyên văn. Chương trình kiểm tra từng câu trích có thật trong đoạn được trích; mẫu không qua kiểm tra bị loại. Đây là chưng cất kiến thức (distillation) từ mô hình lớn sang mô hình 7B. <!-- CẦN: ghi tên mô hình. -->
 4. **Mẫu chỉ có đoạn nhiễu.** Với khoảng 20% câu trả lời được, ngữ cảnh được thay bằng 5 đoạn truy xuất cho một câu hỏi khác không chung văn bản nguồn nào; đích là câu từ chối chuẩn.
@@ -266,4 +266,4 @@ Mục này trình bày hai lượt chạy thật trên hệ thống ở cấu h�
 
 Chương này trình bày kiến trúc hỏi đáp quy chế gồm bảy bước. Mô-đun suy luận dựa trên luật tính các câu hỏi có đáp án xác định. Truy xuất lai và xếp hạng lại tìm đoạn văn bản. Bộ đánh giá truy xuất bổ sung đoạn liên quan và kích hoạt viết lại truy vấn khi không đủ căn cứ. Câu trả lời được kiểm chứng bằng luật hoặc tự kiểm chứng. Mô hình sinh được tinh chỉnh theo cách dựng dữ liệu của RAFT để dùng tài liệu truy xuất thay vì ghi nhớ đáp án.
 
-So với CRAG, đồ án dùng mô hình được nhắc thay cho bộ đánh giá huấn luyện riêng, tìm lại trong kho quy chế thay cho tìm kiếm web, và thêm mô-đun luật cùng bước kiểm chứng sau khi sinh. Chương 5 đo đóng góp của từng thành phần bằng nghiên cứu cắt bỏ.
+So với CRAG, đồ án dùng mô hình theo kỹ thuật prompting thay cho bộ đánh giá huấn luyện riêng, tìm lại trong kho quy chế thay cho tìm kiếm web, và thêm mô-đun luật cùng bước kiểm chứng sau khi sinh. Chương 5 đo đóng góp của từng thành phần bằng ablation study.

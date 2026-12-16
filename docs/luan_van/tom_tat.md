@@ -2,9 +2,9 @@
 
 Sinh viên thường hỏi về quy chế học vụ và công tác sinh viên: điều kiện học bổng, cảnh báo học vụ, hạ mức xếp loại tốt nghiệp, quy đổi điểm. Câu trả lời nằm rải rác trong nhiều văn bản, và nhiều câu hỏi đòi hỏi tính toán theo ngưỡng của quy chế. Mô hình ngôn ngữ lớn dùng riêng thường trả lời sai hoặc bịa nội dung cho loại câu hỏi này. Đồ án xây dựng và đánh giá một hệ thống hỏi đáp tăng cường truy xuất (RAG) cho quy chế của Trường Đại học Tôn Đức Thắng, chạy cục bộ với Qwen2.5-7B lượng tử hóa 4-bit.
 
-Hệ thống dùng kho 32 văn bản (953 đoạn). Bộ truy xuất kết hợp BM25 với vector dày bằng RRF, sau đó xếp hạng lại bằng cross-encoder. Bộ đánh giá truy xuất loại đoạn không liên quan trước khi sinh câu trả lời. Với câu có số liệu, mô-đun suy luận dựa trên luật tính kết quả một cách tất định và đối chiếu kết luận của mô hình với kết quả đó. Với câu tra cứu, mô hình tự kiểm chứng câu trả lời theo các đoạn trích. Mô hình được tinh chỉnh theo phương pháp RAFT bằng QLoRA để dùng tài liệu truy xuất và từ chối khi tài liệu không đủ. Dữ liệu đánh giá là 871 câu hỏi thật của sinh viên đã ẩn danh hóa. Tập kiểm tra giữ kín gồm 115 câu (75 câu hỏi thật và 40 câu tính toán) và chỉ được chạy một lần.
+Hệ thống dùng kho 32 văn bản (953 đoạn). Bộ truy xuất kết hợp BM25 với dense vector bằng RRF, sau đó xếp hạng lại bằng cross-encoder. Bộ đánh giá truy xuất loại đoạn không liên quan trước khi sinh câu trả lời. Với câu có số liệu, mô-đun suy luận dựa trên luật tính kết quả một cách tất định và đối chiếu kết luận của mô hình với kết quả đó. Với câu tra cứu, mô hình tự kiểm chứng câu trả lời theo các đoạn trích. Mô hình được tinh chỉnh theo phương pháp RAFT bằng QLoRA để dùng tài liệu truy xuất và từ chối khi tài liệu không đủ. Dữ liệu đánh giá là 871 câu hỏi thật của sinh viên đã ẩn danh hóa. Tập kiểm thử độc lập (held-out test set) gồm 115 câu (75 câu hỏi thật và 40 câu tính toán) và chỉ được chạy một lần.
 
-Trên tập kiểm tra, nghiên cứu cắt bỏ tám cấu hình cho thấy:
+Trên tập kiểm thử độc lập, ablation study trên tám cấu hình cho thấy:
 - Độ chính xác dữ kiện then chốt tăng từ 34,9% (chỉ dùng mô hình) lên 60,8% (kiến trúc đầy đủ). Mô-đun luật đóng góp mức tăng lớn nhất (+15,5 điểm %, p = 0,002).
 - Truy xuất lai và xếp hạng lại tăng recall theo đoạn chuẩn từ 49,6% lên 74,8%.
 - Mức tăng do truy xuất và mô-đun luật lặp lại trên Qwen2.5-3B và Llama-3.1-8B.
@@ -12,7 +12,7 @@ Trên tập kiểm tra, nghiên cứu cắt bỏ tám cấu hình cho thấy:
 
 Hệ thống hiện phù hợp làm công cụ tra cứu có trích dẫn để sinh viên kiểm tra lại, chưa thay được cán bộ tư vấn.
 
-**Từ khóa:** tạo sinh tăng cường truy xuất, mô hình ngôn ngữ lớn, quy chế đại học, suy luận dựa trên luật, tinh chỉnh RAFT, nghiên cứu cắt bỏ, tiếng Việt.
+**Từ khóa:** tạo sinh tăng cường truy xuất, mô hình ngôn ngữ lớn, quy chế đại học, suy luận dựa trên luật, tinh chỉnh RAFT, ablation study, tiếng Việt.
 
 ---
 

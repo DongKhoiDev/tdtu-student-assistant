@@ -5,10 +5,7 @@ import {
   FileText,
   Copy,
   Check,
-  ExternalLink,
   Layers,
-  Settings2,
-  ChevronDown,
   ScanSearch,
   AlertTriangle
 } from 'lucide-react';
@@ -22,7 +19,7 @@ import { StepTrace } from './components/StepTrace';
 import { ChatInput } from './components/ChatInput';
 import { ArtifactPanel } from './components/ArtifactPanel';
 import { Message, ChatSession, ConfigType, ConfigOption, Understood } from './types';
-import { askQuestion, askQuestionStream, checkHealth, getBackendSetting, setBackendSetting, BackendSetting } from './api';
+import { askQuestionStream, checkHealth, getBackendSetting, setBackendSetting, BackendSetting } from './api';
 import { cn } from './utils';
 
 // Cùng công tắc với các mức L0/L5/L7 trong src/evaluation/run_eval.py (không phụ thuộc configs/config.yaml)
@@ -31,10 +28,10 @@ const PROPOSED_OPTIONS = { ...BASE_OPTIONS, grader: true, topic_rules: true, ref
 const OFF_OPTIONS = { hybrid: false, rerank: false, rule_engine: false, guard: false, grader: false, reflection: false, topic_rules: false };
 
 const CONFIG_OPTIONS: ConfigOption[] = [
-  { id: 'L7-ft', label: 'Đề xuất · tinh chỉnh', useRag: true, useFinetuned: true, options: PROPOSED_OPTIONS, badge: 'L7-ft', desc: 'Đủ các bước, mô hình tinh chỉnh RAFT' },
-  { id: 'L7', label: 'Đề xuất · mô hình nền', useRag: true, useFinetuned: false, options: PROPOSED_OPTIONS, badge: 'L7', desc: 'Đủ các bước, Qwen2.5-7B gốc' },
-  { id: 'L5-ft', label: 'Rút gọn · tinh chỉnh', useRag: true, useFinetuned: true, options: BASE_OPTIONS, badge: 'L5-ft', desc: 'Bỏ đánh giá truy xuất và tự kiểm chứng, nhanh hơn' },
-  { id: 'L0', label: 'Chỉ mô hình ngôn ngữ', useRag: false, useFinetuned: false, options: OFF_OPTIONS, badge: 'L0', desc: 'Không truy xuất, dùng để đối chứng' },
+  { id: 'L7-ft', label: 'Đầy đủ · Qwen2.5-TDTU', useRag: true, useFinetuned: true, options: PROPOSED_OPTIONS, badge: 'L7-ft', desc: 'Hybrid Retrieval + Reranking + Rule Engine + CRAG & Self-Verification (RAFT)' },
+  { id: 'L7', label: 'Đầy đủ · Qwen2.5-7B gốc', useRag: true, useFinetuned: false, options: PROPOSED_OPTIONS, badge: 'L7', desc: 'Hybrid Retrieval + Reranking + Rule Engine + CRAG & Self-Verification (Base)' },
+  { id: 'L5-ft', label: 'RAG + Rule Engine · Qwen2.5-TDTU', useRag: true, useFinetuned: true, options: BASE_OPTIONS, badge: 'L5-ft', desc: 'Hybrid Retrieval + Reranking + Rule Engine (bỏ CRAG & Self-Verification, nhanh hơn)' },
+  { id: 'L0', label: 'LLM thuần (No-RAG)', useRag: false, useFinetuned: false, options: OFF_OPTIONS, badge: 'L0', desc: 'Chỉ Qwen2.5-7B gốc, không RAG và không Rule Engine' },
 ];
 
 const configBadge = (id?: string) => CONFIG_OPTIONS.find((c) => c.id === id)?.badge ?? id ?? '';
@@ -135,6 +132,19 @@ function UnderstoodBox({ understood }: { understood: Understood }) {
   );
 }
 
+const SESSIONS_STORAGE_KEY = 'tdtu_sessions_v1';
+
+function loadSavedSessions(): ChatSession[] {
+  try {
+    const raw = localStorage.getItem(SESSIONS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isDark, setIsDark] = useState(false);
@@ -143,9 +153,9 @@ export default function App() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isArtifactOpen, setIsArtifactOpen] = useState(false);
   const [activeMessage, setActiveMessage] = useState<Message | null>(null);
-  const [config, setConfig] = useState<ConfigType>('L7-ft');
+  const [config, setConfig] = useState<ConfigType>('L5-ft');
   const [topK, setTopK] = useState(5);
-  const [temperature, setTemperature] = useState(0.3);
+  const [temperature] = useState(0.3);
 
   // Health & Server stats
   const [serverOnline, setServerOnline] = useState(false);
@@ -154,18 +164,28 @@ export default function App() {
     setBackendSetting(next);
     setBackend(next);
   };
-  const [totalChunks, setTotalChunks] = useState(621);
+  const [totalChunks, setTotalChunks] = useState(0);
 
-  // Sessions
-  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  // Sessions (lưu cục bộ để không mất khi tải lại trang)
+  const [sessions, setSessions] = useState<ChatSession[]>(loadSavedSessions);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  // Check backend health periodically
+  useEffect(() => {
+    try {
+      localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(sessions.slice(0, 30)));
+    } catch {
+      // Bỏ qua nếu localStorage đầy hoặc bị chặn
+    }
+  }, [sessions]);
+
+  // Check backend health periodically (tạm dừng khi tab ẩn để tránh gọi thừa)
   useEffect(() => {
     const ping = async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       const data = await checkHealth();
       if (data && data.status === 'ok') {
         setServerOnline(true);
@@ -176,7 +196,7 @@ export default function App() {
     };
     setServerOnline(false);
     ping();
-    const interval = setInterval(ping, 10000);
+    const interval = setInterval(ping, 30000);
     return () => clearInterval(interval);
   }, [backend]);
 
@@ -238,6 +258,10 @@ export default function App() {
       .map((m) => ({ role: m.role, content: m.content }));
 
     const newMessages = [...messages, userMessage, initialAssistantMsg];
+    let latestAssistant: Message = { ...initialAssistantMsg };
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setMessages(newMessages);
     setInput('');
     setIsGenerating(true);
@@ -255,100 +279,92 @@ export default function App() {
         },
         {
           onStep: (step) => {
-            setMessages((prev) =>
-              prev.map((m) => {
-                if (m.id !== assistantMsgId) return m;
-                const steps = [...(m.steps ?? [])];
-                const i = steps.findIndex((x) => x.id === step.id);
-                const next = { id: step.id, label: step.label, detail: step.detail, ms: step.ms, status: step.status === 'start' ? 'running' as const : 'done' as const };
-                if (i >= 0) steps[i] = next; else steps.push(next);
-                return { ...m, steps };
-              })
-            );
+            const steps = [...(latestAssistant.steps ?? [])];
+            const i = steps.findIndex((x) => x.id === step.id);
+            const next = { id: step.id, label: step.label, detail: step.detail, ms: step.ms, status: step.status === 'start' ? 'running' as const : 'done' as const };
+            if (i >= 0) steps[i] = next; else steps.push(next);
+            latestAssistant = { ...latestAssistant, steps };
+            const snapshot = latestAssistant;
+            setMessages((prev) => prev.map((m) => (m.id === assistantMsgId ? snapshot : m)));
           },
           onMeta: (meta) => {
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantMsgId
-                  ? {
-                      ...m,
-                      sources: meta.sources,
-                      understood: meta.understood,
-                      hasArtifact: meta.sources && meta.sources.length > 0,
-                    }
-                  : m
-              )
-            );
+            latestAssistant = {
+              ...latestAssistant,
+              sources: meta.sources,
+              understood: meta.understood,
+              hasArtifact: Boolean(meta.sources && meta.sources.length > 0),
+            };
+            const snapshot = latestAssistant;
+            setMessages((prev) => prev.map((m) => (m.id === assistantMsgId ? snapshot : m)));
           },
           onDelta: (delta) => {
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantMsgId
-                  ? { ...m, content: m.content + delta }
-                  : m
-              )
-            );
+            latestAssistant = { ...latestAssistant, content: latestAssistant.content + delta };
+            const snapshot = latestAssistant;
+            setMessages((prev) => prev.map((m) => (m.id === assistantMsgId ? snapshot : m)));
           },
           onReplace: (content) => {
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantMsgId ? { ...m, content } : m
-              )
-            );
+            latestAssistant = { ...latestAssistant, content };
+            const snapshot = latestAssistant;
+            setMessages((prev) => prev.map((m) => (m.id === assistantMsgId ? snapshot : m)));
           },
           onDone: (done) => {
-            setMessages((prev) => {
-              const updated = prev.map((m) =>
-                m.id === assistantMsgId
-                  ? { ...m, processing_time_ms: done.processing_time_ms }
-                  : m
-              );
-              const finishedMsg = updated.find((m) => m.id === assistantMsgId);
-              if (finishedMsg) {
-                setActiveMessage(finishedMsg);
-                if (finishedMsg.hasArtifact) {
-                  setIsArtifactOpen(true);
-                }
-              }
+            latestAssistant = { ...latestAssistant, processing_time_ms: done.processing_time_ms };
+            const finishedMsg = latestAssistant;
+            const finalMessages = [...messages, userMessage, finishedMsg];
 
-              // Cập nhật hoặc tạo phiên (gọi hai lần vẫn chỉ ra một phiên)
-              setSessions((sPrev) =>
-                sPrev.some((s) => s.id === sessionId)
-                  ? sPrev.map((s) => (s.id === sessionId ? { ...s, messages: updated } : s))
-                  : [{ id: sessionId, title: query.slice(0, 32) + (query.length > 32 ? '...' : ''), date: 'Hôm nay', messages: updated }, ...sPrev]
-              );
-              setCurrentSessionId(sessionId);
-              return updated;
-            });
+            setMessages(finalMessages);
+            setActiveMessage(finishedMsg);
+            if (finishedMsg.hasArtifact && typeof window !== 'undefined' && window.innerWidth >= 1280) {
+              setIsArtifactOpen(true);
+            }
+            setSessions((sPrev) =>
+              sPrev.some((s) => s.id === sessionId)
+                ? sPrev.map((s) => (s.id === sessionId ? { ...s, messages: finalMessages } : s))
+                : [{ id: sessionId, title: query.slice(0, 32) + (query.length > 32 ? '...' : ''), date: 'Hôm nay', messages: finalMessages }, ...sPrev]
+            );
+            setCurrentSessionId(sessionId);
           },
           onError: (error) => {
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantMsgId
-                  ? { ...m, content: `⚠️ Lỗi xử lý: ${error}` }
-                  : m
-              )
-            );
+            latestAssistant = { ...latestAssistant, content: `⚠️ Lỗi xử lý: ${error}` };
+            const snapshot = latestAssistant;
+            setMessages((prev) => prev.map((m) => (m.id === assistantMsgId ? snapshot : m)));
           },
-        }
+        },
+        controller.signal
       );
     } catch (err: any) {
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === assistantMsgId
-            ? {
-                ...m,
-                content: `⚠️ **Lỗi kết nối API:** Không thể liên hệ với backend đang chọn (xem mục Backend ở thanh bên). Chi tiết: ${err?.message || err}`,
-              }
-            : m
-        )
-      );
+      if (err?.name === 'AbortError') {
+        if (!latestAssistant.content.trim()) {
+          latestAssistant = { ...latestAssistant, content: '*Đã dừng sinh câu trả lời.*' };
+          const snapshot = latestAssistant;
+          setMessages((prev) => prev.map((m) => (m.id === assistantMsgId ? snapshot : m)));
+        }
+      } else {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantMsgId
+              ? {
+                  ...m,
+                  content: `⚠️ **Lỗi kết nối API:** Không thể liên hệ với backend đang chọn (xem mục Backend ở thanh bên). Chi tiết: ${err?.message || err}`,
+                }
+              : m
+          )
+        );
+      }
     } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
       setIsGenerating(false);
     }
   };
 
+  const handleStop = () => {
+    abortRef.current?.abort();
+  };
+
   const handleNewChat = () => {
+    abortRef.current?.abort();
     setMessages([]);
     setCurrentSessionId(null);
     setActiveMessage(null);
@@ -376,9 +392,13 @@ export default function App() {
   };
 
   const handleCopyContent = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+    try {
+      navigator.clipboard?.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      // Clipboard không khả dụng trên HTTP mạng LAN
+    }
   };
 
   return (
@@ -396,6 +416,7 @@ export default function App() {
         onDeleteSession={handleDeleteSession}
         serverOnline={serverOnline}
         totalChunks={totalChunks}
+        modelLabel={activeConfig.useFinetuned ? 'Qwen2.5-TDTU' : 'Qwen2.5-7B'}
         backend={backend}
         onChangeBackend={changeBackend}
       />
@@ -608,6 +629,7 @@ export default function App() {
             input={input}
             setInput={setInput}
             onSend={() => executeSend(input)}
+            onStop={handleStop}
             isGenerating={isGenerating}
             configOptions={CONFIG_OPTIONS}
             config={config}

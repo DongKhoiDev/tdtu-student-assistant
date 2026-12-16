@@ -26,6 +26,7 @@ interface SidebarProps {
   onDeleteSession: (id: string, e: React.MouseEvent) => void;
   serverOnline: boolean;
   totalChunks: number;
+  modelLabel?: string;
   backend: BackendSetting;
   onChangeBackend: (next: BackendSetting) => void;
 }
@@ -42,6 +43,7 @@ export function Sidebar({
   onDeleteSession,
   serverOnline,
   totalChunks,
+  modelLabel = 'Qwen2.5-7B',
   backend,
   onChangeBackend,
 }: SidebarProps) {
@@ -84,13 +86,24 @@ export function Sidebar({
             </div>
           </div>
           
-          <button 
-            onClick={toggleTheme}
-            className="p-1.5 rounded-lg text-content-tertiary hover:text-content-primary hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-            title={isDark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"}
-          >
-            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={toggleTheme}
+              className="p-1.5 rounded-lg text-content-tertiary hover:text-content-primary hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+              title={isDark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"}
+              aria-label={isDark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"}
+            >
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button
+              onClick={toggleSidebar}
+              className="p-1.5 rounded-lg text-content-tertiary hover:text-content-primary hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+              title="Thu gọn menu"
+              aria-label="Thu gọn menu"
+            >
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
+          </div>
         </div>
         
         {/* New Chat Button */}
@@ -160,7 +173,7 @@ export function Sidebar({
             </span>
             <span className="flex items-center gap-1">
               <Cpu className="w-3 h-3 text-accent-primary" />
-              Qwen 2.5 7B
+              {modelLabel}
             </span>
           </div>
         </div>
@@ -222,17 +235,6 @@ export function Sidebar({
           </div>
         </div>
       </div>
-
-      {/* Toggle Button (when open) */}
-      {isOpen && (
-        <button 
-          onClick={toggleSidebar}
-          className="absolute -right-3 top-4 bg-panel border border-border-subtle p-1 rounded-md shadow-sm text-content-tertiary hover:text-content-primary transition-colors z-10 cursor-pointer"
-          title="Thu gọn menu"
-        >
-          <PanelLeftClose className="w-3.5 h-3.5" />
-        </button>
-      )}
     </aside>
   );
 }

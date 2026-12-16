@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, Square } from 'lucide-react';
 import { cn } from '../utils';
 import { ModelPicker } from './ModelPicker';
 import { ConfigOption, ConfigType } from '../types';
@@ -8,6 +8,7 @@ interface ChatInputProps {
   input: string;
   setInput: (value: string) => void;
   onSend: () => void;
+  onStop?: () => void;
   isGenerating: boolean;
   configOptions: ConfigOption[];
   config: ConfigType;
@@ -20,6 +21,7 @@ export function ChatInput({
   input,
   setInput,
   onSend,
+  onStop,
   isGenerating,
   configOptions,
   config,
@@ -58,19 +60,33 @@ export function ChatInput({
 
         <div className="flex items-center justify-end gap-1 px-1">
           <ModelPicker options={configOptions} value={config} onChange={setConfig} topK={topK} setTopK={setTopK} />
-          <button
-            onClick={onSend}
-            disabled={!input.trim() || isGenerating}
-            className={cn(
-              "p-2 rounded-xl transition-all duration-200 flex items-center justify-center cursor-pointer",
-              input.trim() && !isGenerating
-                ? "bg-accent-primary hover:bg-accent-hover text-white shadow-sm"
-                : "bg-black/5 dark:bg-white/5 text-content-tertiary cursor-not-allowed"
-            )}
-            title="Gửi câu hỏi (Enter)"
-          >
-            <ArrowUp className="w-4 h-4" />
-          </button>
+          {isGenerating && onStop ? (
+            <button
+              type="button"
+              onClick={onStop}
+              className="p-2 rounded-xl transition-all duration-200 flex items-center justify-center cursor-pointer bg-rose-600 hover:bg-rose-700 text-white shadow-sm"
+              title="Dừng sinh câu trả lời"
+              aria-label="Dừng sinh câu trả lời"
+            >
+              <Square className="w-3.5 h-3.5 fill-current" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onSend}
+              disabled={!input.trim() || isGenerating}
+              className={cn(
+                "p-2 rounded-xl transition-all duration-200 flex items-center justify-center cursor-pointer",
+                input.trim() && !isGenerating
+                  ? "bg-accent-primary hover:bg-accent-hover text-white shadow-sm"
+                  : "bg-black/5 dark:bg-white/5 text-content-tertiary cursor-not-allowed"
+              )}
+              title="Gửi câu hỏi (Enter)"
+              aria-label="Gửi câu hỏi"
+            >
+              <ArrowUp className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
       <p className="text-[10px] text-center text-content-tertiary mt-2">

@@ -209,41 +209,7 @@ def _run(
         detail = f"kích hoạt: {topic.lower()}" if rule_fact else "không kích hoạt (câu tra cứu)"
         yield _step("rule_engine", "done", "Mô-đun suy luận dựa trên luật", detail, timings["rule_engine_ms"])
 
-    # Bước 1: truy xuất (nếu bật RAG)
-    t_step = time.perf_counter()
-    contexts: List[Dict] = []
-    grader_log: Optional[Dict] = None
-    retrieval_label = "Truy xuất và đánh giá truy xuất" if opts["grader"] else "Truy xuất đoạn văn bản"
-    if use_rag and streaming:
-        yield _step("retrieval", "start", retrieval_label)
-    if use_rag:
-        search_query = contextualize_query(question, history)
-        rule_type_val = calc_intent.get("rule_type") if (rule_fact and calc_intent) else None
-        max_retrieved = 4 if rule_fact else min(top_k or 5, 5)
-
-        def _retrieve(query: str, k: Optional[int], keep: Optional[int] = None) -> List[Dict]:
-            raw_contexts = retrieve_context(
-                query=query, top_k=k, config_path=config_path,
-                use_hybrid=opts["hybrid"], use_rerank=opts["rerank"],
-            )
-            return filter_irrelevant_contexts(
-                question=question,
-                contexts=raw_contexts,
-                rule_type=rule_type_val,
-                max_retrieved=keep or k,
-            )
-
-        if opts["grader"]:
-            contexts, grader_log = _grade_and_rewrite(search_query, _retrieve, max_retrieved, config_path)
-        else:
-            contexts = _retrieve(search_query, top_k, max_retrieved)
-    timings["retrieval_ms"] = _ms_since(t_step)   # có Doc Grader: gồm cả lượt chấm, viết lại và truy xuất lại
-    if use_rag and streaming:
-        yield _step("retrieval", "done", retrieval_label, _retrieval_detail(contexts, grader_log), timings["retrieval_ms"])
-
-    # Bước 1.5: facts của Rule Engine.
-    #  - Dữ liệu đầu vào phi lý (is_anomaly): từ chối tất định, KHÔNG qua LLM.
-    #  - Còn lại: facts được đưa vào prompt để LLM diễn giải; Rule Guard đối chiếu sau khi sinh.
+    # Dữ liệu đầu vào phi lý (is_anomaly): từ chối tất định NGAY, bỏ qua Retrieval / Rerank / Grader / LLM
     rule_context: Optional[Dict] = None
     if rule_fact and rule_fact.get("explanation"):
         rule_context = build_rule_context(rule_fact)
@@ -284,6 +250,41 @@ def _run(
                 "use_finetuned": use_finetuned,
                 "processing_time_ms": elapsed_ms,
             }
+
+    # Bước 1: truy xuất (nếu bật RAG)
+    t_step = time.perf_counter()
+    contexts: List[Dict] = []
+    grader_log: Optional[Dict] = None
+    retrieval_label = "Truy xuất và đánh giá truy xuất" if opts["grader"] else "Truy xuất đoạn văn bản"
+    if use_rag and streaming:
+        yield _step("retrieval", "start", retrieval_label)
+    if use_rag:
+        search_query = contextualize_query(question, history)
+        rule_type_val = calc_intent.get("rule_type") if (rule_fact and calc_intent) else None
+        max_retrieved = 4 if rule_fact else min(top_k or 5, 5)
+
+        def _retrieve(query: str, k: Optional[int], keep: Optional[int] = None) -> List[Dict]:
+            raw_contexts = retrieve_context(
+                query=query, top_k=k, config_path=config_path,
+                use_hybrid=opts["hybrid"], use_rerank=opts["rerank"],
+            )
+            return filter_irrelevant_contexts(
+                question=question,
+                contexts=raw_contexts,
+                rule_type=rule_type_val,
+                max_retrieved=keep or k,
+            )
+
+        if opts["grader"]:
+            contexts, grader_log = _grade_and_rewrite(search_query, _retrieve, max_retrieved, config_path)
+        else:
+            contexts = _retrieve(search_query, top_k, max_retrieved)
+    timings["retrieval_ms"] = _ms_since(t_step)   # có Doc Grader: gồm cả lượt chấm, viết lại và truy xuất lại
+    if use_rag and streaming:
+        yield _step("retrieval", "done", retrieval_label, _retrieval_detail(contexts, grader_log), timings["retrieval_ms"])
+
+    # Bước 1.5: ghép facts của Rule Engine vào đầu ngữ cảnh để LLM diễn giải; Rule Guard đối chiếu sau khi sinh.
+    if rule_context is not None:
         contexts = [rule_context] + contexts
 
     sources = build_sources(contexts)

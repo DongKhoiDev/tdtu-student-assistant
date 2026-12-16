@@ -44,9 +44,9 @@ So với chỉ dùng mô hình ngôn ngữ, RAG có hai lợi thế cho bài to�
 
 Mô hình embedding và cửa sổ ngữ cảnh của mô hình ngôn ngữ đều có giới hạn độ dài, nên văn bản dài được chia thành các đoạn (passage, chunk) trước khi lập chỉ mục. Có ba cách phân đoạn phổ biến: theo kích thước cố định (số ký tự hoặc số từ), theo ranh giới câu, và theo cấu trúc của văn bản. Đoạn quá ngắn mất ngữ cảnh; đoạn quá dài chứa nhiều ý, làm giảm độ chính xác của truy xuất và tốn chỗ trong cửa sổ ngữ cảnh. Với văn bản quy phạm có cấu trúc Chương, Điều, Khoản, phân đoạn theo cấu trúc giữ được mỗi quy định trong một đoạn và cho biết đoạn thuộc Điều nào. Cách phân đoạn của đồ án được trình bày ở Chương 3.
 
-### 2.3.3 Truy xuất bằng vector dày
+### 2.3.3 Truy xuất bằng dense vector
 
-Truy xuất bằng vector dày dùng một mô hình mã hóa (bi-encoder) biến câu hỏi và đoạn văn thành hai vector $\mathbf{u}, \mathbf{v} \in \mathbb{R}^D$ một cách độc lập, rồi đo độ liên quan bằng độ tương đồng cosine:
+Truy xuất bằng dense vector dùng một mô hình mã hóa (bi-encoder) biến câu hỏi và đoạn văn thành hai vector $\mathbf{u}, \mathbf{v} \in \mathbb{R}^D$ một cách độc lập, rồi đo độ liên quan bằng độ tương đồng cosine:
 
 $$\text{sim}(\mathbf{u}, \mathbf{v}) = \frac{\mathbf{u} \cdot \mathbf{v}}{\|\mathbf{u}\|_2 \, \|\mathbf{v}\|_2}.$$
 
@@ -62,7 +62,7 @@ $$\text{BM25}(D, Q) = \sum_{i=1}^{n} \text{IDF}(q_i) \cdot \frac{f(q_i, D)\,(k_1
 
 trong đó $f(q_i, D)$ là số lần từ $q_i$ xuất hiện trong $D$, $|D|$ là độ dài đoạn, $\text{avgdl}$ là độ dài trung bình của các đoạn trong kho, $\text{IDF}(q_i)$ cho từ hiếm trọng số cao hơn, $k_1$ và $b$ là tham số (đồ án dùng giá trị mặc định của thư viện `rank_bm25`: $k_1 = 1{,}5$, $b = 0{,}75$).
 
-BM25 khớp chính xác từ khóa nên bắt tốt số hiệu văn bản, "Điều 31", tên chứng chỉ, từ viết tắt; vector dày thường yếu ở những trường hợp này. Ngược lại, BM25 không nhận ra hai cách diễn đạt khác nhau của cùng một ý ("bị đuổi học" và "buộc thôi học").
+BM25 khớp chính xác từ khóa nên bắt tốt số hiệu văn bản, "Điều 31", tên chứng chỉ, từ viết tắt; dense vector thường yếu ở những trường hợp này. Ngược lại, BM25 không nhận ra hai cách diễn đạt khác nhau của cùng một ý ("bị đuổi học" và "buộc thôi học").
 
 ### 2.3.5 Truy xuất lai và hợp nhất thứ hạng
 
@@ -146,9 +146,9 @@ Văn bản quy chế của trường có cấu trúc giống văn bản pháp lu
 
 Một số công trình gần đây xây dựng chatbot cho sinh viên hoặc thí sinh của trường đại học Việt Nam:
 
-- **REBot** (Thanh Ma và cs., 2025, Đại học Cần Thơ) tư vấn quy chế học vụ. Hệ thống kết hợp truy xuất vector dày (PhoBERT) với truy xuất trên đồ thị tri thức chia theo chủ đề (CatRAG), dùng bộ phân loại ý định FastText để định tuyến truy vấn, và sinh câu trả lời bằng gpt-4o-mini hoặc Mistral qua API. Bộ dữ liệu gồm 1.313 cặp hỏi–đáp do chuyên viên học vụ của trường soạn; F1 cao nhất là 98,89% cho phần hỏi đáp, còn bộ phân loại ý định đạt F1 95,67%. Đây là công trình gần nhất với đồ án về miền.
+- **REBot** (Thanh Ma và cs., 2025, Đại học Cần Thơ) tư vấn quy chế học vụ. Hệ thống kết hợp truy xuất dense vector (PhoBERT) với truy xuất trên đồ thị tri thức chia theo chủ đề (CatRAG), dùng bộ phân loại ý định FastText để định tuyến truy vấn, và sinh câu trả lời bằng gpt-4o-mini hoặc Mistral qua API. Bộ dữ liệu gồm 1.313 cặp hỏi–đáp do chuyên viên học vụ của trường soạn; F1 cao nhất là 98,89% cho phần hỏi đáp, còn bộ phân loại ý định đạt F1 95,67%. Đây là công trình gần nhất với đồ án về miền.
 - **URAG** (Long Nguyen và Tho Quan, 2025) là chatbot tuyển sinh của Trường Đại học Bách khoa TP.HCM, tổ chức thành hai tầng: tìm câu hỏi gần nhất trong bộ câu hỏi thường gặp, nếu không đủ độ tương đồng thì truy xuất văn bản (khoảng 300 văn bản) theo ngưỡng cosine. Mô hình sinh là mô hình mở ura-llama-7b. Trên 500 câu hỏi thật của học sinh thu tại các buổi tư vấn tuyển sinh, hệ thống đạt độ chính xác 62,8%, cao hơn GPT-4o (54,4%) dùng qua giao diện web có tìm kiếm trực tuyến, nhưng không hơn rõ rệt ở các câu cần suy luận.
-- **MARAUS** (Nguyen-Duc và cs., 2025, Trường Đại học Công nghệ Giao thông vận tải) là hệ tư vấn tuyển sinh nhiều tác tử, trong đó có một tác tử tính điểm xét tuyển. Hệ thống truy xuất lai (BM25 và vector dày), xếp hạng lại bằng GPT-4o mini và sinh bằng mô hình của OpenAI qua API; câu trả lời không có trích dẫn sẽ bị loại và sinh lại. Trong hai tuần triển khai với 6.079 lượt hỏi, nhóm tác giả xem lại từng lượt và báo cáo độ chính xác trung bình 92%. Trên một bộ 100 cặp hỏi–đáp do trường cung cấp, tỉ lệ ảo giác giảm từ 15% (chỉ dùng mô hình ngôn ngữ) xuống 1,45% (truy xuất lai).
+- **MARAUS** (Nguyen-Duc và cs., 2025, Trường Đại học Công nghệ Giao thông vận tải) là hệ tư vấn tuyển sinh nhiều tác tử, trong đó có một tác tử tính điểm xét tuyển. Hệ thống truy xuất lai (BM25 và dense vector), xếp hạng lại bằng GPT-4o mini và sinh bằng mô hình của OpenAI qua API; câu trả lời không có trích dẫn sẽ bị loại và sinh lại. Trong hai tuần triển khai với 6.079 lượt hỏi, nhóm tác giả xem lại từng lượt và báo cáo độ chính xác trung bình 92%. Trên một bộ 100 cặp hỏi–đáp do trường cung cấp, tỉ lệ ảo giác giảm từ 15% (chỉ dùng mô hình ngôn ngữ) xuống 1,45% (truy xuất lai).
 - **ChatCVHT** (Nguyen Trong Hien và cs., 2026, Trường Đại học Y khoa Phạm Ngọc Thạch) là chatbot cố vấn học tập dựa trên truy xuất ngữ nghĩa: câu hỏi được phân loại vào một trong tám chủ đề, rồi tìm câu gần nhất trong 748 cặp hỏi–đáp lấy từ câu hỏi thật của sinh viên, và trả lời bằng đáp án có sẵn. Một lớp quyết định dựa trên độ tương đồng yêu cầu người hỏi làm rõ khi chưa đủ tin cậy (khoảng 7% số câu). Hệ thống không dùng mô hình ngôn ngữ để sinh câu trả lời.
 - **VietEduFrame** (Do Minh Duc và cs., 2025, Trường Đại học Công nghệ, ĐHQG Hà Nội) tinh chỉnh Vistral-7B và BLOOM (tinh chỉnh toàn phần và LoRA) để trả lời câu hỏi về quy chế của Đại học Quốc gia Hà Nội. Bộ dữ liệu khoảng một nghìn bộ ba ngữ cảnh–câu hỏi–đáp án do GPT-3.5 sinh rồi được người gán nhãn chỉnh sửa; đoạn ngữ cảnh được cho sẵn, không có bước truy xuất. Đây là công trình gần nhất với đồ án về tinh chỉnh mô hình cho quy chế trường bằng tiếng Việt.
 
@@ -175,17 +175,17 @@ Bảng 2.2 so sánh đồ án với ba công trình gần nhất theo các đặ
 | Đặc điểm | REBot | URAG | MARAUS | Đồ án |
 |---|---|---|---|---|
 | Miền | Quy chế học vụ | Tuyển sinh | Tuyển sinh | Quy chế học vụ và công tác sinh viên |
-| Truy xuất lai | Không (vector dày và đồ thị tri thức, không có BM25 hay xếp hạng lại) | Không (hai tầng: câu hỏi thường gặp rồi văn bản, theo ngưỡng cosine) | Có (BM25 và vector dày, xếp hạng lại bằng GPT-4o mini) | Có (BM25 và vector dày, RRF, xếp hạng lại) |
+| Truy xuất lai | Không (dense vector và đồ thị tri thức, không có BM25 hay xếp hạng lại) | Không (hai tầng: câu hỏi thường gặp rồi văn bản, theo ngưỡng cosine) | Có (BM25 và dense vector, xếp hạng lại bằng GPT-4o mini) | Có (BM25 và dense vector, RRF, xếp hạng lại) |
 | Tính toán riêng cho câu có số liệu | Không mô tả | Không mô tả | Có tác tử tính điểm; không mô tả cách tính | Có (mô-đun suy luận dựa trên luật, tính tất định) |
 | Kiểm chứng kết luận sau khi sinh | Không | Không (chỉ gắn lời cảnh báo) | Chỉ kiểm tra có trích dẫn | Có (bằng luật cho câu tính toán, tự kiểm chứng cho câu tra cứu) |
 | Mô hình sinh mở, chạy được cục bộ | Không (API thương mại) | Có (ura-llama-7b) | Không (API thương mại) | Có (Qwen2.5-7B, 4-bit) |
 | Tinh chỉnh mô hình sinh | Không | Không | Không | Có (RAFT, QLoRA) |
 | Câu hỏi đánh giá | 1.313 cặp do chuyên viên soạn | 500 câu hỏi thật của học sinh | 6.079 lượt thật (độ chính xác); 100 cặp của trường (ảo giác) | 115 câu: 75 câu hỏi thật của sinh viên, 40 câu tính toán |
 | Tập đánh giá tách khỏi dữ liệu xây dựng, chọn ngưỡng | Không nói rõ | Không nói rõ | Không nói rõ | Có (giữ kín, chạy một lần) |
-| Nghiên cứu cắt bỏ | Một phần (có và không có đồ thị) | Không | Một phần (ba cấu hình) | Có (L0–L7, thêm từng thành phần) |
+| Ablation study | Một phần (có và không có đồ thị) | Không | Một phần (ba cấu hình) | Có (L0–L7, thêm từng thành phần) |
 
-Theo hiểu biết của chúng tôi, trong phạm vi các công trình đã khảo sát (mục 2.6; tra cứu trên arXiv, VJOL, SciTePress và công cụ tìm kiếm web đến ngày 15/11/2026), chưa có công trình nào cho quy chế trường đại học tiếng Việt kết hợp đồng thời ba điểm: tính toán tất định bằng luật viết từ quy chế và đối chiếu kết luận của mô hình với kết quả đó; tinh chỉnh mô hình để dùng tài liệu truy xuất; và đo đóng góp của từng thành phần bằng nghiên cứu cắt bỏ trên tập câu hỏi thật giữ kín.
+Theo hiểu biết của chúng tôi, trong phạm vi các công trình đã khảo sát (mục 2.6; tra cứu trên arXiv, VJOL, SciTePress và công cụ tìm kiếm web đến ngày 15/11/2026), chưa có công trình nào cho quy chế trường đại học tiếng Việt kết hợp đồng thời ba điểm: tính toán tất định bằng luật viết từ quy chế và đối chiếu kết luận của mô hình với kết quả đó; tinh chỉnh mô hình để dùng tài liệu truy xuất; và đo đóng góp của từng thành phần bằng ablation study trên tập câu hỏi thật độc lập.
 
 ## 2.8 Kết luận chương
 
-Chương này đã trình bày các kiến thức nền của đồ án: mô hình ngôn ngữ lớn và ảo giác; RAG với truy xuất vector dày, BM25, truy xuất lai bằng RRF và xếp hạng lại bằng cross-encoder; tinh chỉnh bằng LoRA, QLoRA và cách dựng dữ liệu theo RAFT; và các phương pháp đánh giá, gồm LLM làm giám khảo, hệ số κ và kiểm định thống kê cho so sánh cặp. Các công trình liên quan cho thấy RAG trên văn bản của trường là hướng đã được thử ở Việt Nam. Đồ án nối tiếp hướng này ở ba điểm: xử lý riêng câu hỏi cần tính toán, tinh chỉnh mô hình để dùng tài liệu, và đánh giá từng thành phần trên câu hỏi thật. Chương 3 trình bày dữ liệu, Chương 4 trình bày phương pháp.
+Chương này đã trình bày các kiến thức nền của đồ án: mô hình ngôn ngữ lớn và ảo giác; RAG với truy xuất dense vector, BM25, truy xuất lai bằng RRF và xếp hạng lại bằng cross-encoder; tinh chỉnh bằng LoRA, QLoRA và cách dựng dữ liệu theo RAFT; và các phương pháp đánh giá, gồm LLM-as-a-Judge, hệ số κ và kiểm định thống kê cho so sánh cặp. Các công trình liên quan cho thấy RAG trên văn bản của trường là hướng đã được thử ở Việt Nam. Đồ án nối tiếp hướng này ở ba điểm: xử lý riêng câu hỏi cần tính toán, tinh chỉnh mô hình để dùng tài liệu, và đánh giá từng thành phần trên câu hỏi thật. Chương 3 trình bày dữ liệu, Chương 4 trình bày phương pháp.
