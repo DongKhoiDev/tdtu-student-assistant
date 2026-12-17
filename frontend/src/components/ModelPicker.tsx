@@ -63,13 +63,23 @@ export function ModelPicker({ options, value, onChange, topK, setTopK }: ModelPi
             </button>
           ))}
           <div className="border-t border-border-subtle/70 mt-1 pt-1.5 px-2.5 pb-1 flex items-center justify-between text-xs text-content-secondary">
-            <span>Số đoạn truy xuất (top-k)</span>
+            <span title="Số đoạn ngữ cảnh tối đa (1–8, mặc định 5)">Số đoạn truy xuất (top-k)</span>
             <div className="flex items-center gap-1">
-              <button aria-label="Giảm" onClick={() => setTopK(Math.max(1, topK - 1))} className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer">
+              <button
+                aria-label="Giảm"
+                disabled={topK <= 1}
+                onClick={() => setTopK(Math.max(1, topK - 1))}
+                className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+              >
                 <Minus className="w-3 h-3" />
               </button>
               <span className="w-5 text-center tabular-nums text-content-primary">{topK}</span>
-              <button aria-label="Tăng" onClick={() => setTopK(Math.min(15, topK + 1))} className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer">
+              <button
+                aria-label="Tăng"
+                disabled={topK >= 8}
+                onClick={() => setTopK(Math.min(8, topK + 1))}
+                className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+              >
                 <Plus className="w-3 h-3" />
               </button>
             </div>

@@ -207,14 +207,15 @@ def grade_documents(question: str, candidates: List[Dict], llm: LLM, max_keep: i
     ids = [_chunk_id(c) for c in candidates]
     if not candidates:
         return GradeResult("INCORRECT", [], ids)
+    budget = max(GRADER_MAX_CONTEXT_CHARS, max_keep * 1800)
     parsed = parse_grader_output(llm(GRADER_SYSTEM, build_grader_user(question, candidates), 600), len(candidates))
     if parsed is None:
-        return GradeResult("UNVERIFIED", select_contexts(candidates, list(range(len(candidates))), max_keep), ids)
+        return GradeResult("UNVERIFIED", select_contexts(candidates, list(range(len(candidates))), max_keep, budget), ids)
     labels, coverage, missing = parsed
     verdict, keep_idx = decide_verdict(labels, coverage)
     anchor = list(range(min(GRADER_ANCHOR, len(candidates))))
     keep_idx = anchor + [i for i in keep_idx if i not in anchor]
-    return GradeResult(verdict, select_contexts(candidates, keep_idx, max_keep), ids, labels, coverage,
+    return GradeResult(verdict, select_contexts(candidates, keep_idx, max_keep, budget), ids, labels, coverage,
                        missing if verdict != "CORRECT" else "")
 
 

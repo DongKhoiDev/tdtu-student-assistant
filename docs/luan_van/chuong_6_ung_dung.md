@@ -82,7 +82,7 @@ Câu chào hỏi, cảm ơn, hỏi danh tính được trả lời bằng câu c
 | RAG + Rule Engine · Qwen2.5-TDTU | L5-ft | Hybrid Retrieval + Reranking + Rule Engine (bỏ CRAG & Self-Verification, nhanh hơn) |
 | LLM thuần (No-RAG) | L0 | Chỉ Qwen2.5-7B gốc, không RAG và không Rule Engine |
 
-Cùng bộ chọn có nút tăng giảm số đoạn truy xuất (1–15, mặc định 5). Bộ chọn cho phép so sánh trực tiếp trước hội đồng: hỏi cùng một câu ở L0 và L7-ft để thấy khác biệt khi có và không có truy xuất. Theo Bảng 5.14, độ trễ trung vị của L7-ft là 4,3 giây và của L5-ft là 2,5 giây trên A100; L5-ft hợp khi phần cứng chậm hơn.
+Cùng bộ chọn có nút tăng giảm số đoạn truy xuất (1–8, mặc định 5). Bộ chọn cho phép so sánh trực tiếp trước hội đồng: hỏi cùng một câu ở L0 và L7-ft để thấy khác biệt khi có và không có truy xuất. Theo Bảng 5.14, độ trễ trung vị của L7-ft là 4,3 giây và của L5-ft là 2,5 giây trên A100; L5-ft hợp khi phần cứng chậm hơn.
 
 ### 6.4.3 Hiện các bước xử lý
 

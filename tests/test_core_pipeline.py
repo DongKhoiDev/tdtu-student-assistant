@@ -223,6 +223,25 @@ class TestStructure(unittest.TestCase):
         self.assertIs(retrieval.get_collection(), retrieval._COLLECTION)
         self.assertIs(retrieval.get_embed_model(), retrieval._EMBED_MODEL)
 
+    def test_top_k_honored_up_to_8_and_capped(self):
+        fake_chunks = [
+            {"chunk_id": f"c{i}", "text": f"Điều {i}. Nội dung quy chế học bổng {i}", "score": 0.9 - i * 0.02,
+             "metadata": {"source": "doc.pdf", "article": f"Điều {i}"}}
+            for i in range(12)
+        ]
+        with (
+            mock.patch.object(pipeline, "_detect_rule", return_value=(None, None)),
+            mock.patch.object(pipeline, "retrieve_context", return_value=fake_chunks),
+            mock.patch.object(pipeline, "build_sources", side_effect=lambda ctx: [{"chunk_id": c["chunk_id"]} for c in ctx]),
+            mock.patch.object(pipeline.generation, "generate_answer", return_value="Trả lời thử"),
+        ):
+            res8 = pipeline.rag_pipeline("Điều kiện học bổng là gì?", use_rag=True, top_k=8,
+                                         options={"grader": False, "reflection": False, "rule_engine": False})
+            res15 = pipeline.rag_pipeline("Điều kiện học bổng là gì?", use_rag=True, top_k=15,
+                                          options={"grader": False, "reflection": False, "rule_engine": False})
+        self.assertEqual(len(res8["contexts"]), 8)
+        self.assertEqual(len(res15["contexts"]), 8)
+
 
 if __name__ == "__main__":
     unittest.main()

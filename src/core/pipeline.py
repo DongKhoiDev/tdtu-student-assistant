@@ -261,7 +261,8 @@ def _run(
     if use_rag:
         search_query = contextualize_query(question, history)
         rule_type_val = calc_intent.get("rule_type") if (rule_fact and calc_intent) else None
-        max_retrieved = 4 if rule_fact else min(top_k or 5, 5)
+        effective_k = min(max(top_k or 5, 1), 8)
+        max_retrieved = max(1, effective_k - 1) if rule_fact else effective_k
 
         def _retrieve(query: str, k: Optional[int], keep: Optional[int] = None) -> List[Dict]:
             raw_contexts = retrieve_context(
