@@ -154,24 +154,30 @@ def add_formatted_runs(paragraph, text, base_font_size=None, is_bold=False):
         _add_formatted_runs_plain(paragraph, text[pos:], base_font_size, is_bold)
 
 
-def _add_formatted_runs_plain(paragraph, text, base_font_size=None, is_bold=False):
-    """Thêm runs vào paragraph với định dạng font, bold, italic, code Consolas."""
+def _add_formatted_runs_plain(paragraph, text, base_font_size=None, is_bold=False, is_italic=False):
+    """Thêm runs vào paragraph với định dạng font, bold, italic, code Consolas (hỗ trợ `code` lồng trong bold/italic)."""
     tokens = tokenize_inline(text)
     for kind, val in tokens:
+        # Cho phép `code` lồng bên trong **bold** / *italic* (ví dụ **Sinh câu trả lời (`qwen2.5-tdtu`)**)
+        if kind in ('bold', 'italic', 'bold_italic') and '`' in val:
+            _add_formatted_runs_plain(
+                paragraph,
+                val,
+                base_font_size=base_font_size,
+                is_bold=is_bold or kind in ('bold', 'bold_italic'),
+                is_italic=is_italic or kind in ('italic', 'bold_italic'),
+            )
+            continue
+
         r = paragraph.add_run(val)
         if base_font_size:
             r.font.size = base_font_size
-        if is_bold:
+        if is_bold or kind in ('bold', 'bold_italic'):
             r.bold = True
-            
-        if kind == 'bold':
-            r.bold = True
-        elif kind == 'italic':
+        if is_italic or kind in ('italic', 'bold_italic'):
             r.italic = True
-        elif kind == 'bold_italic':
-            r.bold = True
-            r.italic = True
-        elif kind == 'code':
+
+        if kind == 'code':
             r.font.name = 'Consolas'
             rPr = r._r.get_or_add_rPr()
             rFonts = rPr.get_or_add_rFonts()
@@ -305,7 +311,8 @@ def build_thesis_docx():
 
     doc = docx.Document(TEMPLATE_PATH)
     
-    # Thiết lập dot leader cho style 'table of figures'
+    # Thiết lập dot leader và khoảng dòng gọn (1.15x) cho style 'table of figures'
+    # để Danh mục hình vẽ (11 hình) nằm gọn 1 trang, không tràn dòng trống sang trang trắng kế tiếp.
     tof_style = doc.styles['table of figures']
     pPr = tof_style._element.get_or_add_pPr()
     tabs = pPr.find(qn('w:tabs'))
@@ -319,6 +326,14 @@ def build_thesis_docx():
     tab.set(qn('w:leader'), 'dot')
     tab.set(qn('w:pos'), '9111')
     tabs.append(tab)
+    tof_sp = pPr.find(qn('w:spacing'))
+    if tof_sp is None:
+        tof_sp = OxmlElement('w:spacing')
+        pPr.append(tof_sp)
+    tof_sp.set(qn('w:before'), '0')
+    tof_sp.set(qn('w:after'), '40')
+    tof_sp.set(qn('w:line'), '276')
+    tof_sp.set(qn('w:lineRule'), 'auto')
     
     body = doc._body._body
     body_elements = list(body)
@@ -335,7 +350,40 @@ def build_thesis_docx():
         body.remove(el)
         
     # 2. Thiết lập DANH MỤC HÌNH VẼ và DANH MỤC BẢNG BIỂU
+    # - body_elements[139] chứa thẻ đóng field TOC (<w:fldChar w:fldCharType="end"/>) KÈM ngắt trang:
+    #   PHẢI giữ lại đoạn này (để Word cập nhật Mục lục), chỉ gỡ run <w:br w:type="page"/> và thu gọn chiều cao
+    #   để không tràn sang trang trắng.
+    # - body_elements[157] chỉ là đoạn ngắt trang rời: xóa hẳn.
+    # - Gắn <w:pageBreakBefore/> trực tiếp lên tiêu đề p140 (DANH MỤC HÌNH VẼ) và p158 (DANH MỤC BẢNG BIỂU).
     print("Thiết lập danh mục hình và bảng...")
+    p139 = body_elements[139]
+    for r_el in list(p139.findall(qn('w:r'))):
+        if any(br.get(qn('w:type')) == 'page' for br in r_el.findall(qn('w:br'))):
+            p139.remove(r_el)
+    p139_pPr = p139.find(qn('w:pPr'))
+    if p139_pPr is None:
+        p139_pPr = OxmlElement('w:pPr')
+        p139.insert(0, p139_pPr)
+    p139_sp = p139_pPr.find(qn('w:spacing'))
+    if p139_sp is None:
+        p139_sp = OxmlElement('w:spacing')
+        p139_pPr.append(p139_sp)
+    p139_sp.set(qn('w:before'), '0')
+    p139_sp.set(qn('w:after'), '0')
+    p139_sp.set(qn('w:line'), '20')
+    p139_sp.set(qn('w:lineRule'), 'exact')
+
+    if p157.getparent() is body:
+        body.remove(p157)
+
+    for heading_el in (p140, p158):
+        h_pPr = heading_el.find(qn('w:pPr'))
+        if h_pPr is None:
+            h_pPr = OxmlElement('w:pPr')
+            heading_el.insert(0, h_pPr)
+        if h_pPr.find(qn('w:pageBreakBefore')) is None:
+            h_pPr.append(OxmlElement('w:pageBreakBefore'))
+
     for el in body_elements[141:157]:
         body.remove(el)
         
@@ -696,30 +744,37 @@ def build_thesis_docx():
                     if m1:
                         title = m1.group(1).strip()
                         p = doc.add_paragraph(style='Heading 1')
+                        p.paragraph_format.keep_with_next = True
                         p.add_run(title)
                     elif m2:
                         title = m2.group(1).strip()
                         p = doc.add_paragraph(style='Heading 2')
+                        p.paragraph_format.keep_with_next = True
                         p.add_run(title)
                     elif m3:
                         title = m3.group(1).strip()
                         p = doc.add_paragraph(style='Heading 3')
+                        p.paragraph_format.keep_with_next = True
                         p.add_run(title)
                     elif m4:
                         title = m4.group(1).strip()
                         p = doc.add_paragraph(style='Heading 4')
+                        p.paragraph_format.keep_with_next = True
                         p.add_run(title)
                     elif line_s.startswith('# '):
                         title = line_s[2:].strip()
                         p = doc.add_paragraph(style='Heading 1')
+                        p.paragraph_format.keep_with_next = True
                         p.add_run(title)
                     elif line_s.startswith('## '):
                         title = line_s[3:].strip()
                         p = doc.add_paragraph(style='Heading 2')
+                        p.paragraph_format.keep_with_next = True
                         p.add_run(title)
                     elif line_s.startswith('### '):
                         title = line_s[4:].strip()
                         p = doc.add_paragraph(style='Heading 3')
+                        p.paragraph_format.keep_with_next = True
                         p.add_run(title)
                 i += 1
                 continue
@@ -732,7 +787,10 @@ def build_thesis_docx():
                 p = doc.add_paragraph(style='Nội dung văn bản')
                 set_list_numbering(p, num_id=34, ilvl=ilvl)
                 add_formatted_runs(p, text.strip())
-                current_list_num_id = None
+                # Chỉ ngắt danh sách đánh số khi gặp bullet cấp ngoài (ilvl == 0);
+                # bullet lồng (ilvl >= 1) nằm trong một mục đánh số nên giữ nguyên bộ đếm cha.
+                if ilvl == 0:
+                    current_list_num_id = None
                 i += 1
                 continue
                 
