@@ -180,7 +180,7 @@ Bảng 2.2 so sánh đồ án với ba công trình gần nhất theo các đặ
 | Kiểm chứng kết luận sau khi sinh | Không | Không (chỉ gắn lời cảnh báo) | Chỉ kiểm tra có trích dẫn | Có (bằng luật cho câu tính toán, tự kiểm chứng cho câu tra cứu) |
 | Mô hình sinh mở, chạy được cục bộ | Không (API thương mại) | Có (ura-llama-7b) | Không (API thương mại) | Có (Qwen2.5-7B, 4-bit) |
 | Tinh chỉnh mô hình sinh | Không | Không | Không | Có (RAFT, QLoRA) |
-| Câu hỏi đánh giá | 1.313 cặp do chuyên viên soạn | 500 câu hỏi thật của học sinh | 6.079 lượt thật (độ chính xác); 100 cặp của trường (ảo giác) | 115 câu: 75 câu hỏi thật của sinh viên, 40 câu tính toán |
+| Câu hỏi đánh giá | 1.313 cặp do chuyên viên soạn | 500 câu hỏi thật của học sinh | 6.079 lượt thật (độ chính xác); 100 cặp của trường (ảo giác) | 115 câu giữ kín (75 câu thật, 40 câu tính toán), tách từ kho 871 câu thật (riêng 523 mẫu train/val RAFT và 60 câu dev) |
 | Tập đánh giá tách khỏi dữ liệu xây dựng, chọn ngưỡng | Không nói rõ | Không nói rõ | Không nói rõ | Có (giữ kín, chạy một lần) |
 | Ablation study | Một phần (có và không có đồ thị) | Không | Một phần (ba cấu hình) | Có (L0–L7, thêm từng thành phần) |
 

@@ -4,7 +4,7 @@
 
 ## 3.1 Giới thiệu chương
 
-Đồ án dùng hai loại dữ liệu. Loại thứ nhất là **kho văn bản quy chế**: các văn bản quy chế, quy định, hướng dẫn của Trường Đại học Tôn Đức Thắng, được trích xuất, làm sạch, phân đoạn và lưu vào cơ sở dữ liệu vector để hệ thống truy xuất. Loại thứ hai là **kho câu hỏi thật của sinh viên**, thu từ Diễn đàn sinh viên TDTU, dùng để dựng tập kiểm tra, tập phát triển và dữ liệu tinh chỉnh.
+Đồ án dùng hai loại dữ liệu. Loại thứ nhất là kho văn bản quy chế: các văn bản quy chế, quy định, hướng dẫn của Trường Đại học Tôn Đức Thắng, được trích xuất, làm sạch, phân đoạn và lưu vào cơ sở dữ liệu vector để hệ thống truy xuất. Loại thứ hai là kho câu hỏi thật của sinh viên, thu từ Diễn đàn sinh viên TDTU, dùng để dựng tập kiểm tra, tập phát triển và dữ liệu tinh chỉnh.
 
 Chưa có bộ dữ liệu hỏi–đáp công khai nào về quy chế của trường, nên cả hai loại dữ liệu đều do đồ án tự xây dựng. Chương này trình bày cách làm từng bước và các con số ở mỗi bước, để người đọc kiểm tra được kết quả ở Chương 5 dựa trên dữ liệu nào.
 
@@ -219,7 +219,7 @@ Loại ban đầu do chương trình gợi ý dựa trên từ khóa và việc 
 | Mơ hồ | 2 | | 3 |
 | **Tổng** | **75** | **40** | **60** |
 
-Câu hỏi thật hiếm khi là câu tính toán đủ tham số (chỉ 2/75 câu ở tập kiểm tra). Nếu chỉ dùng câu hỏi thật, tập kiểm tra không đủ câu để đo mô-đun suy luận dựa trên luật. 40 câu tính toán ở mục 3.6 bù phần này. Chương 5 báo cáo riêng kết quả của hai phần khi cần.
+Câu hỏi thật hiếm khi là câu tính toán đủ tham số (chỉ 2/75 câu ở tập kiểm tra). Nếu chỉ dùng câu hỏi thật, tập kiểm tra không đủ câu để đo mô-đun suy luận dựa trên luật. 40 câu tính toán ở mục 3.6 bù phần này. Nhóm ngoài phạm vi (6 câu) và mơ hồ (2 câu) phản ánh đúng tỉ lệ tự nhiên khi lấy mẫu ngẫu nhiên từ câu hỏi thật; do cỡ mẫu nhỏ, Chương 5 chỉ mô tả kết quả của hai nhóm này, không kiểm định thống kê. Chương 5 báo cáo riêng kết quả của hai phần khi cần.
 
 ### 3.4.2 Tránh rò rỉ giữa các tập
 
@@ -240,7 +240,7 @@ Nhóm nghiên cứu soạn đáp án tham chiếu với sự hỗ trợ của m�
 1. **Soạn nháp.** Mô hình ngôn ngữ lớn thương mại (Claude Opus) đọc câu hỏi đã ẩn danh cùng các đoạn truy xuất được, soạn đáp án nháp theo hướng dẫn của nhóm và chỉ ra đoạn chuẩn kèm câu trích.
 2. **Kiểm tra trích dẫn tự động.** Chương trình kiểm tra từng câu trích có xuất hiện nguyên văn trong đoạn được nêu (cho phép khác khoảng trắng). Đáp án có câu trích không khớp bị trả lại soạn tiếp.
 3. **Rà soát độc lập bằng mô hình khác.** Nhóm dùng một mô hình khác rà soát lại từng đáp án nháp, tự tra kho văn bản và PDF gốc. Lượt này sửa 26/75 đáp án của tập kiểm tra và đổi loại 12 câu; ba bảng bị trích sai ở mục 3.2.3 được phát hiện ở lượt này.
-4. **Nhóm duyệt.** Nhóm nghiên cứu đọc toàn bộ 26 đáp án bị sửa và 10 đáp án lấy ngẫu nhiên (hạt giống cố định) trong số được đánh giá đúng, đối chiếu với văn bản gốc. Kết quả: 34/36 đáp án đạt (94,4%), gồm 10/10 đáp án ở nhóm mẫu ngẫu nhiên và 24/26 đáp án ở nhóm bị sửa. Hai trường hợp không đạt thuộc nhóm bị sửa: một câu bị đánh giá sai (`t3_R463`, liên quan việc công nhận chứng chỉ Aptis ESOL cho khóa 2024 khi kho văn bản chỉ có quyết định năm 2023 ghi đến khóa 2022 trở về trước) và một câu ở mức chưa chắc chắn (`t3_R439`, văn bản không nêu rõ môn học lại nhiều lần có cộng dồn số tín chỉ hay không). Vì tập kiểm tra đã được khóa trước lần thực nghiệm cuối, đáp án tham chiếu giữ nguyên theo lần chạy đã công bố và sai số này được ghi nhận ở mục giới hạn.
+4. **Nhóm duyệt.** Nhóm nghiên cứu đọc toàn bộ 26 đáp án bị sửa và 10 đáp án lấy ngẫu nhiên (hạt giống cố định) trong số được đánh giá đúng, đối chiếu với văn bản gốc. Kết quả: 34/36 đáp án đạt (94,4%), gồm 10/10 đáp án ở nhóm mẫu ngẫu nhiên và 24/26 đáp án ở nhóm bị sửa. Hai trường hợp không đạt thuộc nhóm bị sửa: một đáp án tham chiếu sai (`t3_R463`, liên quan việc công nhận chứng chỉ Aptis ESOL cho khóa 2024 khi kho văn bản chỉ có quyết định năm 2023 ghi đến khóa 2022 trở về trước) và một câu ở mức chưa chắc chắn (`t3_R439`, văn bản không nêu rõ môn học lại nhiều lần có cộng dồn số tín chỉ hay không). Vì tập kiểm tra đã được khóa trước lần thực nghiệm cuối, đáp án tham chiếu giữ nguyên theo lần chạy đã công bố; sai số nhỏ này (1–2/115 câu) được ghi nhận ở mục giới hạn và không làm thay đổi các kết luận thống kê ở Chương 5.
 
 Vì bản nháp và lượt rà soát đầu do mô hình ngôn ngữ thực hiện, quy trình này có rủi ro: lỗi chung của hai mô hình có thể lọt qua, và giám khảo ở Chương 5 có thể ưu ái câu trả lời giống văn phong đáp án tham chiếu. Lượt duyệt của nhóm và việc chấm mù ở Chương 5 nhằm giảm rủi ro này, không loại bỏ được hoàn toàn.
 
@@ -258,7 +258,7 @@ Vì bản nháp và lượt rà soát đầu do mô hình ngôn ngữ thực hi�
 
 40 câu tính toán được soạn từ khuôn câu hỏi với nhiều cách diễn đạt, kết hợp bộ tham số chọn tay sao cho số câu có kết luận "có" và "không" gần cân bằng (ví dụ 4 câu bị cảnh báo học vụ và 4 câu không bị).
 
-Điểm quan trọng là đáp án được **tính độc lập** với mô-đun suy luận dựa trên luật: chương trình soạn câu tự cài lại phép tính từ điều khoản quy chế, không gọi mô-đun luật để lấy đáp án. Sau đó hai kết quả được đối chiếu; câu nào mô-đun luật trích sai tham số hoặc ra kết luận khác vẫn được giữ trong tập, và được tính là lỗi của mô-đun luật. Câu trích căn cứ của mỗi câu được kiểm tra là đoạn nguyên văn trong kho. Cả 40 câu đã được người duyệt.
+Điểm quan trọng là đáp án được tính độc lập với mô-đun suy luận dựa trên luật: chương trình soạn câu tự cài lại phép tính từ điều khoản quy chế, không gọi mô-đun luật để lấy đáp án. Sau đó hai kết quả được đối chiếu; câu nào mô-đun luật trích sai tham số hoặc ra kết luận khác vẫn được giữ trong tập, và được tính là lỗi của mô-đun luật. Câu trích căn cứ của mỗi câu được kiểm tra là đoạn nguyên văn trong kho. Cả 40 câu đã được người duyệt.
 
 **Bảng 3.10.** Phân bố câu tính toán theo dạng
 
@@ -278,15 +278,11 @@ Bộ câu này đo khả năng của hệ thống với câu tính toán đủ t
 
 ## 3.7 Dữ liệu tinh chỉnh
 
-Cách dựng dữ liệu tinh chỉnh theo RAFT được trình bày ở mục 4.9.3. Mục này chỉ thống kê dữ liệu.
+Cách dựng dữ liệu tinh chỉnh theo RAFT được trình bày ở mục 4.9.3. Mục này thống kê các thành phần dữ liệu:
 
-**Câu hỏi.** Từ kho 871 câu, bỏ câu của tập kiểm tra, tập phát triển, tập thăm dò v2, các câu gần trùng với ba tập này và các câu mô-đun luật từ chối tất định (không qua mô hình ngôn ngữ nên không có gì để học), còn 732 câu. Tất cả là câu hỏi thật; 24 câu có mô-đun luật kích hoạt nên ngữ cảnh có kèm kết quả tính.
-
-**Đáp án.** Đáp án được soạn theo cùng cách với đáp án tham chiếu: nhóm viết hướng dẫn soạn (`docs/finetune/huong_dan_soan_raft.md`), mô hình ngôn ngữ lớn sinh bản nháp theo hướng dẫn đó. Mỗi câu được gán một trong ba mức theo mức tài liệu truy xuất trả lời được: đủ 118 câu, một phần 334 câu, không 280 câu. Trong 452 câu đủ hoặc một phần, 7 câu có câu trích không khớp nguyên văn với đoạn nguồn và bị loại.
-
-Tỉ lệ câu "một phần" và "không" cao cho thấy đặc điểm của câu hỏi thật: nhiều câu hỏi về việc cụ thể (lịch, kết quả, trường hợp cá nhân) mà quy chế không nêu, hoặc bộ truy xuất lấy chưa đúng đoạn.
-
-**Mẫu.** Sau khi thêm mẫu chỉ có đoạn nhiễu và giới hạn tổng số mẫu có đích là từ chối ở mức tối đa 15%, dữ liệu gồm 523 mẫu, chia theo câu hỏi thành 467 mẫu huấn luyện và 56 mẫu validation.
+- **Câu hỏi.** Từ kho 871 câu, bỏ câu của tập kiểm tra, tập phát triển, tập thăm dò v2, các câu gần trùng với ba tập này và các câu mô-đun luật từ chối tất định (không qua mô hình ngôn ngữ nên không có gì để học), còn 732 câu. Tất cả là câu hỏi thật; 24 câu có mô-đun luật kích hoạt nên ngữ cảnh có kèm kết quả tính.
+- **Đáp án.** Đáp án được soạn theo cùng cách với đáp án tham chiếu: nhóm xây dựng bộ hướng dẫn soạn, mô hình ngôn ngữ lớn sinh bản nháp theo hướng dẫn đó. Mỗi câu được gán một trong ba mức theo mức tài liệu truy xuất trả lời được: đủ 118 câu, một phần 334 câu, không 280 câu (trong 452 câu đủ hoặc một phần, 7 câu có câu trích không khớp nguyên văn với đoạn nguồn và bị loại). Tỉ lệ câu "một phần" và "không" cao phản ánh đặc điểm của câu hỏi thật: nhiều câu hỏi về việc cụ thể (lịch, kết quả, trường hợp cá nhân) mà quy chế không nêu, hoặc bộ truy xuất lấy chưa đúng đoạn.
+- **Mẫu huấn luyện.** Sau khi thêm mẫu chỉ có đoạn nhiễu và giới hạn tổng số mẫu có đích là từ chối ở mức tối đa 15%, dữ liệu gồm 523 mẫu, chia theo câu hỏi thành 467 mẫu huấn luyện và 56 mẫu validation.
 
 **Bảng 3.11.** Thành phần dữ liệu tinh chỉnh
 
@@ -328,7 +324,7 @@ Hai lỗi này là lý do đồ án chuyển sang câu hỏi thật, chia tập 
 ## 3.9 Giới hạn của dữ liệu
 
 - **Kho văn bản chưa đầy đủ.** 60 trang scan bị loại vì độ tin cậy nhận dạng thấp, trong đó 54 trang của Quy định hoàn học phí. Bảng trong kho chưa được rà soát có hệ thống; ba bảng đã sửa được phát hiện nhờ tập kiểm tra.
-- **Quy chế thay đổi theo thời gian.** Kho là ảnh chụp các văn bản tại thời điểm thu thập. Khi trường ban hành văn bản sửa đổi, kho cần dựng lại; hệ thống không tự biết văn bản nào hết hiệu lực.
+- **Quy chế thay đổi theo thời gian.** Kho dữ liệu phản ánh hiện trạng văn bản tại thời điểm thu thập. Khi trường ban hành văn bản sửa đổi, kho cần dựng lại; hệ thống không tự biết văn bản nào hết hiệu lực.
 - **Tập kiểm tra nhỏ ở một số nhóm.** Nhóm ngoài phạm vi (6 câu) và mơ hồ (2 câu) quá nhỏ để kiểm định thống kê. Câu tính toán chủ yếu là câu soạn riêng.
 - **Đáp án tham chiếu soạn với sự hỗ trợ của mô hình ngôn ngữ.** Lượt duyệt của nhóm mới làm một phần (mục 3.5).
 - **Một nguồn câu hỏi.** Câu hỏi chỉ đến từ Diễn đàn sinh viên TDTU, nên phân bố chủ đề phản ánh những gì sinh viên trên diễn đàn đó quan tâm, không nhất thiết đại diện cho mọi sinh viên.

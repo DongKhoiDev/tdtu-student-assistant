@@ -20,11 +20,11 @@ Trong Hình 4.1, khối nền xanh là bước có gọi mô hình ngôn ngữ; 
 Hệ thống nhận một câu hỏi tiếng Việt và trả về câu trả lời kèm danh sách đoạn văn bản làm căn cứ. Luồng xử lý gồm bảy bước:
 
 1. **Mô-đun suy luận dựa trên luật** nhận diện câu hỏi cần tính toán, trích tham số và tính kết quả theo quy chế (mục 4.3).
-2. **Truy xuất lai** lấy các đoạn văn bản bằng BM25 và dense vector, hợp nhất bằng RRF, rồi **xếp hạng lại** bằng cross-encoder (mục 4.4).
-3. **Bộ đánh giá truy xuất** gán nhãn mức liên quan cho từng đoạn ứng viên, quyết định có đủ căn cứ không và chọn tối đa 5 đoạn. Nếu không đủ căn cứ, hệ thống **viết lại truy vấn** và truy xuất lại một lần (mục 4.5).
-4. **Dựng chỉ dẫn** gồm chỉ dẫn chung, **chỉ dẫn theo chủ đề** và kết quả tính của mô-đun luật nếu có (mục 4.6).
+2. **Truy xuất lai** lấy các đoạn văn bản bằng BM25 và dense vector, hợp nhất bằng RRF, rồi xếp hạng lại bằng cross-encoder (mục 4.4).
+3. **Bộ đánh giá truy xuất** gán nhãn mức liên quan cho từng đoạn ứng viên, quyết định có đủ căn cứ không và chọn tối đa 5 đoạn. Nếu không đủ căn cứ, hệ thống viết lại truy vấn và truy xuất lại một lần (mục 4.5).
+4. **Dựng chỉ dẫn** gồm chỉ dẫn chung, chỉ dẫn theo chủ đề và kết quả tính của mô-đun luật nếu có (mục 4.6).
 5. **Mô hình ngôn ngữ** Qwen2.5-7B đã tinh chỉnh sinh câu trả lời (mục 4.9).
-6. **Kiểm chứng**: câu tính toán được **kiểm chứng kết luận bằng luật**; câu tra cứu được **tự kiểm chứng**, sai thì sinh lại một lần (mục 4.7).
+6. **Kiểm chứng**: câu tính toán được kiểm chứng kết luận bằng luật; câu tra cứu được tự kiểm chứng, sai thì sinh lại một lần (mục 4.7).
 7. **Hậu xử lý** câu trả lời (mục 4.8).
 
 Kiến trúc dựa trên ý tưởng của CRAG (Yan và cs., 2024): đánh giá chất lượng tài liệu truy xuất trước khi sinh, và xử lý khác nhau tùy kết quả đánh giá. Đồ án khác CRAG ở bốn điểm. Bộ đánh giá là mô hình ngôn ngữ được nhắc (prompting), không phải mô hình T5 tinh chỉnh riêng. Khi không đủ căn cứ, hệ thống viết lại truy vấn và tìm lại trong kho quy chế, không tìm kiếm web, vì câu trả lời chỉ được dựa trên văn bản của trường. Hệ thống không có bước phân rã và tái hợp tri thức. Ngoài ra, đồ án thêm hai thành phần CRAG không có: mô-đun luật cho câu tính toán và bước kiểm chứng sau khi sinh.
@@ -43,11 +43,10 @@ Nhiều câu hỏi của sinh viên là bài toán có đáp án xác định: "
 
 ### 4.3.3 Cách làm
 
-Mô-đun gồm ba phần.
+Mô-đun gồm ba phần:
 
-**Kho luật.** Các ngưỡng, bảng quy đổi và mức xếp loại được ghi trong một tệp cấu hình riêng (`configs/academic_rules.yaml`), mỗi luật kèm Điều, Khoản của văn bản gốc. Khi quy chế thay đổi, chỉ cần sửa tệp này.
-
-**Nhận diện và trích tham số.** Từ câu hỏi, mô-đun xác định loại bài toán bằng từ khóa và mẫu biểu thức chính quy, rồi trích các con số đi kèm (điểm trung bình tích lũy, điểm rèn luyện, số tín chỉ học lại, tổng số tín chỉ, mức kỷ luật). Bảng 4.1 liệt kê 8 loại bài toán.
+- **Kho luật.** Các ngưỡng, bảng quy đổi và mức xếp loại được ghi trong một tệp cấu hình riêng (`configs/academic_rules.yaml`), mỗi luật kèm Điều, Khoản của văn bản gốc. Khi quy chế thay đổi, chỉ cần sửa tệp này.
+- **Nhận diện và trích tham số.** Từ câu hỏi, mô-đun xác định loại bài toán bằng từ khóa và mẫu biểu thức chính quy, rồi trích các con số đi kèm (điểm trung bình tích lũy, điểm rèn luyện, số tín chỉ học lại, tổng số tín chỉ, mức kỷ luật). Bảng 4.1 liệt kê 8 loại bài toán.
 
 **Bảng 4.1.** Các loại bài toán của mô-đun luật
 
@@ -62,7 +61,7 @@ Mô-đun gồm ba phần.
 | Công thức điểm trung bình | Điểm trung bình tích lũy được tính thế nào | Điều 24, Quy chế đào tạo |
 | Dự báo điểm trung bình | Kỳ sau cần bao nhiêu điểm để đạt mức mong muốn | Điều 24, Quy chế đào tạo |
 
-**Tính kết quả.** Mỗi loại có một hàm Python tính kết quả từ tham số và kho luật. Ví dụ với hạ mức xếp loại tốt nghiệp:
+- **Tính kết quả.** Mỗi loại có một hàm Python tính kết quả từ tham số và kho luật. Ví dụ với hạ mức xếp loại tốt nghiệp:
 
 $$\text{Tỉ lệ học lại} = \frac{\text{Số tín chỉ học lại}}{\text{Tổng số tín chỉ chương trình}} \times 100\%$$
 
@@ -85,21 +84,17 @@ Truy xuất bằng dense vector nắm được nghĩa của câu hỏi nhưng d�
 
 ### 4.4.2 Cách làm
 
-**Mở rộng truy vấn.** Trước khi truy xuất, câu hỏi được thêm các thuật ngữ quy chế tương ứng với từ ngữ đời thường theo một bảng ánh xạ viết tay (ví dụ "bị đuổi học" thêm "buộc thôi học").
-
-**Truy xuất dense vector.** Câu hỏi được mã hóa bằng `bkai-foundation-models/vietnamese-bi-encoder` (768 chiều) và tìm các đoạn gần nhất theo độ tương đồng cosine trong ChromaDB.
-
-**Truy xuất thưa.** BM25Okapi (Robertson và Zaragoza, 2009) chạy song song trên cùng kho đoạn. Bộ tách từ giữ nguyên số hiệu văn bản (như `22/QĐ-TDTU`) và ghép một số từ ghép học vụ. Tên văn bản, Điều, Khoản được ghép vào nội dung lập chỉ mục của mỗi đoạn để BM25 bắt được câu hỏi nêu đích danh điều khoản.
-
-**Hợp nhất bằng RRF.** Hai danh sách được hợp nhất bằng Reciprocal Rank Fusion (Cormack và cs., 2009):
+- **Mở rộng truy vấn.** Trước khi truy xuất, câu hỏi được thêm các thuật ngữ quy chế tương ứng với từ ngữ đời thường theo một bảng ánh xạ viết tay (ví dụ "bị đuổi học" thêm "buộc thôi học").
+- **Truy xuất dense vector.** Câu hỏi được mã hóa bằng `bkai-foundation-models/vietnamese-bi-encoder` (768 chiều) và tìm các đoạn gần nhất theo độ tương đồng cosine trong ChromaDB.
+- **Truy xuất thưa.** BM25Okapi (Robertson và Zaragoza, 2009) chạy song song trên cùng kho đoạn. Bộ tách từ giữ nguyên số hiệu văn bản (như `22/QĐ-TDTU`) và ghép một số từ ghép học vụ. Tên văn bản, Điều, Khoản được ghép vào nội dung lập chỉ mục của mỗi đoạn để BM25 bắt được câu hỏi nêu đích danh điều khoản.
+- **Hợp nhất bằng RRF.** Hai danh sách được hợp nhất bằng Reciprocal Rank Fusion (Cormack và cs., 2009):
 
 $$\text{RRF}(d) = \frac{w_{\text{dense}}}{k + \text{rank}_{\text{dense}}(d)} + \frac{w_{\text{sparse}}}{k + \text{rank}_{\text{sparse}}(d)}$$
 
 với $k = 60$ và $w_{\text{dense}} = w_{\text{sparse}} = 0{,}5$. RRF chỉ dùng thứ hạng nên không phải chuẩn hóa hai thang điểm khác nhau.
 
-**Xếp hạng lại.** 20 đoạn đầu sau RRF được chấm lại bằng cross-encoder `BAAI/bge-reranker-v2-m3`. Khác bi-encoder, cross-encoder đọc câu hỏi và đoạn văn cùng lúc nên đánh giá mức liên quan chính xác hơn, đổi lại chậm hơn. Vì vậy chỉ dùng cho 20 ứng viên.
-
-**Lọc đoạn khác chủ đề.** Một số văn bản có điều kiện gần giống nhau nhưng dùng cho việc khác: điều kiện "không bị kỷ luật từ khiển trách trở lên" có ở cả quy định thư khen, học bổng và xét tốt nghiệp. Khi câu hỏi thuộc một chủ đề rõ (tốt nghiệp, cảnh báo học vụ, học bổng, nghỉ học tạm thời), hệ thống bỏ các đoạn thuộc văn bản của chủ đề dễ nhầm. Nếu lọc xong không còn đoạn nào, hệ thống giữ danh sách gốc.
+- **Xếp hạng lại.** 20 đoạn đầu sau RRF được chấm lại bằng cross-encoder `BAAI/bge-reranker-v2-m3`. Khác bi-encoder, cross-encoder đọc câu hỏi và đoạn văn cùng lúc nên đánh giá mức liên quan chính xác hơn, đổi lại chậm hơn. Vì vậy chỉ dùng cho 20 ứng viên.
+- **Lọc đoạn khác chủ đề.** Một số văn bản có điều kiện gần giống nhau nhưng dùng cho việc khác: điều kiện "không bị kỷ luật từ khiển trách trở lên" có ở cả quy định thư khen, học bổng và xét tốt nghiệp. Khi câu hỏi thuộc một chủ đề rõ (tốt nghiệp, cảnh báo học vụ, học bổng, nghỉ học tạm thời), hệ thống bỏ các đoạn thuộc văn bản của chủ đề dễ nhầm. Nếu lọc xong không còn đoạn nào, hệ thống giữ danh sách gốc.
 
 ## 4.5 Bộ đánh giá truy xuất và viết lại truy vấn
 
@@ -113,15 +108,14 @@ CRAG (Yan và cs., 2024) dùng một bộ đánh giá nhẹ (T5-large tinh chỉ
 
 ### 4.5.3 Cách làm
 
-**Gán nhãn.** Hệ thống lấy 15 đoạn ứng viên sau xếp hạng lại. Mỗi đoạn được cắt còn khoảng 700 ký tự: phần đầu đoạn, cộng cửa sổ chứa nhiều từ của câu hỏi nhất. Toàn bộ 15 đoạn được đưa vào một lượt gọi mô hình ngôn ngữ (nhiệt độ 0). Mô hình trả về một đối tượng JSON gồm:
-
-- nhãn cho từng đoạn: *liên quan* (trả lời trực tiếp, toàn bộ hoặc một phần), *liên quan một phần* (cùng chủ đề, dùng làm bối cảnh), *không liên quan*;
-- mức bao phủ của cả nhóm đoạn: *đủ*, *một phần*, *không*;
-- thông tin còn thiếu, nếu mức bao phủ chưa đủ.
+- **Gán nhãn.** Hệ thống lấy 15 đoạn ứng viên sau xếp hạng lại. Mỗi đoạn được cắt còn khoảng 700 ký tự: phần đầu đoạn, cộng cửa sổ chứa nhiều từ của câu hỏi nhất. Toàn bộ 15 đoạn được đưa vào một lượt gọi mô hình ngôn ngữ (nhiệt độ 0). Mô hình trả về một đối tượng JSON gồm:
+  - nhãn cho từng đoạn: *liên quan* (trả lời trực tiếp, toàn bộ hoặc một phần), *liên quan một phần* (cùng chủ đề, dùng làm bối cảnh), *không liên quan*;
+  - mức bao phủ của cả nhóm đoạn: *đủ*, *một phần*, *không*;
+  - thông tin còn thiếu, nếu mức bao phủ chưa đủ.
 
 Một lượt gọi cho cả 15 đoạn thay vì 15 lượt riêng giúp giữ độ trễ ở mức chấp nhận được trên phần cứng cục bộ.
 
-**Quyết định bằng quy tắc.** Kết luận ba mức do chương trình quyết định từ nhãn, không do mô hình ngôn ngữ tự kết luận:
+- **Quyết định bằng quy tắc.** Kết luận ba mức do chương trình quyết định từ nhãn, không do mô hình ngôn ngữ tự kết luận (Bảng 4.2):
 
 **Bảng 4.2.** Quy tắc quyết định của bộ đánh giá truy xuất
 
@@ -132,11 +126,11 @@ Một lượt gọi cho cả 15 đoạn thay vì 15 lượt riêng giúp giữ �
 | Còn lại | Không đủ căn cứ |
 | Đầu ra không phải JSON hợp lệ | Không xác định được |
 
-**Chọn đoạn.** Ba đoạn đầu theo xếp hạng lại luôn được giữ. Bộ đánh giá chỉ được thêm đoạn *liên quan* rồi *liên quan một phần* ở hạng thấp hơn, đến tối đa 5 đoạn và tổng 6.000 ký tự. Luôn giữ ít nhất một đoạn. Khi đầu ra không xác định được, hệ thống giữ 5 đoạn đầu theo xếp hạng lại.
+- **Chọn đoạn.** Ba đoạn đầu theo xếp hạng lại luôn được giữ. Bộ đánh giá chỉ được thêm đoạn *liên quan* rồi *liên quan một phần* ở hạng thấp hơn, đến tối đa 5 đoạn và tổng 6.000 ký tự. Luôn giữ ít nhất một đoạn. Khi đầu ra không xác định được, hệ thống giữ 5 đoạn đầu theo xếp hạng lại.
 
 Quy tắc giữ ba đoạn đầu được thêm sau khi đo trên tập phát triển. Ở thiết kế ban đầu, bộ đánh giá được quyền loại cả đoạn hạng cao, và nó đã gán "không liên quan" cho đoạn chuẩn ở hạng 1–3 trong một số câu, làm recall giảm. Như vậy, trong thiết kế cuối, bộ đánh giá chỉ bổ sung đoạn, không loại đoạn.
 
-**Viết lại truy vấn.** Chỉ khi kết luận là *không đủ căn cứ*, mô hình được yêu cầu viết lại câu hỏi thành một truy vấn ngắn (5–15 từ) dùng thuật ngữ của quy chế, giữ nguyên các con số, và ưu tiên phần thông tin còn thiếu. Hệ thống truy xuất và đánh giá lại với truy vấn mới, rồi giữ lượt có kết luận tốt hơn; nếu bằng nhau thì giữ lượt đầu. Việc viết lại chỉ làm một lần. Trên tập phát triển, mức *chưa chắc chắn* chiếm gần hết số câu, nên viết lại cả ở mức này chỉ làm tăng độ trễ.
+- **Viết lại truy vấn.** Chỉ khi kết luận là *không đủ căn cứ*, mô hình được yêu cầu viết lại câu hỏi thành một truy vấn ngắn (5–15 từ) dùng thuật ngữ của quy chế, giữ nguyên các con số, và ưu tiên phần thông tin còn thiếu. Hệ thống truy xuất và đánh giá lại với truy vấn mới, rồi giữ lượt có kết luận tốt hơn; nếu bằng nhau thì giữ lượt đầu. Việc viết lại chỉ làm một lần. Trên tập phát triển, mức *chưa chắc chắn* chiếm gần hết số câu, nên viết lại cả ở mức này chỉ làm tăng độ trễ.
 
 ### 4.5.4 Khác với CRAG
 
@@ -155,7 +149,7 @@ Chỉ dẫn hệ thống (system prompt) yêu cầu mô hình:
 - xưng "em" với sinh viên;
 - trình bày công thức bằng LaTeX.
 
-Câu trả lời có kết quả tính theo khung ba phần: **Kết luận** (một câu trả lời thẳng), **Số liệu** (các con số đã tính), **Căn cứ** (từng điều kiện kèm Điều, Khoản).
+Câu trả lời có kết quả tính theo khung ba phần: "Kết luận" (một câu trả lời thẳng), "Số liệu" (các con số đã tính), "Căn cứ" (từng điều kiện kèm Điều, Khoản).
 
 ### 4.6.2 Chỉ dẫn theo chủ đề
 
@@ -163,7 +157,7 @@ Phân tích lỗi trên tập thăm dò v2 cho thấy một số lỗi lặp l�
 
 Chỉ dẫn theo chủ đề không ghi số Điều hay ngưỡng điểm. Mọi con số phải lấy từ ngữ cảnh truy xuất, để chỉ dẫn không trở thành một nguồn kiến thức thứ hai có thể lỗi thời khi quy chế đổi.
 
-Kèm theo là quy tắc trình bày cho câu tra cứu: câu đầu trả lời thẳng câu hỏi, mục **Số liệu** liệt kê con số đúng như ngữ cảnh, mục **Căn cứ** ghi Điều, Khoản, tên văn bản.
+Kèm theo là quy tắc trình bày cho câu tra cứu: câu đầu trả lời thẳng câu hỏi, mục "Số liệu" liệt kê con số đúng như ngữ cảnh, mục "Căn cứ" ghi Điều, Khoản, tên văn bản.
 
 ### 4.6.3 Giới hạn độ dài
 
@@ -244,12 +238,12 @@ Mục này trình bày hai lượt chạy thật trên hệ thống ở cấu h�
 
 > **Câu hỏi:** "Em học lại 8 tín chỉ trên tổng 140 tín chỉ của chương trình, điểm trung bình tích lũy 8,2, từng bị khiển trách một lần. Em có bị hạ mức xếp loại tốt nghiệp không?"
 
-1. **Mô-đun suy luận dựa trên luật (42 ms).** Nhận diện dạng "xếp loại / hạ bậc tốt nghiệp". Trích ba tham số: tín chỉ học lại 8/140, điểm trung bình tích lũy 8,2 (hạng tốt nghiệp ban đầu: Giỏi), mức kỷ luật khiển trách. Tính tỉ lệ học lại $8/140 = 5{,}71\%$, vượt ngưỡng tối đa 5% (tương đương 7 tín chỉ); đối chiếu mức kỷ luật khiển trách thì chưa tới ngưỡng Cảnh cáo cấp trường trở lên. Kết luận tất định của mô-đun luật: **bị hạ bậc từ Giỏi xuống Khá** do vượt ngưỡng 5% tín chỉ học lại.
+1. **Mô-đun suy luận dựa trên luật (42 ms).** Nhận diện dạng "xếp loại / hạ bậc tốt nghiệp". Trích ba tham số: tín chỉ học lại 8/140, điểm trung bình tích lũy 8,2 (hạng tốt nghiệp ban đầu: Giỏi), mức kỷ luật khiển trách. Tính tỉ lệ học lại $8/140 = 5{,}71\%$, vượt ngưỡng tối đa 5% (tương đương 7 tín chỉ); đối chiếu mức kỷ luật khiển trách thì chưa tới ngưỡng Cảnh cáo cấp trường trở lên. Kết luận tất định của mô-đun luật: bị hạ bậc từ Giỏi xuống Khá do vượt ngưỡng 5% tín chỉ học lại.
 2. **Truy xuất và xếp hạng lại.** Câu hỏi được mở rộng bằng thuật ngữ "hạ mức xếp loại tốt nghiệp". Truy xuất lai và xếp hạng lại kèm bộ lọc chủ đề trả về 13 đoạn ứng viên.
-3. **Bộ đánh giá truy xuất (27,1 giây cho cả bước truy xuất và đánh giá ở lượt khởi động đầu phiên).** Kết luận **chưa chắc chắn**, giữ 3/13 đoạn liên quan nhất (không kích hoạt viết lại truy vấn).
+3. **Bộ đánh giá truy xuất (27,1 giây cho cả bước truy xuất và đánh giá ở lượt khởi động đầu phiên).** Kết luận "chưa chắc chắn", giữ 3/13 đoạn liên quan nhất (không kích hoạt viết lại truy vấn).
 4. **Dựng chỉ dẫn.** Đoạn "kết quả đã tính toán xác định" được đặt lên đầu ngữ cảnh cùng 3 đoạn quy chế đã chọn; chỉ dẫn theo chủ đề tốt nghiệp được chèn vào chỉ dẫn hệ thống.
 5. **Sinh câu trả lời (`qwen2.5-tdtu`, 5,8 giây).** Mô hình sinh câu trả lời theo khung quy định: kết luận *"Bị Hạ bậc xuống Khá"*, liệt kê tỉ lệ học lại $5{,}71\%$ ($8/140$) so với ngưỡng 5%, giải thích mức kỷ luật khiển trách chưa tới ngưỡng Cảnh cáo cấp trường, và trích căn cứ Bảng 4, Khoản 6 Điều 31 (*Quy chế tổ chức và quản lý đào tạo*) cùng Thông báo xét hạ bậc của Phòng Đại học.
-6. **Kiểm chứng kết luận bằng luật (0 ms).** Đối chiếu câu trả lời với kết quả tính của mô-đun luật: **kết luận khớp, giữ nguyên**. Bước tự kiểm chứng câu trả lời được bỏ qua vì câu tính toán đã được kiểm chứng bằng luật.
+6. **Kiểm chứng kết luận bằng luật (0 ms).** Đối chiếu câu trả lời với kết quả tính của mô-đun luật: kết luận khớp, giữ nguyên. Bước tự kiểm chứng câu trả lời được bỏ qua vì câu tính toán đã được kiểm chứng bằng luật.
 7. **Hậu xử lý và nguồn.** Hiển thị câu trả lời kèm 4 nguồn trích dẫn: đoạn kết quả tính gắn với Điều 31 (Bảng 4 và Khoản 6) *Quy chế tổ chức và quản lý đào tạo*, hai đoạn từ *Thông báo phương án hạ bậc tốt nghiệp*, và Khoản 5 Điều 31 *Quy chế tổ chức và quản lý đào tạo* (trang 23).
 
 ### 4.10.2 Câu hỏi tra cứu
@@ -257,9 +251,9 @@ Mục này trình bày hai lượt chạy thật trên hệ thống ở cấu h�
 > **Câu hỏi:** "Điều kiện xét học bổng khuyến khích học tập của trường là gì?"
 
 1. **Mô-đun suy luận dựa trên luật (3 ms).** Không kích hoạt (nhận diện là câu tra cứu).
-2. **Truy xuất và bộ đánh giá truy xuất (3,7 giây).** Truy xuất lai và xếp hạng lại trả về 15 đoạn ứng viên; bộ đánh giá truy xuất kết luận **chưa chắc chắn**, giữ 5/15 đoạn thuộc hai văn bản *Hướng dẫn học bổng, khen thưởng, hỗ trợ người học* (trang 12–17).
+2. **Truy xuất và bộ đánh giá truy xuất (3,7 giây).** Truy xuất lai và xếp hạng lại trả về 15 đoạn ứng viên; bộ đánh giá truy xuất kết luận "chưa chắc chắn", giữ 5/15 đoạn thuộc hai văn bản *Hướng dẫn học bổng, khen thưởng, hỗ trợ người học* (trang 12–17).
 3. **Sinh câu trả lời (`qwen2.5-tdtu`, 5,0 giây).** Nêu các điều kiện xét học bổng khuyến khích học tập: sinh viên đại học tại Trường hoặc Phân hiệu, xét theo năm học (bao gồm học kỳ hè), số tín chỉ tích lũy ngành chính đạt ngưỡng điều kiện và điểm trung bình tích lũy các môn ngành chính từ loại Khá trở lên, kèm căn cứ Khoản 2 Mục III (*Hướng dẫn học bổng khuyến khích học tập*).
-4. **Tự kiểm chứng câu trả lời (1,2 giây).** Mô hình đối chiếu bản nháp với 5 đoạn ngữ cảnh: kết luận **đạt, giữ nguyên**, không cần sinh lại.
+4. **Tự kiểm chứng câu trả lời (1,2 giây).** Mô hình đối chiếu bản nháp với 5 đoạn ngữ cảnh: kết luận "đạt, giữ nguyên", không cần sinh lại.
 
 ## 4.11 Kết luận chương
 

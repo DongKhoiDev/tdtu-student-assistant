@@ -310,6 +310,11 @@ def build_thesis_docx():
         raise FileNotFoundError(f"Không tìm thấy template: {TEMPLATE_PATH}")
 
     doc = docx.Document(TEMPLATE_PATH)
+
+    # Tắt nén ảnh tự động trong Word (settings.xml) để giữ nguyên độ phân giải cao (600 DPI) của biểu đồ và sơ đồ
+    settings_el = doc.settings.element
+    if settings_el.find(qn('w:doNotCompressPictures')) is None:
+        settings_el.append(OxmlElement('w:doNotCompressPictures'))
     
     # Thiết lập dot leader và khoảng dòng gọn (1.15x) cho style 'table of figures'
     # để Danh mục hình vẽ (11 hình) nằm gọn 1 trang, không tràn dòng trống sang trang trắng kế tiếp.
@@ -752,9 +757,39 @@ def build_thesis_docx():
                     with _PILImage.open(full_img_path) as _im:
                         _w, _h = _im.size
                     if 15 * _h / _w > 19.5:
-                        p_img.add_run().add_picture(full_img_path, height=Cm(19.5))
+                        inline_shape = p_img.add_run().add_picture(full_img_path, height=Cm(19.5))
                     else:
-                        p_img.add_run().add_picture(full_img_path, width=Cm(15))
+                        inline_shape = p_img.add_run().add_picture(full_img_path, width=Cm(15))
+                    # Nếu có file vector .svg đi kèm cùng tên, nhúng thêm <asvg:svgBlip> (chuẩn Office 2019+/365)
+                    # để Word xuất PDF dưới dạng vector sắc nét tuyệt đối thay vì nén ảnh PNG xuống 200 DPI.
+                    svg_path = os.path.splitext(full_img_path)[0] + ".svg"
+                    if os.path.exists(svg_path):
+                        from docx.opc.part import Part
+                        from docx.opc.packuri import PackURI
+                        from lxml import etree as _etree
+                        svg_bytes = open(svg_path, "rb").read()
+                        existing_svgs = [
+                            str(p.partname) for p in doc.part.package.iter_parts()
+                            if str(p.partname).startswith("/word/media/image_vec_")
+                        ]
+                        svg_partname = PackURI(f"/word/media/image_vec_{len(existing_svgs) + 1}.svg")
+                        svg_part = Part(svg_partname, "image/svg+xml", svg_bytes, doc.part.package)
+                        rId_svg = doc.part.relate_to(
+                            svg_part,
+                            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+                        )
+                        a_ns = "http://schemas.openxmlformats.org/drawingml/2006/main"
+                        r_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                        asvg_ns = "http://schemas.microsoft.com/office/drawing/2016/SVG/main"
+                        blip = inline_shape._inline.find(f".//{{{a_ns}}}blip")
+                        if blip is not None:
+                            ext_lst = blip.find(f"{{{a_ns}}}extLst")
+                            if ext_lst is None:
+                                ext_lst = _etree.SubElement(blip, f"{{{a_ns}}}extLst")
+                            ext = _etree.SubElement(ext_lst, f"{{{a_ns}}}ext")
+                            ext.set("uri", "{96DAC541-7B7A-43D3-8B79-37D633B846F1}")
+                            svg_blip = _etree.SubElement(ext, f"{{{asvg_ns}}}svgBlip", nsmap={"asvg": asvg_ns})
+                            svg_blip.set(f"{{{r_ns}}}embed", rId_svg)
                     p_img.paragraph_format.keep_with_next = True  # ảnh không bị tách khỏi chú thích
                     
                     # Kiểm tra xem dòng kế tiếp có phải là chú thích ảnh riêng biệt không
@@ -964,7 +999,8 @@ try {{
     $doc.Save()
 
     Write-Host "Exporting PDF..."
-    $doc.ExportAsFixedFormat($pdfPath, 17) # 17 = wdExportFormatPDF
+    # 17 = wdExportFormatPDF, $false = OpenAfterExport, 0 = wdExportOptimizeForPrint (giữ chất lượng ảnh in tối đa)
+    $doc.ExportAsFixedFormat($pdfPath, 17, $false, 0, 0, 1, 1, 0, $true, $true, 1, $true, $true, $false)
     Write-Host "Export PDF completed: $pdfPath"
 }}
 finally {{

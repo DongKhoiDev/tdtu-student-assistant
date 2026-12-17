@@ -119,8 +119,8 @@ Mục này ghi nhận ba lượt hỏi đáp chạy trực tiếp trên giao di�
 
 **Câu tra cứu (đối chiếu L0 và L7-ft).** Với câu hỏi *"Điều kiện xét học bổng khuyến khích học tập của trường là gì?"*, sự khác biệt giữa hai cấu hình thể hiện rõ trên giao diện (Hình 6.4):
 
-- Ở cấu hình **L0** (`qwen2.5:7b`, `3,7 s`, 0 nguồn), mô hình trả lời chung chung và tự đưa ra điều kiện *"điểm trung bình năm (GPAX) từ 3,5 trở lên"* — nhầm sang thang điểm 4 trong khi Trường Đại học Tôn Đức Thắng dùng thang điểm 10 — và không có căn cứ văn bản.
-- Ở cấu hình **L7-ft** (`qwen2.5-tdtu`, `18,4 s`, 5 nguồn), bộ đánh giá truy xuất giữ `5/15` đoạn (`3,7 s`), bước tự kiểm chứng xác nhận *đạt, giữ nguyên* (`1,2 s`). Câu trả lời bám đúng *Hướng dẫn học bổng, khen thưởng, hỗ trợ người học* (xét theo năm học gồm học kỳ hè, số tín chỉ tích lũy ngành chính đạt ngưỡng điều kiện, ĐTBTL các môn ngành chính từ loại Khá trở lên) và trích Khoản 2 Mục III kèm 5 đoạn nguồn (trang 12–17).
+- Ở cấu hình L0 (`qwen2.5:7b`, `3,7 s`, 0 nguồn), mô hình trả lời chung chung và tự đưa ra điều kiện *"điểm trung bình năm (GPAX) từ 3,5 trở lên"* — nhầm sang thang điểm 4 trong khi Trường Đại học Tôn Đức Thắng dùng thang điểm 10 — và không có căn cứ văn bản.
+- Ở cấu hình L7-ft (`qwen2.5-tdtu`, `18,4 s`, 5 nguồn), bộ đánh giá truy xuất giữ `5/15` đoạn (`3,7 s`), bước tự kiểm chứng xác nhận *đạt, giữ nguyên* (`1,2 s`). Câu trả lời bám đúng *Hướng dẫn học bổng, khen thưởng, hỗ trợ người học* (xét theo năm học gồm học kỳ hè, số tín chỉ tích lũy ngành chính đạt ngưỡng điều kiện, ĐTBTL các môn ngành chính từ loại Khá trở lên) và trích Khoản 2 Mục III kèm 5 đoạn nguồn (trang 12–17).
 
 ![Hình 6.4: Đối chiếu câu trả lời ở cấu hình L0 và L7-ft cho cùng câu hỏi tra cứu](figures/hinh_6_5.png)
 *Hình 6.4: So sánh câu trả lời trên giao diện cho cùng câu hỏi về học bổng khuyến khích học tập giữa cấu hình L0 (trái, không truy xuất, bịa ngưỡng GPAX 3,5) và L7-ft (phải, bám văn bản và có nguồn trích dẫn).*
