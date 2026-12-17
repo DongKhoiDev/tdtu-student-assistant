@@ -342,6 +342,7 @@ def build_thesis_docx():
     p140 = body_elements[140]
     p157 = body_elements[157]
     p158 = body_elements[158]
+    p174 = body_elements[174]
     p177 = body_elements[177]
     
     # 1. Xóa nội dung thân cũ (phần tử 178 đến 595), giữ lại sectPr cuối body
@@ -376,13 +377,15 @@ def build_thesis_docx():
     if p157.getparent() is body:
         body.remove(p157)
 
-    for heading_el in (p140, p158):
+    for heading_el in (p140, p158, p174):
         h_pPr = heading_el.find(qn('w:pPr'))
         if h_pPr is None:
             h_pPr = OxmlElement('w:pPr')
             heading_el.insert(0, h_pPr)
         if h_pPr.find(qn('w:pageBreakBefore')) is None:
             h_pPr.append(OxmlElement('w:pageBreakBefore'))
+        if h_pPr.find(qn('w:keepNext')) is None:
+            h_pPr.append(OxmlElement('w:keepNext'))
 
     for el in body_elements[141:157]:
         body.remove(el)
@@ -421,7 +424,11 @@ def build_thesis_docx():
     
     p140.addnext(p_tof_hinh)
     
-    for el in body_elements[159:177]:
+    # Xóa nội dung danh mục bảng cũ (159..173) và bảng chữ viết tắt cũ (175..176);
+    # giữ nguyên tiêu đề p174 (DANH MỤC CÁC CHỮ VIẾT TẮT) và ngắt section p177.
+    for el in body_elements[159:174]:
+        body.remove(el)
+    for el in body_elements[175:177]:
         body.remove(el)
         
     p_tof_bang = OxmlElement('w:p')
@@ -457,6 +464,72 @@ def build_thesis_docx():
     p_tof_bang.append(r4)
     
     p158.addnext(p_tof_bang)
+
+    # 2b. Nạp DANH MỤC CÁC CHỮ VIẾT TẮT từ docs/luan_van/tu_viet_tat.md theo đúng style mẫu Khoa CNTT
+    tvt_path = os.path.join(LUAN_VAN_DIR, "tu_viet_tat.md")
+    if os.path.exists(tvt_path):
+        print("Nạp nội dung tu_viet_tat.md...")
+        with open(tvt_path, 'r', encoding='utf-8') as f:
+            tvt_lines = [l for l in strip_html_comments(f.read()).splitlines() if l.strip().startswith('|') and l.strip().endswith('|')]
+        tvt_rows = parse_markdown_table(tvt_lines)
+        if tvt_rows:
+            tbl = doc.add_table(rows=len(tvt_rows), cols=2)
+            tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+            tbl.autofit = False
+            # Viền ngang gọn (giống bảng mẫu gốc), không viền dọc
+            tblPr = tbl._tbl.tblPr
+            borders = OxmlElement('w:tblBorders')
+            for bname, val, sz, col in (
+                ('top', 'single', '6', '808080'),
+                ('bottom', 'single', '6', '808080'),
+                ('insideH', 'single', '4', 'D3D3D3'),
+                ('left', 'none', '0', 'auto'),
+                ('right', 'none', '0', 'auto'),
+                ('insideV', 'none', '0', 'auto'),
+            ):
+                b = OxmlElement(f'w:{bname}')
+                b.set(qn('w:val'), val)
+                b.set(qn('w:sz'), sz)
+                b.set(qn('w:space'), '0')
+                b.set(qn('w:color'), col)
+                borders.append(b)
+            tblPr.append(borders)
+            col_widths = (Cm(3.6), Cm(11.9))
+            for r_idx, row_cells in enumerate(tvt_rows):
+                trPr = tbl.rows[r_idx]._tr.get_or_add_trPr()
+                trPr.append(OxmlElement('w:cantSplit'))
+                if r_idx == 0:
+                    trPr.append(OxmlElement('w:tblHeader'))
+                for c_idx in range(2):
+                    cell = tbl.cell(r_idx, c_idx)
+                    cell.width = col_widths[c_idx]
+                    tcPr = cell._tc.get_or_add_tcPr()
+                    if r_idx == 0:
+                        shd = OxmlElement('w:shd')
+                        shd.set(qn('w:val'), 'clear')
+                        shd.set(qn('w:color'), 'auto')
+                        shd.set(qn('w:fill'), 'EBF1F5')
+                        tcPr.append(shd)
+                    p = cell.paragraphs[0]
+                    p.style = 'Normal'
+                    p.paragraph_format.space_before = Pt(2)
+                    p.paragraph_format.space_after = Pt(2)
+                    p.paragraph_format.line_spacing = 1.15
+                    add_formatted_runs(p, row_cells[c_idx], base_font_size=Pt(11.5), is_bold=(r_idx == 0 or c_idx == 0))
+            tbl_el = tbl._tbl
+            body.remove(tbl_el)
+            p174.addnext(tbl_el)
+    # Thu gọn đoạn ngắt section p177 để không tạo thêm trang trống sau bảng chữ viết tắt
+    p177_pPr = p177.find(qn('w:pPr'))
+    if p177_pPr is not None:
+        p177_sp = p177_pPr.find(qn('w:spacing'))
+        if p177_sp is None:
+            p177_sp = OxmlElement('w:spacing')
+            p177_pPr.insert(0, p177_sp)
+        p177_sp.set(qn('w:before'), '0')
+        p177_sp.set(qn('w:after'), '0')
+        p177_sp.set(qn('w:line'), '20')
+        p177_sp.set(qn('w:lineRule'), 'exact')
     
     # Dịch trước mọi công thức LaTeX sang phương trình Word
     import glob
