@@ -647,9 +647,8 @@ def build_thesis_docx():
             md_text = citations.convert(md_text)
         lines = md_text.splitlines(keepends=True)
         
-        # Ngắt trang trước mỗi chương (từ chương 2 trở đi và tài liệu tham khảo)
-        if ch_idx > 0:
-            doc.add_page_break()
+        # Ngắt trang bằng page_break_before trên Heading 1 (tránh trang trắng thừa khi trang trước vừa chạm lề dưới)
+        need_chapter_page_break = (ch_idx > 0)
             
         in_draft_quote = False
         current_list_num_id = None
@@ -832,6 +831,10 @@ def build_thesis_docx():
                         p = doc.add_paragraph(style='Heading 1')
                         disable_numbering(p, ilvl=0)
                         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                        p.paragraph_format.keep_with_next = True
+                        if need_chapter_page_break:
+                            p.paragraph_format.page_break_before = True
+                            need_chapter_page_break = False
                         p.add_run(title)
                     elif line_s.startswith('## '):
                         title = line_s[3:].strip()
@@ -853,6 +856,9 @@ def build_thesis_docx():
                         title = m1.group(1).strip()
                         p = doc.add_paragraph(style='Heading 1')
                         p.paragraph_format.keep_with_next = True
+                        if need_chapter_page_break:
+                            p.paragraph_format.page_break_before = True
+                            need_chapter_page_break = False
                         p.add_run(title)
                     elif m2:
                         title = m2.group(1).strip()
@@ -873,6 +879,9 @@ def build_thesis_docx():
                         title = line_s[2:].strip()
                         p = doc.add_paragraph(style='Heading 1')
                         p.paragraph_format.keep_with_next = True
+                        if need_chapter_page_break:
+                            p.paragraph_format.page_break_before = True
+                            need_chapter_page_break = False
                         p.add_run(title)
                     elif line_s.startswith('## '):
                         title = line_s[3:].strip()
