@@ -1,7 +1,5 @@
 # CHƯƠNG 7. KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
 
-> Bản nháp 1 (14/11/2026). Số liệu lấy từ Chương 5. Chỗ đánh dấu **[CẦN ...]** phải cập nhật khi các phần đánh giá còn lại xong.
-
 ## 7.1 Kết quả đạt được
 
 Đồ án đã xây dựng hệ thống hỏi đáp về quy định học vụ và quy chế công tác sinh viên của Trường Đại học Tôn Đức Thắng. Bảng 7.1 đối chiếu kết quả với các yêu cầu của đề tài được duyệt.
@@ -94,4 +92,4 @@ Mỗi hướng dưới đây ứng với một hạn chế đã nêu.
 
 ## 7.6 Kết luận
 
-Đồ án cho thấy một mô hình ngôn ngữ 7 tỉ tham số chạy cục bộ, khi đặt trong kiến trúc có truy xuất lai, mô-đun suy luận dựa trên luật và bộ đánh giá truy xuất, và được tinh chỉnh để dùng tài liệu truy xuất, trả lời câu hỏi về quy chế của trường đúng hơn và ít bịa hơn so với chỉ dùng mô hình ngôn ngữ. Các con số được đo một lần trên tập câu hỏi thật giữ kín, có kiểm định thống kê. Hệ thống ở mức hiện tại phù hợp làm công cụ tra cứu quy chế có trích dẫn, giúp sinh viên tìm đúng Điều, Khoản rồi tự kiểm tra lại trong văn bản gốc. Để trả lời đáng tin cho các câu hỏi phức tạp của sinh viên, cần tiếp tục giảm từ chối nhầm, kiểm chứng bằng nguồn độc lập và đánh giá với người dùng thật.
+Đồ án cho thấy một mô hình ngôn ngữ 7 tỉ tham số chạy cục bộ, khi đặt trong kiến trúc có truy xuất lai, mô-đun suy luận dựa trên luật và bộ đánh giá truy xuất, và được tinh chỉnh để dùng tài liệu truy xuất, trả lời câu hỏi về quy chế của trường đúng hơn và ít bịa hơn so với chỉ dùng mô hình ngôn ngữ. Các con số được đo một lần trên tập câu hỏi thật giữ kín, có kiểm định thống kê. Hệ thống ở mức hiện tại phù hợp làm công cụ tra cứu quy chế có trích dẫn, giúp sinh viên tìm đúng Điều, Khoản rồi tự kiểm tra lại trong văn bản gốc. Để trả lời đáng tin cho các câu hỏi phức tạp của sinh viên, cần tiếp tục giảm từ chối nhầm, kiểm chứng bằng nguồn độc lập và đánh giá với người dùng thật. Toàn bộ mã nguồn, kịch bản tái lập thực nghiệm và trọng số tinh chỉnh LoRA được công bố tại `https://github.com/DongKhoiDev/tdtu-student-assistant` và `https://huggingface.co/decoyy/qwen2.5-7b-tdtu-lora` nhằm phục vụ kiểm chứng khoa học và phát triển tiếp theo.

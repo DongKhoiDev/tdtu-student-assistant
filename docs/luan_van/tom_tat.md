@@ -10,7 +10,7 @@ Trên tập kiểm thử độc lập, ablation study trên tám cấu hình cho
 - Mức tăng do truy xuất và mô-đun luật lặp lại trên Qwen2.5-3B và Llama-3.1-8B.
 - Bản tinh chỉnh được giám khảo chấm mù đánh giá cao hơn mô hình nền (3,51 so với 3,25 trên thang 5; p = 0,013). Tỉ lệ câu có nội dung bịa giảm từ 43% xuống 25%, đổi lại tỉ lệ từ chối nhầm tăng từ 9,1% lên 22,2%.
 
-Hệ thống hiện phù hợp làm công cụ tra cứu có trích dẫn để sinh viên kiểm tra lại, chưa thay được cán bộ tư vấn.
+Hệ thống hiện phù hợp làm công cụ tra cứu có trích dẫn để sinh viên kiểm tra lại, chưa thay được cán bộ tư vấn. Toàn bộ mã nguồn, dữ liệu quy chế đã xử lý và kịch bản tái lập thực nghiệm được công bố tại `https://github.com/DongKhoiDev/tdtu-student-assistant`, cùng trọng số tinh chỉnh LoRA tại `https://huggingface.co/decoyy/qwen2.5-7b-tdtu-lora`.
 
 **Từ khóa:** tạo sinh tăng cường truy xuất, mô hình ngôn ngữ lớn, quy chế đại học, suy luận dựa trên luật, tinh chỉnh RAFT, ablation study, tiếng Việt.
 
@@ -28,6 +28,6 @@ On the test set, an ablation over eight configurations shows:
 - The gains from retrieval and the rule module also hold for Qwen2.5-3B and Llama-3.1-8B.
 - In blind LLM-judge evaluation, the fine-tuned model scores higher than the base model (3.51 vs. 3.25 on a 5-point scale; p = 0.013). The share of answers with fabricated content falls from 43% to 25%, while the false refusal rate rises from 9.1% to 22.2%.
 
-The system is currently suited as a lookup tool with citations that students can verify. It does not replace student advisors.
+The system is currently suited as a lookup tool with citations that students can verify. It does not replace student advisors. The source code, processed regulation corpus, and reproducibility scripts are publicly available at `https://github.com/DongKhoiDev/tdtu-student-assistant`, and the fine-tuned LoRA weights are hosted at `https://huggingface.co/decoyy/qwen2.5-7b-tdtu-lora`.
 
 **Keywords:** retrieval-augmented generation, large language models, university regulations, rule-based reasoning, RAFT fine-tuning, ablation study, Vietnamese.

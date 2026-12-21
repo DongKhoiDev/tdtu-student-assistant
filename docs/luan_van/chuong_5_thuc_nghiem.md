@@ -105,6 +105,15 @@ Mô hình Qwen2.5-7B-Instruct được tinh chỉnh bằng QLoRA (Dettmers và c
 
 Tỉ lệ mẫu có đích là từ chối được chọn trên tập phát triển. Bản đầu tiên giới hạn ở 30% thì mô hình từ chối nhầm 45,9% số câu có đáp án trên tập phát triển nên bị loại. Bản dùng trong chương này giới hạn ở 15%. Trên tập phát triển, bản này được giám khảo chấm cao hơn mô hình nền ở 29 câu, bằng ở 24 câu và thấp hơn ở 7 câu (kiểm định dấu, p ≈ 0,0003). Việc lựa chọn kết thúc trước khi chạy tập kiểm thử độc lập.
 
+### 5.3.4 Tài nguyên và khả năng tái lập thực nghiệm
+
+Để đảm bảo khả năng tái lập thực nghiệm theo tiêu chuẩn ML Code Completeness Checklist (Papers With Code / NeurIPS), toàn bộ tài nguyên nghiên cứu của đồ án được tổ chức và công bố như sau:
+
+- **Mã nguồn, cấu hình và phụ thuộc môi trường:** Công bố theo giấy phép MIT tại `https://github.com/DongKhoiDev/tdtu-student-assistant` (gồm `requirements.txt`, `configs/academic_rules.yaml`, mã lõi trong `src/`, bộ 245 kiểm thử tự động trong `tests/` và hướng dẫn tái lập từng bước trong `README.md`).
+- **Kịch bản huấn luyện và đánh giá:** Notebook huấn luyện QLoRA RAFT (`notebooks/10_qlora_raft_7b.ipynb`), notebook chạy toàn bộ thực nghiệm ablation L0–L7 trên A100 (`notebooks/12_test_v3_cuoi_a100.ipynb`), cùng các kịch bản đánh giá tự động, chấm mù LLM-as-a-Judge và xuất bảng tổng hợp (`scripts/run_eval.py`, `scripts/blind_judge.py`, `scripts/make_tables.py`, `scripts/eval_rule_engine.py`).
+- **Trọng số mô hình đã tinh chỉnh:** Bộ trọng số LoRA `Qwen2.5-7B-TDTU-RAFT` được lưu trữ công khai tại `https://huggingface.co/decoyy/qwen2.5-7b-tdtu-lora`, sử dụng trực tiếp trên mô hình nền `Qwen/Qwen2.5-7B-Instruct` cùng hai mô hình truy xuất mở `bkai-foundation-models/vietnamese-bi-encoder` và `BAAI/bge-reranker-v2-m3`.
+- **Dữ liệu và cam kết quyền riêng tư:** Kho 32 văn bản quy chế gốc, 953 đoạn quy chế đã phân đoạn (`data/processed/chunks.json`), bộ 40 câu hỏi tính toán học vụ (`data/eval/test_v2_calc.jsonl`) và toàn bộ bảng kết quả đánh giá (`docs/evaluation/test_v3/`) được công bố công khai trên GitHub. Riêng nội dung nguyên văn các câu hỏi thật thu từ diễn đàn sinh viên không đưa lên kho công khai để bảo vệ quyền riêng tư người học; tính toàn vẹn của tập kiểm thử độc lập 115 câu được xác thực bằng mã băm SHA-256 (`b8c67762feeb403e`).
+
 ## 5.4 Độ đo
 
 ### 5.4.1 Độ đo tự động
