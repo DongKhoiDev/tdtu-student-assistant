@@ -12,9 +12,9 @@
 
 Ứng dụng gồm ba phần:
 
-- **Máy chủ ứng dụng** viết bằng FastAPI, gọi quy trình xử lý ở Chương 4. Khi khởi động, máy chủ nạp mô hình embedding, cơ sở dữ liệu vector ChromaDB và chỉ mục BM25 (tùy chọn nạp sẵn cross-encoder xếp hạng lại qua biến môi trường `PRELOAD_RERANKER=1`), để lượt hỏi đầu tiên không phải chờ nạp.
-- **Máy chủ mô hình** Ollama, chạy hai mô hình lượng tử hóa 4-bit (Q4_K_M): Qwen2.5-7B-Instruct gốc và bản tinh chỉnh RAFT (Chương 4, mục 4.9). Trên Colab GPU, hai mô hình được giữ đồng thời trong VRAM (`OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_FLASH_ATTENTION=1`) để chuyển đổi cấu hình không tốn thời gian nạp lại.
-- **Giao diện web** viết bằng React 19, TypeScript và Vite, chạy trên trình duyệt của người dùng và gọi máy chủ ứng dụng qua HTTP. Toàn bộ mã nguồn ứng dụng và notebook triển khai công bố tại `https://github.com/DongKhoiDev/tdtu-student-assistant`.
+- Máy chủ ứng dụng viết bằng FastAPI, gọi quy trình xử lý ở Chương 4. Khi khởi động, máy chủ nạp mô hình embedding, cơ sở dữ liệu vector ChromaDB và chỉ mục BM25 (tùy chọn nạp sẵn cross-encoder xếp hạng lại qua biến môi trường `PRELOAD_RERANKER=1`), để lượt hỏi đầu tiên không phải chờ nạp.
+- Máy chủ mô hình Ollama, chạy hai mô hình lượng tử hóa 4-bit (Q4_K_M): Qwen2.5-7B-Instruct gốc và bản tinh chỉnh RAFT (Chương 4, mục 4.9). Trên Colab GPU, hai mô hình được giữ đồng thời trong VRAM (`OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_FLASH_ATTENTION=1`) để chuyển đổi cấu hình không tốn thời gian nạp lại.
+- Giao diện web viết bằng React 19, TypeScript và Vite, chạy trên trình duyệt của người dùng và gọi máy chủ ứng dụng qua HTTP. Toàn bộ mã nguồn ứng dụng và notebook triển khai công bố tại `https://github.com/DongKhoiDev/tdtu-student-assistant`.
 
 ![Hình 6.1: Sơ đồ triển khai ứng dụng](figures/hinh_6_1.png)
 *Hình 6.1: Sơ đồ triển khai ứng dụng với hai chế độ chạy máy chủ (máy cục bộ và Google Colab qua đường hầm).*
@@ -138,11 +138,11 @@ Với câu hỏi *"Trường có chính sách hỗ trợ tiền mua xe máy cho 
 
 ## 6.6 Giới hạn của bản hiện tại
 
-- **Phần cứng.** Mô hình 7B cần GPU từ khoảng 5 GB bộ nhớ trở lên. Bản demo dựa vào Colab; phiên Colab có giới hạn thời gian và có thể bị ngắt.
-- **Bảo mật.** Máy chủ cho phép mọi nguồn gọi đến (CORS mở) và đường hầm cloudflared tạo địa chỉ công khai không có xác thực. Cách này chỉ phù hợp cho demo trong thời gian ngắn; triển khai thật cần đăng nhập bằng tài khoản sinh viên và giới hạn số lượt gọi.
-- **Dữ liệu người dùng.** Điểm cuối ghi đánh giá lưu kèm nguyên văn câu hỏi, chưa ẩn danh hóa; nhật ký gỡ lỗi cũng lưu đầu vào của mô hình. Nếu triển khai cho sinh viên dùng, cần ẩn danh hóa theo cách ở Chương 3 trước khi lưu.
-- **Cập nhật quy chế.** Khi trường ban hành văn bản mới, người quản trị phải chạy lại quy trình dựng kho (trích xuất, nhận dạng ký tự, phân đoạn, embedding). Giao diện chưa có chức năng quản trị kho văn bản.
-- **Chưa đánh giá với người dùng thật.** Chất lượng câu trả lời đã được đo ở Chương 5, nhưng đồ án không tổ chức đợt cho sinh viên dùng thử, nên chưa có số liệu về mức hài lòng và tính dễ dùng. Đây là một hướng phát triển ở Chương 7.
+- Phần cứng: Mô hình 7B cần GPU từ khoảng 5 GB bộ nhớ trở lên. Bản demo dựa vào Colab; phiên Colab có giới hạn thời gian và có thể bị ngắt.
+- Bảo mật: Máy chủ cho phép mọi nguồn gọi đến (CORS mở) và đường hầm cloudflared tạo địa chỉ công khai không có xác thực. Cách này chỉ phù hợp cho demo trong thời gian ngắn; triển khai thật cần đăng nhập bằng tài khoản sinh viên và giới hạn số lượt gọi.
+- Dữ liệu người dùng: Điểm cuối ghi đánh giá lưu kèm nguyên văn câu hỏi, chưa ẩn danh hóa; nhật ký gỡ lỗi cũng lưu đầu vào của mô hình. Nếu triển khai cho sinh viên dùng, cần ẩn danh hóa theo cách ở Chương 3 trước khi lưu.
+- Cập nhật quy chế: Khi trường ban hành văn bản mới, người quản trị phải chạy lại quy trình dựng kho (trích xuất, nhận dạng ký tự, phân đoạn, embedding). Giao diện chưa có chức năng quản trị kho văn bản.
+- Chưa đánh giá với người dùng thật: Chất lượng câu trả lời đã được đo ở Chương 5, nhưng đồ án không tổ chức đợt cho sinh viên dùng thử, nên chưa có số liệu về mức hài lòng và tính dễ dùng. Đây là một hướng phát triển ở Chương 7.
 
 ## 6.7 Kết luận chương
 

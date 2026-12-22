@@ -6,9 +6,9 @@
 
 Chương 4 đã mô tả kiến trúc hệ thống gồm truy xuất lai, xếp hạng lại, mô-đun suy luận dựa trên luật, bộ đánh giá truy xuất, bước tự kiểm chứng câu trả lời và mô hình ngôn ngữ được tinh chỉnh. Chương này đo từng thành phần đó trên câu hỏi thật của sinh viên để trả lời ba câu hỏi nghiên cứu đã nêu ở Chương 1:
 
-- **RQ1.** Mỗi thành phần của kiến trúc đóng góp bao nhiêu vào chất lượng câu trả lời?
-- **RQ2.** Kết quả có giữ được khi thay mô hình nền không?
-- **RQ3.** Tinh chỉnh mô hình để dùng tài liệu truy xuất có cải thiện câu trả lời không?
+- RQ1: Mỗi thành phần của kiến trúc đóng góp bao nhiêu vào chất lượng câu trả lời?
+- RQ2: Kết quả có giữ được khi thay mô hình nền không?
+- RQ3: Tinh chỉnh mô hình để dùng tài liệu truy xuất có cải thiện câu trả lời không?
 
 Mục 5.2 và 5.3 trình bày dữ liệu và thiết lập. Mục 5.4 định nghĩa các độ đo. Mục 5.5 đến 5.7 trình bày kết quả cho từng câu hỏi nghiên cứu. Mục 5.8 phân tích lỗi, mục 5.9 thảo luận và nêu giới hạn của thực nghiệm.
 
@@ -109,10 +109,10 @@ Tỉ lệ mẫu có đích là từ chối được chọn trên tập phát tri
 
 Để đảm bảo khả năng tái lập thực nghiệm theo tiêu chuẩn ML Code Completeness Checklist (Papers With Code / NeurIPS), toàn bộ tài nguyên nghiên cứu của đồ án được tổ chức và công bố như sau:
 
-- **Mã nguồn, cấu hình và phụ thuộc môi trường:** Công bố theo giấy phép MIT tại `https://github.com/DongKhoiDev/tdtu-student-assistant` (gồm `requirements.txt`, `configs/academic_rules.yaml`, mã lõi trong `src/`, bộ 245 kiểm thử tự động trong `tests/` và hướng dẫn tái lập từng bước trong `README.md`).
-- **Kịch bản huấn luyện và đánh giá:** Notebook huấn luyện QLoRA RAFT (`notebooks/10_qlora_raft_7b.ipynb`), notebook chạy toàn bộ thực nghiệm ablation L0–L7 trên A100 (`notebooks/12_test_v3_cuoi_a100.ipynb`), cùng các kịch bản đánh giá tự động, chấm mù LLM-as-a-Judge và xuất bảng tổng hợp (`scripts/run_eval.py`, `scripts/blind_judge.py`, `scripts/make_tables.py`, `scripts/eval_rule_engine.py`).
-- **Trọng số mô hình đã tinh chỉnh:** Bộ trọng số LoRA `Qwen2.5-7B-TDTU-RAFT` được lưu trữ công khai tại `https://huggingface.co/decoyy/qwen2.5-7b-tdtu-lora`, sử dụng trực tiếp trên mô hình nền `Qwen/Qwen2.5-7B-Instruct` cùng hai mô hình truy xuất mở `bkai-foundation-models/vietnamese-bi-encoder` và `BAAI/bge-reranker-v2-m3`.
-- **Dữ liệu và cam kết quyền riêng tư:** Kho 32 văn bản quy chế gốc, 953 đoạn quy chế đã phân đoạn (`data/processed/chunks.json`), bộ 40 câu hỏi tính toán học vụ (`data/eval/test_v2_calc.jsonl`) và toàn bộ bảng kết quả đánh giá (`docs/evaluation/test_v3/`) được công bố công khai trên GitHub. Riêng nội dung nguyên văn các câu hỏi thật thu từ diễn đàn sinh viên không đưa lên kho công khai để bảo vệ quyền riêng tư người học; tính toàn vẹn của tập kiểm thử độc lập 115 câu được xác thực bằng mã băm SHA-256 (`b8c67762feeb403e`).
+- Mã nguồn, cấu hình và phụ thuộc môi trường: Công bố theo giấy phép MIT tại `https://github.com/DongKhoiDev/tdtu-student-assistant` (gồm `requirements.txt`, `configs/academic_rules.yaml`, mã lõi trong `src/`, bộ 245 kiểm thử tự động trong `tests/` và hướng dẫn tái lập từng bước trong `README.md`).
+- Kịch bản huấn luyện và đánh giá: Notebook huấn luyện QLoRA RAFT (`notebooks/10_qlora_raft_7b.ipynb`), notebook chạy toàn bộ thực nghiệm ablation L0–L7 trên A100 (`notebooks/12_test_v3_cuoi_a100.ipynb`), cùng các kịch bản đánh giá tự động, chấm mù LLM-as-a-Judge và xuất bảng tổng hợp (`scripts/run_eval.py`, `scripts/blind_judge.py`, `scripts/make_tables.py`, `scripts/eval_rule_engine.py`).
+- Trọng số mô hình đã tinh chỉnh: Bộ trọng số LoRA `Qwen2.5-7B-TDTU-RAFT` được lưu trữ công khai tại `https://huggingface.co/decoyy/qwen2.5-7b-tdtu-lora`, sử dụng trực tiếp trên mô hình nền `Qwen/Qwen2.5-7B-Instruct` cùng hai mô hình truy xuất mở `bkai-foundation-models/vietnamese-bi-encoder` và `BAAI/bge-reranker-v2-m3`.
+- Dữ liệu và cam kết quyền riêng tư: Kho 32 văn bản quy chế gốc, 953 đoạn quy chế đã phân đoạn (`data/processed/chunks.json`), bộ 40 câu hỏi tính toán học vụ (`data/eval/test_v2_calc.jsonl`) và toàn bộ bảng kết quả đánh giá (`docs/evaluation/test_v3/`) được công bố công khai trên GitHub. Riêng nội dung nguyên văn các câu hỏi thật thu từ diễn đàn sinh viên không đưa lên kho công khai để bảo vệ quyền riêng tư người học; tính toàn vẹn của tập kiểm thử độc lập 115 câu được xác thực bằng mã băm SHA-256 (`b8c67762feeb403e`).
 
 ## 5.4 Độ đo
 
@@ -138,9 +138,9 @@ Các độ đo dưới đây được tính bằng chương trình từ câu tr�
 
 Câu trả lời của bốn hệ thống ở cấu hình L7 (Qwen2.5-7B, bản tinh chỉnh, Qwen2.5-3B, Llama-3.1-8B) được chấm theo phương pháp LLM làm giám khảo (Zheng và cs., 2023). Giám khảo là Claude Opus 5.5. Với mỗi câu, giám khảo nhận câu hỏi, đáp án tham chiếu, các đoạn quy chế liên quan và câu trả lời, rồi chấm ba tiêu chí trên thang 1 đến 5:
 
-- **Tính đúng:** kết luận và số liệu có khớp quy chế không.
-- **Tính trung thực với văn bản:** nội dung có căn cứ trong các đoạn quy chế không.
-- **Tính đầy đủ:** có nêu đủ các ý chính của đáp án tham chiếu không.
+- Tính đúng: kết luận và số liệu có khớp quy chế không.
+- Tính trung thực với văn bản: nội dung có căn cứ trong các đoạn quy chế không.
+- Tính đầy đủ: có nêu đủ các ý chính của đáp án tham chiếu không.
 
 Giám khảo cũng đánh dấu câu trả lời có nội dung bịa (thông tin không có trong quy chế) hay không.
 
@@ -338,9 +338,9 @@ Bước tự kiểm chứng đối chiếu bản nháp với chính các đoạn
 
 ### 5.8.5 Các lỗi khác
 
-- **Mô-đun luật kích hoạt ngoài câu tính toán:** 7/73 câu không phải tính toán. Ở cả 7 câu, bước kiểm chứng bằng luật giữ nguyên câu trả lời của mô hình nên kết quả không bị sai.
-- **Lộ nhãn nội bộ:** 3/115 câu trả lời của L7 chứa nhãn dùng nội bộ của hệ thống; L7-ft không có câu nào.
-- **Không nêu số Điều:** ở câu tra cứu và thủ tục, L7 thiếu số Điều ở 3/65 câu, L7-ft ở 18/65 câu. Bản tinh chỉnh trích dẫn ít sai hơn nhưng cũng bỏ trích dẫn nhiều hơn.
+- Mô-đun luật kích hoạt ngoài câu tính toán: 7/73 câu không phải tính toán. Ở cả 7 câu, bước kiểm chứng bằng luật giữ nguyên câu trả lời của mô hình nên kết quả không bị sai.
+- Lộ nhãn nội bộ: 3/115 câu trả lời của L7 chứa nhãn dùng nội bộ của hệ thống; L7-ft không có câu nào.
+- Không nêu số Điều: ở câu tra cứu và thủ tục, L7 thiếu số Điều ở 3/65 câu, L7-ft ở 18/65 câu. Bản tinh chỉnh trích dẫn ít sai hơn nhưng cũng bỏ trích dẫn nhiều hơn.
 
 Hai dạng lỗi quan sát được khi chạy thử ứng dụng (ngoài tập kiểm tra, chỉ để mô tả): bảng trong PDF bị trích thành chuỗi chữ liền khiến mô hình đọc sai điều kiện xét học bổng; mô-đun luật yêu cầu đủ điểm trung bình tích lũy rồi mới kết luận về hạ bậc tốt nghiệp, kể cả khi không điều kiện hạ bậc nào thỏa.
 

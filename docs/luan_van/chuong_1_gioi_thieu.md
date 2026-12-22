@@ -46,25 +46,25 @@ Luận điểm của đồ án: với câu hỏi về quy chế của sinh viên
 
 Luận điểm được kiểm tra qua ba câu hỏi nghiên cứu:
 
-- **RQ1.** Mỗi thành phần của kiến trúc đóng góp bao nhiêu vào chất lượng câu trả lời?
-- **RQ2.** Kết quả có giữ được khi thay mô hình nền không?
-- **RQ3.** Tinh chỉnh mô hình để dùng tài liệu truy xuất có cải thiện câu trả lời không?
+- RQ1: Mỗi thành phần của kiến trúc đóng góp bao nhiêu vào chất lượng câu trả lời?
+- RQ2: Kết quả có giữ được khi thay mô hình nền không?
+- RQ3: Tinh chỉnh mô hình để dùng tài liệu truy xuất có cải thiện câu trả lời không?
 
 ## 1.4 Phạm vi
 
-- **Văn bản.** 32 văn bản quy chế, quy định, hướng dẫn lấy từ Cổng thông tin sinh viên tại thời điểm thu thập. Không gồm quy định riêng của từng khoa, thông báo theo đợt (lịch thi, lịch đăng ký môn) và văn bản đã hết hiệu lực.
-- **Câu hỏi.** Câu hỏi bằng tiếng Việt về nội dung quy chế, gồm câu tra cứu, câu tính toán, câu thủ tục. Hệ thống không truy cập dữ liệu cá nhân của sinh viên (bảng điểm, hồ sơ); câu tính toán chỉ dùng số liệu sinh viên tự nêu.
-- **Mô hình.** Mô hình có trọng số mở, chạy cục bộ ở dạng lượng tử hóa 4-bit: Qwen2.5-7B làm mô hình chính, Qwen2.5-3B và Llama-3.1-8B để so sánh. Không dùng dịch vụ mô hình thương mại trong hệ thống. Mô hình thương mại chỉ được dùng ngoài hệ thống: hỗ trợ nhóm soạn nháp đáp án tham chiếu và đáp án cho dữ liệu tinh chỉnh, và làm giám khảo khi đánh giá.
-- **Ứng dụng.** Ứng dụng web ở mức demo, chưa triển khai cho toàn trường.
+- Văn bản: 32 văn bản quy chế, quy định, hướng dẫn lấy từ Cổng thông tin sinh viên tại thời điểm thu thập. Không gồm quy định riêng của từng khoa, thông báo theo đợt (lịch thi, lịch đăng ký môn) và văn bản đã hết hiệu lực.
+- Câu hỏi: Câu hỏi bằng tiếng Việt về nội dung quy chế, gồm câu tra cứu, câu tính toán, câu thủ tục. Hệ thống không truy cập dữ liệu cá nhân của sinh viên (bảng điểm, hồ sơ); câu tính toán chỉ dùng số liệu sinh viên tự nêu.
+- Mô hình: Mô hình có trọng số mở, chạy cục bộ ở dạng lượng tử hóa 4-bit: Qwen2.5-7B làm mô hình chính, Qwen2.5-3B và Llama-3.1-8B để so sánh. Không dùng dịch vụ mô hình thương mại trong hệ thống. Mô hình thương mại chỉ được dùng ngoài hệ thống: hỗ trợ nhóm soạn nháp đáp án tham chiếu và đáp án cho dữ liệu tinh chỉnh, và làm giám khảo khi đánh giá.
+- Ứng dụng: Ứng dụng web ở mức demo, chưa triển khai cho toàn trường.
 
 ## 1.5 Đóng góp
 
-1. **Dữ liệu.** Kho văn bản quy chế 953 đoạn, phân đoạn theo Điều, có nhận dạng ký tự cho trang scan kèm ngưỡng độ tin cậy. Tập kiểm thử độc lập (held-out test set) 115 câu (75 câu hỏi thật của sinh viên đã ẩn danh hóa và 40 câu tính toán có đáp án tính độc lập), tập phát triển 60 câu, có kiểm tra gần trùng giữa các tập và mã băm khóa tập kiểm thử (Chương 3).
-2. **Mô-đun suy luận dựa trên luật và kiểm chứng kết luận bằng luật.** 8 loại phép tính viết từ quy chế, cho kết quả tất định; sau khi mô hình sinh câu trả lời, kết luận được đối chiếu lại với kết quả của luật (Chương 4, mục 4.3 và 4.7.1).
-3. **Bộ đánh giá truy xuất và tự kiểm chứng trên mô hình 7B chạy cục bộ.** Phỏng theo CRAG và Self-Refine, dùng cùng một mô hình 7B được nhắc bằng chỉ dẫn, không huấn luyện thêm bộ đánh giá (Chương 4, mục 4.5 và 4.7.2).
-4. **Tinh chỉnh để dùng tài liệu.** Dựng dữ liệu theo cách của RAFT từ câu hỏi thật, với ngữ cảnh do chính bộ truy xuất của hệ thống trả về và giới hạn tỉ lệ mẫu từ chối (Chương 4, mục 4.9).
-5. **Đánh giá.** Ablation study 8 cấu hình trên ba mô hình nền và so sánh bản tinh chỉnh với mô hình nền, chạy một lần trên tập kiểm thử độc lập, có khoảng tin cậy bootstrap, kiểm định cặp và hiệu chỉnh Holm (Chương 5).
-6. **Ứng dụng web** hiển thị câu trả lời kèm nguồn, các bước xử lý và mở văn bản gốc tại đúng trang được trích (Chương 6).
+1. Dữ liệu: Kho văn bản quy chế 953 đoạn, phân đoạn theo Điều, có nhận dạng ký tự cho trang scan kèm ngưỡng độ tin cậy. Tập kiểm thử độc lập (held-out test set) 115 câu (75 câu hỏi thật của sinh viên đã ẩn danh hóa và 40 câu tính toán có đáp án tính độc lập), tập phát triển 60 câu, có kiểm tra gần trùng giữa các tập và mã băm khóa tập kiểm thử (Chương 3).
+2. Mô-đun suy luận dựa trên luật và kiểm chứng kết luận bằng luật: 8 loại phép tính viết từ quy chế, cho kết quả tất định; sau khi mô hình sinh câu trả lời, kết luận được đối chiếu lại với kết quả của luật (Chương 4, mục 4.3 và 4.7.1).
+3. Bộ đánh giá truy xuất và tự kiểm chứng trên mô hình 7B chạy cục bộ: Phỏng theo CRAG và Self-Refine, dùng cùng một mô hình 7B được nhắc bằng chỉ dẫn, không huấn luyện thêm bộ đánh giá (Chương 4, mục 4.5 và 4.7.2).
+4. Tinh chỉnh để dùng tài liệu: Dựng dữ liệu theo cách của RAFT từ câu hỏi thật, với ngữ cảnh do chính bộ truy xuất của hệ thống trả về và giới hạn tỉ lệ mẫu từ chối (Chương 4, mục 4.9).
+5. Đánh giá: Ablation study 8 cấu hình trên ba mô hình nền và so sánh bản tinh chỉnh với mô hình nền, chạy một lần trên tập kiểm thử độc lập, có khoảng tin cậy bootstrap, kiểm định cặp và hiệu chỉnh Holm (Chương 5).
+6. Ứng dụng web hiển thị câu trả lời kèm nguồn, các bước xử lý và mở văn bản gốc tại đúng trang được trích (Chương 6).
 
 Trên tập kiểm thử độc lập, các kết quả chính đạt được gồm:
 
@@ -77,9 +77,9 @@ Về mã nguồn và khả năng tái lập, toàn bộ mã nguồn hệ thống
 
 ## 1.6 Cấu trúc luận văn
 
-- **Chương 2** trình bày kiến thức nền (mô hình ngôn ngữ lớn, RAG, truy xuất lai, tinh chỉnh, phương pháp đánh giá) và các công trình liên quan.
-- **Chương 3** trình bày dữ liệu: kho văn bản quy chế, kho câu hỏi thật, cách ẩn danh hóa, chia tập, soạn đáp án tham chiếu và dữ liệu tinh chỉnh.
-- **Chương 4** trình bày phương pháp: kiến trúc hệ thống và từng thành phần, cách dựng dữ liệu và huấn luyện bản tinh chỉnh.
-- **Chương 5** trình bày thực nghiệm, kết quả cho ba câu hỏi nghiên cứu, phân tích lỗi và các giới hạn.
-- **Chương 6** trình bày ứng dụng web.
-- **Chương 7** tổng kết và nêu hướng phát triển.
+- Chương 2 trình bày kiến thức nền (mô hình ngôn ngữ lớn, RAG, truy xuất lai, tinh chỉnh, phương pháp đánh giá) và các công trình liên quan.
+- Chương 3 trình bày dữ liệu: kho văn bản quy chế, kho câu hỏi thật, cách ẩn danh hóa, chia tập, soạn đáp án tham chiếu và dữ liệu tinh chỉnh.
+- Chương 4 trình bày phương pháp: kiến trúc hệ thống và từng thành phần, cách dựng dữ liệu và huấn luyện bản tinh chỉnh.
+- Chương 5 trình bày thực nghiệm, kết quả cho ba câu hỏi nghiên cứu, phân tích lỗi và các giới hạn.
+- Chương 6 trình bày ứng dụng web.
+- Chương 7 tổng kết và nêu hướng phát triển.

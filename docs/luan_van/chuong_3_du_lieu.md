@@ -73,9 +73,9 @@ Văn bản sau trích xuất được làm sạch theo bốn bước:
 
 Văn bản quy chế có cấu trúc phân cấp Chương → Mục → Điều → Khoản. Câu hỏi của sinh viên thường được trả lời bởi một Điều hoặc một Khoản, và câu trả lời cần trích được Điều, Khoản đó. Vì vậy cách phân đoạn bám theo cấu trúc này:
 
-- **Theo Điều.** Nhận diện tiêu đề Chương, Mục, Điều, Khoản bằng biểu thức chính quy. Điều có độ dài không quá 1.200 ký tự được giữ nguyên thành một đoạn.
-- **Tách Điều dài theo ranh giới câu.** Điều dài hơn 1.200 ký tự được tách theo Khoản, rồi theo ranh giới câu, với phần chồng lấp 150 ký tự giữa hai đoạn liền kề. Tiêu đề Điều được gắn vào đầu mỗi đoạn con, để đoạn con vẫn mang tên Điều khi đứng riêng.
-- **Theo kích thước.** Văn bản không có cấu trúc Điều (hướng dẫn, thông báo, phụ lục, thông tin phòng ban) được tách theo câu với cùng ngưỡng 1.200 ký tự và chồng lấp 150 ký tự.
+- Theo Điều: Nhận diện tiêu đề Chương, Mục, Điều, Khoản bằng biểu thức chính quy. Điều có độ dài không quá 1.200 ký tự được giữ nguyên thành một đoạn.
+- Tách Điều dài theo ranh giới câu: Điều dài hơn 1.200 ký tự được tách theo Khoản, rồi theo ranh giới câu, với phần chồng lấp 150 ký tự giữa hai đoạn liền kề. Tiêu đề Điều được gắn vào đầu mỗi đoạn con, để đoạn con vẫn mang tên Điều khi đứng riêng.
+- Theo kích thước: Văn bản không có cấu trúc Điều (hướng dẫn, thông báo, phụ lục, thông tin phòng ban) được tách theo câu với cùng ngưỡng 1.200 ký tự và chồng lấp 150 ký tự.
 - Đoạn ngắn hơn 30 ký tự bị bỏ.
 
 Mỗi đoạn có mã định danh và siêu dữ liệu gồm văn bản nguồn, trang, Chương, Mục, Điều, Khoản và loại đoạn. Mã định danh của đoạn theo Điều chứa số Điều và số Khoản (ví dụ `..._dieu17_khoan1`), nhờ đó đoạn chuẩn và trích dẫn Điều trong câu trả lời có thể so khớp tự động khi đánh giá (Chương 5).
@@ -225,9 +225,9 @@ Câu hỏi thật hiếm khi là câu tính toán đủ tham số (chỉ 2/75 c�
 
 Câu hỏi trên diễn đàn hay bị đăng lại với lời lẽ gần giống nhau. Nếu một câu ở tập kiểm tra có bản gần giống trong dữ liệu tinh chỉnh hay trong tập dùng để chỉnh hệ thống, kết quả đo sẽ cao hơn thực tế. Đồ án dùng ba lớp kiểm tra:
 
-1. **Gần trùng theo ký tự.** Hai câu được coi là gần trùng khi độ tương đồng Jaccard trên tập 3-gram ký tự đạt từ 0,7 trở lên; mỗi cụm gần trùng chỉ giữ một câu. Với tập thăm dò v2 và với dữ liệu tinh chỉnh, ngưỡng chặt hơn (0,5): câu nào gần giống bất kỳ câu nào của tập kiểm tra, tập phát triển hay tập thăm dò v2 đều bị loại.
-2. **Kiểm tra lại bằng embedding.** Độ tương đồng cosine lớn nhất giữa một câu của tập kiểm tra, tập phát triển và tập thăm dò v2 là 0,76; không cặp nào đạt 0,85.
-3. **Khóa tập kiểm tra.** Mã băm SHA-256 tính trên mã định danh và nội dung câu hỏi của tập kiểm tra được ghi lại khi chia tập (`b8c67762feeb403e`, 16 ký tự đầu). Mã băm được kiểm tra lại trước lần thực nghiệm cuối để bảo đảm tập không bị đổi sau khi khóa.
+1. Gần trùng theo ký tự: Hai câu được coi là gần trùng khi độ tương đồng Jaccard trên tập 3-gram ký tự đạt từ 0,7 trở lên; mỗi cụm gần trùng chỉ giữ một câu. Với tập thăm dò v2 và với dữ liệu tinh chỉnh, ngưỡng chặt hơn (0,5): câu nào gần giống bất kỳ câu nào của tập kiểm tra, tập phát triển hay tập thăm dò v2 đều bị loại.
+2. Kiểm tra lại bằng embedding: Độ tương đồng cosine lớn nhất giữa một câu của tập kiểm tra, tập phát triển và tập thăm dò v2 là 0,76; không cặp nào đạt 0,85.
+3. Khóa tập kiểm tra: Mã băm SHA-256 tính trên mã định danh và nội dung câu hỏi của tập kiểm tra được ghi lại khi chia tập (`b8c67762feeb403e`, 16 ký tự đầu). Mã băm được kiểm tra lại trước lần thực nghiệm cuối để bảo đảm tập không bị đổi sau khi khóa.
 
 Quy tắc dùng tập: mọi điều chỉnh hệ thống (chỉ dẫn, bộ đánh giá truy xuất, tham số truy xuất, chọn bản tinh chỉnh) chỉ dựa trên tập phát triển. Trước lần thực nghiệm cuối, tập kiểm tra chỉ được dùng để soạn và duyệt đáp án tham chiếu. Ba bảng bị trích sai ở mục 3.2.3 được phát hiện trong lúc duyệt đáp án này; việc sửa kho văn bản theo phát hiện đó là một tác động của tập kiểm tra lên hệ thống, và được ghi lại ở đây để người đọc cân nhắc.
 
@@ -237,10 +237,10 @@ Mỗi câu của tập kiểm tra và tập phát triển có một đáp án th
 
 Nhóm nghiên cứu soạn đáp án tham chiếu với sự hỗ trợ của mô hình ngôn ngữ lớn. Nhóm thiết kế quy trình soạn, gồm hướng dẫn soạn, khung đáp án (trả lời trực tiếp, số liệu, căn cứ) và các bước kiểm tra; mô hình ngôn ngữ lớn sinh bản nháp theo hướng dẫn đó. Quy trình gồm bốn lượt:
 
-1. **Soạn nháp.** Mô hình ngôn ngữ lớn thương mại (Claude Opus) đọc câu hỏi đã ẩn danh cùng các đoạn truy xuất được, soạn đáp án nháp theo hướng dẫn của nhóm và chỉ ra đoạn chuẩn kèm câu trích.
-2. **Kiểm tra trích dẫn tự động.** Chương trình kiểm tra từng câu trích có xuất hiện nguyên văn trong đoạn được nêu (cho phép khác khoảng trắng). Đáp án có câu trích không khớp bị trả lại soạn tiếp.
-3. **Rà soát độc lập bằng mô hình khác.** Nhóm dùng một mô hình khác rà soát lại từng đáp án nháp, tự tra kho văn bản và PDF gốc. Lượt này sửa 26/75 đáp án của tập kiểm tra và đổi loại 12 câu; ba bảng bị trích sai ở mục 3.2.3 được phát hiện ở lượt này.
-4. **Nhóm duyệt.** Nhóm nghiên cứu đọc toàn bộ 26 đáp án bị sửa và 10 đáp án lấy ngẫu nhiên (hạt giống cố định) trong số được đánh giá đúng, đối chiếu với văn bản gốc. Kết quả: 34/36 đáp án đạt (94,4%), gồm 10/10 đáp án ở nhóm mẫu ngẫu nhiên và 24/26 đáp án ở nhóm bị sửa. Hai trường hợp không đạt thuộc nhóm bị sửa: một đáp án tham chiếu sai (`t3_R463`, liên quan việc công nhận chứng chỉ Aptis ESOL cho khóa 2024 khi kho văn bản chỉ có quyết định năm 2023 ghi đến khóa 2022 trở về trước) và một câu ở mức chưa chắc chắn (`t3_R439`, văn bản không nêu rõ môn học lại nhiều lần có cộng dồn số tín chỉ hay không). Vì tập kiểm tra đã được khóa trước lần thực nghiệm cuối, đáp án tham chiếu giữ nguyên theo lần chạy đã công bố; sai số nhỏ này (1–2/115 câu) được ghi nhận ở mục giới hạn và không làm thay đổi các kết luận thống kê ở Chương 5.
+1. Soạn nháp: Mô hình ngôn ngữ lớn thương mại (Claude Opus) đọc câu hỏi đã ẩn danh cùng các đoạn truy xuất được, soạn đáp án nháp theo hướng dẫn của nhóm và chỉ ra đoạn chuẩn kèm câu trích.
+2. Kiểm tra trích dẫn tự động: Chương trình kiểm tra từng câu trích có xuất hiện nguyên văn trong đoạn được nêu (cho phép khác khoảng trắng). Đáp án có câu trích không khớp bị trả lại soạn tiếp.
+3. Rà soát độc lập bằng mô hình khác: Nhóm dùng một mô hình khác rà soát lại từng đáp án nháp, tự tra kho văn bản và PDF gốc. Lượt này sửa 26/75 đáp án của tập kiểm tra và đổi loại 12 câu; ba bảng bị trích sai ở mục 3.2.3 được phát hiện ở lượt này.
+4. Nhóm duyệt: Nhóm nghiên cứu đọc toàn bộ 26 đáp án bị sửa và 10 đáp án lấy ngẫu nhiên (hạt giống cố định) trong số được đánh giá đúng, đối chiếu với văn bản gốc. Kết quả: 34/36 đáp án đạt (94,4%), gồm 10/10 đáp án ở nhóm mẫu ngẫu nhiên và 24/26 đáp án ở nhóm bị sửa. Hai trường hợp không đạt thuộc nhóm bị sửa: một đáp án tham chiếu sai (`t3_R463`, liên quan việc công nhận chứng chỉ Aptis ESOL cho khóa 2024 khi kho văn bản chỉ có quyết định năm 2023 ghi đến khóa 2022 trở về trước) và một câu ở mức chưa chắc chắn (`t3_R439`, văn bản không nêu rõ môn học lại nhiều lần có cộng dồn số tín chỉ hay không). Vì tập kiểm tra đã được khóa trước lần thực nghiệm cuối, đáp án tham chiếu giữ nguyên theo lần chạy đã công bố; sai số nhỏ này (1–2/115 câu) được ghi nhận ở mục giới hạn và không làm thay đổi các kết luận thống kê ở Chương 5.
 
 Vì bản nháp và lượt rà soát đầu do mô hình ngôn ngữ thực hiện, quy trình này có rủi ro: lỗi chung của hai mô hình có thể lọt qua, và giám khảo ở Chương 5 có thể ưu ái câu trả lời giống văn phong đáp án tham chiếu. Lượt duyệt của nhóm và việc chấm mù ở Chương 5 nhằm giảm rủi ro này, không loại bỏ được hoàn toàn.
 
@@ -280,9 +280,9 @@ Bộ câu này đo khả năng của hệ thống với câu tính toán đủ t
 
 Cách dựng dữ liệu tinh chỉnh theo RAFT được trình bày ở mục 4.9.3. Mục này thống kê các thành phần dữ liệu:
 
-- **Câu hỏi.** Từ kho 871 câu, bỏ câu của tập kiểm tra, tập phát triển, tập thăm dò v2, các câu gần trùng với ba tập này và các câu mô-đun luật từ chối tất định (không qua mô hình ngôn ngữ nên không có gì để học), còn 732 câu. Tất cả là câu hỏi thật; 24 câu có mô-đun luật kích hoạt nên ngữ cảnh có kèm kết quả tính.
-- **Đáp án.** Đáp án được soạn theo cùng cách với đáp án tham chiếu: nhóm xây dựng bộ hướng dẫn soạn, mô hình ngôn ngữ lớn sinh bản nháp theo hướng dẫn đó. Mỗi câu được gán một trong ba mức theo mức tài liệu truy xuất trả lời được: đủ 118 câu, một phần 334 câu, không 280 câu (trong 452 câu đủ hoặc một phần, 7 câu có câu trích không khớp nguyên văn với đoạn nguồn và bị loại). Tỉ lệ câu "một phần" và "không" cao phản ánh đặc điểm của câu hỏi thật: nhiều câu hỏi về việc cụ thể (lịch, kết quả, trường hợp cá nhân) mà quy chế không nêu, hoặc bộ truy xuất lấy chưa đúng đoạn.
-- **Mẫu huấn luyện.** Sau khi thêm mẫu chỉ có đoạn nhiễu và giới hạn tổng số mẫu có đích là từ chối ở mức tối đa 15%, dữ liệu gồm 523 mẫu, chia theo câu hỏi thành 467 mẫu huấn luyện và 56 mẫu validation.
+- Câu hỏi: Từ kho 871 câu, bỏ câu của tập kiểm tra, tập phát triển, tập thăm dò v2, các câu gần trùng với ba tập này và các câu mô-đun luật từ chối tất định (không qua mô hình ngôn ngữ nên không có gì để học), còn 732 câu. Tất cả là câu hỏi thật; 24 câu có mô-đun luật kích hoạt nên ngữ cảnh có kèm kết quả tính.
+- Đáp án: Đáp án được soạn theo cùng cách với đáp án tham chiếu: nhóm xây dựng bộ hướng dẫn soạn, mô hình ngôn ngữ lớn sinh bản nháp theo hướng dẫn đó. Mỗi câu được gán một trong ba mức theo mức tài liệu truy xuất trả lời được: đủ 118 câu, một phần 334 câu, không 280 câu (trong 452 câu đủ hoặc một phần, 7 câu có câu trích không khớp nguyên văn với đoạn nguồn và bị loại). Tỉ lệ câu "một phần" và "không" cao phản ánh đặc điểm của câu hỏi thật: nhiều câu hỏi về việc cụ thể (lịch, kết quả, trường hợp cá nhân) mà quy chế không nêu, hoặc bộ truy xuất lấy chưa đúng đoạn.
+- Mẫu huấn luyện: Sau khi thêm mẫu chỉ có đoạn nhiễu và giới hạn tổng số mẫu có đích là từ chối ở mức tối đa 15%, dữ liệu gồm 523 mẫu, chia theo câu hỏi thành 467 mẫu huấn luyện và 56 mẫu validation.
 
 **Bảng 3.11.** Thành phần dữ liệu tinh chỉnh
 
@@ -323,11 +323,11 @@ Hai lỗi này là lý do đồ án chuyển sang câu hỏi thật, chia tập 
 
 ## 3.9 Giới hạn của dữ liệu
 
-- **Kho văn bản chưa đầy đủ.** 60 trang scan bị loại vì độ tin cậy nhận dạng thấp, trong đó 54 trang của Quy định hoàn học phí. Bảng trong kho chưa được rà soát có hệ thống; ba bảng đã sửa được phát hiện nhờ tập kiểm tra.
-- **Quy chế thay đổi theo thời gian.** Kho dữ liệu phản ánh hiện trạng văn bản tại thời điểm thu thập. Khi trường ban hành văn bản sửa đổi, kho cần dựng lại; hệ thống không tự biết văn bản nào hết hiệu lực.
-- **Tập kiểm tra nhỏ ở một số nhóm.** Nhóm ngoài phạm vi (6 câu) và mơ hồ (2 câu) quá nhỏ để kiểm định thống kê. Câu tính toán chủ yếu là câu soạn riêng.
-- **Đáp án tham chiếu soạn với sự hỗ trợ của mô hình ngôn ngữ.** Lượt duyệt của nhóm mới làm một phần (mục 3.5).
-- **Một nguồn câu hỏi.** Câu hỏi chỉ đến từ Diễn đàn sinh viên TDTU, nên phân bố chủ đề phản ánh những gì sinh viên trên diễn đàn đó quan tâm, không nhất thiết đại diện cho mọi sinh viên.
+- Kho văn bản chưa đầy đủ: 60 trang scan bị loại vì độ tin cậy nhận dạng thấp, trong đó 54 trang của Quy định hoàn học phí. Bảng trong kho chưa được rà soát có hệ thống; ba bảng đã sửa được phát hiện nhờ tập kiểm tra.
+- Quy chế thay đổi theo thời gian: Kho dữ liệu phản ánh hiện trạng văn bản tại thời điểm thu thập. Khi trường ban hành văn bản sửa đổi, kho cần dựng lại; hệ thống không tự biết văn bản nào hết hiệu lực.
+- Tập kiểm tra nhỏ ở một số nhóm: Nhóm ngoài phạm vi (6 câu) và mơ hồ (2 câu) quá nhỏ để kiểm định thống kê. Câu tính toán chủ yếu là câu soạn riêng.
+- Đáp án tham chiếu soạn với sự hỗ trợ của mô hình ngôn ngữ: Lượt duyệt của nhóm mới làm một phần (mục 3.5).
+- Một nguồn câu hỏi: Câu hỏi chỉ đến từ Diễn đàn sinh viên TDTU, nên phân bố chủ đề phản ánh những gì sinh viên trên diễn đàn đó quan tâm, không nhất thiết đại diện cho mọi sinh viên.
 
 ## 3.10 Kết luận chương
 
