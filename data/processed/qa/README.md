@@ -45,45 +45,40 @@ size_categories:
 - 1K<n<10K
 ---
 
-# TDTU Student Assistant QA Dataset
+# TDTU Student Assistant QA Dataset (v1 — Synthetic Archive)
 
-Bộ dữ liệu hỏi đáp (1.500 cặp câu hỏi - câu trả lời) về **Quy chế Đào tạo và Công tác Sinh viên Trường Đại học Tôn Đức Thắng (TDTU)**. Bộ dữ liệu được xây dựng để phục vụ huấn luyện (Supervised Fine-Tuning) và đánh giá đối sánh hệ sinh thái RAG (Retrieval-Augmented Generation).
+Bộ dữ liệu hỏi đáp tổng hợp gồm 1.500 cặp câu hỏi – câu trả lời về Quy chế Đào tạo và Công tác Sinh viên Trường Đại học Tôn Đức Thắng (TDTU), được tạo ở giai đoạn đầu (v1) của đồ án.
 
-- **GitHub Repository**: [DongKhoiDev/tdtu-student-assistant](https://github.com/DongKhoiDev/tdtu-student-assistant)
-- **Tác giả**: Trần Nhựt Đông Khởi ([DongKhoiDev](https://github.com/DongKhoiDev))
+> **Lưu ý về thực nghiệm:** Đây là tập dữ liệu tổng hợp bản v1, được lưu lại nhằm phục vụ truy vết quá trình nghiên cứu. Do có trùng lặp giữa tập huấn luyện và kiểm thử ở bản v1, toàn bộ kết quả chính thức của đồ án được đánh giá trên tập kiểm thử độc lập v3 gồm 115 câu hỏi giữ kín (xem [`docs/evaluation/test_v3/README.md`](../../../docs/evaluation/test_v3/README.md)).
 
----
+- Repository: [DongKhoiDev/tdtu-student-assistant](https://github.com/DongKhoiDev/tdtu-student-assistant)
+- Tác giả: Trần Nhựt Đông Khởi, Nguyễn Quốc Bảo
 
-## 📊 Cấu trúc tập dữ liệu (Dataset Structure)
+## Cấu trúc tập dữ liệu
 
-| Tập (Split) | Số lượng mẫu | Mô tả |
-| :--- | :--- | :--- |
-| **`train`** | 1.050 | Dùng cho fine-tuning LoRA mô hình ngôn ngữ lớn |
-| **`validation`** | 225 | Đánh giá quá trình huấn luyện và điều chỉnh siêu tham số |
-| **`test`** | 225 | Đánh giá kiểm thử độc lập đối sánh 4 cấu hình RAG |
-| **`tdtu_student_qa_1500.jsonl`** | 1.500 | Toàn bộ tập dữ liệu gốc kèm phân loại chủ đề |
-| **`seed_qa.jsonl`** | 20 | Mẫu kiểm thử ban đầu |
+| Tập (Split) | Số mẫu | Mô tả |
+| :--- | :---: | :--- |
+| `train` (`train.jsonl`) | 1.050 | Dữ liệu huấn luyện SFT giai đoạn v1 |
+| `validation` (`valid.jsonl`) | 225 | Dữ liệu thẩm định giai đoạn v1 |
+| `test` (`test_manual.jsonl`) | 225 | Dữ liệu kiểm thử giai đoạn v1 |
+| `tdtu_student_qa_1500.jsonl` | 1.500 | Toàn bộ tập v1 kèm phân loại chủ đề |
+| `seed_qa.jsonl` | 20 | Tập mẫu kiểm tra nhanh ban đầu |
 
-### Các trường dữ liệu (Fields):
-- `id`: Mã định danh duy nhất của câu hỏi.
-- `category`: Nhóm quy chế (học bổng, học vụ, rèn luyện, chuẩn đầu ra...).
-- `question`: Câu hỏi thực tế của sinh viên.
-- `answer`: Câu trả lời chuẩn xác dựa trên văn bản quy chế.
-- `source`: Tên tài liệu/văn bản quy chế gốc (VD: *Hướng dẫn học bổng, khen thưởng...*).
-- `article`: Điều khoản liên quan trong văn bản.
-- `gold_chunk_ids`: Danh sách ID các đoạn văn bản (chunks) chứa thông tin đối chiếu chuẩn (Ground Truth).
+### Các trường dữ liệu
 
----
+- `id`: Mã định danh câu hỏi.
+- `category`: Nhóm quy chế (học bổng, học vụ, rèn luyện, chuẩn đầu ra).
+- `question`: Nội dung câu hỏi.
+- `answer`: Câu trả lời tham chiếu theo văn bản quy chế.
+- `source`: Tên văn bản quy chế gốc.
+- `article`: Điều, khoản liên quan.
+- `gold_chunk_ids`: Danh sách mã đoạn văn bản đối chiếu chuẩn.
 
-## 💻 Cách tải và sử dụng (Usage)
-
-Sử dụng thư viện `datasets` của Hugging Face:
+## Cách tải dữ liệu
 
 ```python
 from datasets import load_dataset
 
-# Tải toàn bộ dataset (train, validation, test)
 dataset = load_dataset("decoyy/tdtu-student-qa")
-
 print(dataset["train"][0])
 ```
