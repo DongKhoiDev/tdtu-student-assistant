@@ -17,19 +17,23 @@
 
 ## 7.2 Trả lời các câu hỏi nghiên cứu
 
-**RQ1. Mỗi thành phần đóng góp bao nhiêu?** Trên Qwen2.5-7B, độ chính xác dữ kiện then chốt tăng từ 34,9% (L0, chỉ mô hình ngôn ngữ) lên 60,8% (L7, kiến trúc đầy đủ). Các bước còn có ý nghĩa thống kê sau hiệu chỉnh Holm:
+### 7.2.1 RQ1: Mỗi thành phần đóng góp bao nhiêu
+
+Trên Qwen2.5-7B, độ chính xác dữ kiện then chốt tăng từ 34,9% (L0, chỉ mô hình ngôn ngữ) lên 60,8% (L7, kiến trúc đầy đủ). Các bước còn có ý nghĩa thống kê sau hiệu chỉnh Holm gồm:
 
 - truy xuất bằng dense vector (recall theo đoạn chuẩn +49,6 điểm %, trích dẫn đúng +37,6 điểm %);
 - truy xuất lai (recall theo đoạn chuẩn +14,8 điểm %, trích dẫn đúng +13,9 điểm %);
 - mô-đun suy luận dựa trên luật (+15,5 điểm % dữ kiện then chốt, p = 0,002).
 
-Xếp hạng lại tăng recall thêm 10,4 điểm % (p = 0,014) nhưng không còn ý nghĩa sau hiệu chỉnh.
+Xếp hạng lại tăng recall thêm 10,4 điểm % (p = 0,014) nhưng không còn ý nghĩa sau hiệu chỉnh. Bộ đánh giá truy xuất tăng recall 7,0 điểm % (p = 0,056) và giảm tỉ lệ từ chối nhầm từ 16,2% xuống 8,1%, nhưng chưa đạt ý nghĩa thống kê. Bước tự kiểm chứng không làm đổi kết quả, trong khi tăng độ trễ p90 từ 6,4 lên 8,8 giây.
 
-Bộ đánh giá truy xuất tăng recall 7,0 điểm % (p = 0,056) và giảm tỉ lệ từ chối nhầm từ 16,2% xuống 8,1%, nhưng chưa đạt ý nghĩa thống kê. Bước tự kiểm chứng không làm đổi kết quả, trong khi tăng độ trễ p90 từ 6,4 lên 8,8 giây.
+### 7.2.2 RQ2: Kết quả có giữ được khi thay mô hình nền
 
-**RQ2. Kết quả có giữ được khi thay mô hình nền?** Đóng góp của truy xuất và mô-đun luật lặp lại trên cả ba mô hình: dữ kiện then chốt ở L5 đạt 60–64% với cả ba, dù ở L0 chênh nhau nhiều (9,5% đến 34,9%). Đóng góp của bộ đánh giá truy xuất thì phụ thuộc mô hình. Với Qwen2.5-3B, bước này trả đầu ra không đúng định dạng ở 110/115 câu nên trên thực tế không chạy. Theo giám khảo, Qwen2.5-7B cho câu trả lời đúng hơn Qwen2.5-3B (p = 0,0013); chênh lệch với Llama-3.1-8B chưa đạt ý nghĩa thống kê (p = 0,076).
+Đóng góp của truy xuất và mô-đun luật lặp lại trên cả ba mô hình: dữ kiện then chốt ở L5 đạt 60–64% với cả ba, dù ở L0 chênh nhau nhiều (9,5% đến 34,9%). Đóng góp của bộ đánh giá truy xuất thì phụ thuộc mô hình. Với Qwen2.5-3B, bước này trả đầu ra không đúng định dạng ở 110/115 câu nên trên thực tế không chạy. Theo giám khảo, Qwen2.5-7B cho câu trả lời đúng hơn Qwen2.5-3B (p = 0,0013); chênh lệch với Llama-3.1-8B chưa đạt ý nghĩa thống kê (p = 0,076).
 
-**RQ3. Tinh chỉnh để dùng tài liệu có cải thiện câu trả lời?** Có, trong kiến trúc đầy đủ:
+### 7.2.3 RQ3: Tinh chỉnh để dùng tài liệu có cải thiện câu trả lời
+
+Có, khi đặt trong kiến trúc đầy đủ:
 
 - Bản tinh chỉnh (L7-ft) được chấm 3,51 so với 3,25 của mô hình nền (hơn 36, bằng 62, kém 17 câu; p = 0,013, sau hiệu chỉnh Holm 0,025).
 - Tỉ lệ câu có nội dung bịa giảm từ 43% xuống 25%, tỉ lệ trích dẫn ảo giảm từ 12,2% xuống 4,3%.
@@ -40,55 +44,53 @@ Bộ đánh giá truy xuất tăng recall 7,0 điểm % (p = 0,056) và giảm t
 
 ## 7.3 Bài học rút ra
 
-- **Dữ liệu đánh giá quyết định kết luận.** Bộ 1.500 cặp hỏi–đáp sinh tự động ở giai đoạn đầu cho điểm BLEU cao vì tập kiểm tra trùng tập huấn luyện. Chỉ khi chuyển sang câu hỏi thật, tách tập có kiểm tra gần trùng và khóa tập kiểm tra, các kết quả mới phân biệt được thành phần nào thực sự có ích.
-- **Cách dựng dữ liệu tinh chỉnh quan trọng hơn việc có tinh chỉnh hay không.** Tinh chỉnh bằng cặp hỏi–đáp không kèm tài liệu làm mô hình kém hơn mô hình nền khi có RAG (−12,4 điểm % dữ kiện then chốt). Tinh chỉnh trên mẫu có ngữ cảnh truy xuất thì cải thiện câu trả lời. Tỉ lệ mẫu từ chối trong dữ liệu cũng ảnh hưởng mạnh: giới hạn 30% làm mô hình từ chối nhầm 45,9% trên tập phát triển; với giới hạn 15%, tỉ lệ từ chối nhầm trên tập kiểm tra vẫn gấp hơn hai lần mô hình nền (22,2% so với 9,1%).
-- **Phần tính toán nên giao cho luật.** Ở 40 câu tính toán, cả bốn hệ thống L7 được giám khảo chấm (ba mô hình nền và bản tinh chỉnh) đều đạt điểm độ chính xác 4,45–4,80/5. Khác biệt giữa các hệ thống nằm ở câu tra cứu và thủ tục.
-- **Phần lớn lỗi còn lại nằm ở bước sinh.** Mô hình nền truy xuất trúng đoạn chuẩn ở 54/65 câu tra cứu và thủ tục nhưng chỉ 12 câu đạt điểm độ chính xác từ 4 trở lên.
-- **Lỗi trích xuất bảng khó thấy.** Ba bảng bị trích sai chỉ được phát hiện khi đối chiếu đáp án với PDF gốc. Đánh giá tự động không phát hiện được lỗi nằm trong chính kho văn bản.
+- Dữ liệu đánh giá quyết định độ tin cậy của kết luận. Bộ 1.500 cặp hỏi–đáp sinh tự động ở giai đoạn đầu cho điểm BLEU cao vì tập kiểm tra trùng tập huấn luyện. Chỉ khi chuyển sang câu hỏi thật, tách tập có kiểm tra gần trùng và khóa tập kiểm tra, các kết quả mới phân biệt được thành phần nào thực sự có ích.
+- Cách dựng dữ liệu tinh chỉnh quan trọng hơn bản thân việc có tinh chỉnh hay không. Tinh chỉnh bằng cặp hỏi–đáp không kèm tài liệu làm mô hình kém hơn mô hình nền khi có RAG (−12,4 điểm % dữ kiện then chốt), trong khi tinh chỉnh trên mẫu có ngữ cảnh truy xuất cải thiện chất lượng câu trả lời. Tỉ lệ mẫu từ chối trong dữ liệu cũng ảnh hưởng mạnh: giới hạn 30% làm mô hình từ chối nhầm 45,9% trên tập phát triển; với giới hạn 15%, tỉ lệ từ chối nhầm trên tập kiểm tra vẫn gấp hơn hai lần mô hình nền (22,2% so với 9,1%).
+- Phần tính toán nên giao cho mô-đun luật thay vì để mô hình ngôn ngữ tự suy luận. Ở 40 câu tính toán, cả bốn hệ thống L7 được giám khảo chấm (ba mô hình nền và bản tinh chỉnh) đều đạt điểm độ chính xác 4,45–4,80/5; khác biệt giữa các hệ thống chủ yếu nằm ở câu tra cứu và thủ tục.
+- Phần lớn lỗi còn lại nằm ở bước sinh câu trả lời. Mô hình nền truy xuất trúng đoạn chuẩn ở 54/65 câu tra cứu và thủ tục nhưng chỉ 12 câu đạt điểm độ chính xác từ 4 trở lên.
+- Lỗi trích xuất bảng rất khó phát hiện bằng độ đo tự động. Ba bảng bị trích sai chỉ được phát hiện khi đối chiếu đáp án với PDF gốc, bởi đánh giá tự động không nhận ra sai sót nằm ngay trong kho văn bản.
 
 ## 7.4 Hạn chế
 
-**Về kết quả.** Điểm độ chính xác trên câu hỏi thật còn thấp (2,83/5 với hệ thống tốt nhất; 25% câu đạt từ 4 trở lên). Bản tinh chỉnh từ chối nhầm nhiều hơn mô hình nền. Bước tự kiểm chứng không cải thiện kết quả vì dựa trên cùng ngữ cảnh đã truy xuất.
+### 7.4.1 Về kết quả
 
-**Về dữ liệu.**
+Điểm độ chính xác trên câu hỏi thật còn thấp (2,83/5 với hệ thống tốt nhất; 25% câu đạt từ 4 trở lên). Bản tinh chỉnh từ chối nhầm nhiều hơn mô hình nền, còn bước tự kiểm chứng không cải thiện kết quả vì dựa trên cùng ngữ cảnh đã truy xuất.
+
+### 7.4.2 Về dữ liệu
 
 - 60 trang scan bị loại vì độ tin cậy nhận dạng thấp, phần lớn thuộc quy định hoàn học phí.
-- Các bảng ngoài ba bảng đã sửa chưa được rà soát.
-- Câu hỏi chỉ đến từ Diễn đàn sinh viên TDTU.
-- Câu tính toán chủ yếu là câu soạn riêng.
+- Các bảng ngoài ba bảng đã sửa chưa được rà soát có hệ thống.
+- Câu hỏi chỉ đến từ Diễn đàn sinh viên TDTU, còn câu tính toán chủ yếu là câu soạn riêng.
 - Đáp án tham chiếu của câu hỏi thật và dữ liệu tinh chỉnh được soạn nháp bằng mô hình ngôn ngữ. Với tập kiểm thử độc lập, nhóm đã duyệt 36/75 câu (26 câu bị rà soát sửa và 10 câu lấy ngẫu nhiên), ghi nhận 34/36 đạt, 1 sai và 1 chưa chắc chắn; 39 câu còn lại và dữ liệu tinh chỉnh chưa được người duyệt trực tiếp.
 
-**Về đánh giá.**
+### 7.4.3 Về đánh giá
 
-- Tập kiểm tra có 115 câu, nên khoảng tin cậy rộng (khoảng ±9 điểm % với độ đo tự động).
-- Mỗi cấu hình chỉ chạy một lần.
+- Tập kiểm tra có 115 câu, nên khoảng tin cậy rộng (khoảng ±9 điểm % với độ đo tự động), và mỗi cấu hình chỉ chạy một lần.
 - Trên tập kiểm thử độc lập, chất lượng nội dung chính được chấm bằng LLM-as-a-Judge. Độ đồng thuận giữa giám khảo và người chấm đã đo trên 50 câu tập thăm dò v2 (κ = 0,96 / 0,86 / 0,97) và độ ổn định chấm lặp trên tập kiểm thử độc lập đạt κ = 0,96 / 0,92 / 0,94; tuy nhiên chưa hoàn tất lượt chấm của hai người chấm độc lập trên tập kiểm thử v3 (gói chấm mù 40 câu và công cụ tính Cohen's κ đã được chuẩn bị sẵn trong `scripts/prepare_human_kappa_v3.py` và `scripts/compute_human_kappa_v3.py`).
-- Kết quả chỉ trên văn bản của một trường.
+- Thực nghiệm mới tiến hành trên văn bản quy chế của một trường đại học.
 
-**Về ứng dụng.**
+### 7.4.4 Về ứng dụng
 
-- Mô hình 7B cần GPU từ khoảng 5 GB nên bản demo dựa vào Colab.
-- Ứng dụng chưa có xác thực người dùng.
-- Ứng dụng chưa có chức năng quản trị kho văn bản.
-- Chưa có đợt cho sinh viên dùng thử.
+- Mô hình 7B cần GPU từ khoảng 5 GB bộ nhớ nên bản demo vẫn phụ thuộc vào Google Colab.
+- Ứng dụng chưa có xác thực người dùng, chưa có chức năng quản trị kho văn bản và chưa tổ chức đợt cho sinh viên dùng thử.
 
 ## 7.5 Hướng phát triển
 
-Mỗi hướng dưới đây ứng với một hạn chế đã nêu.
+Mỗi hướng dưới đây tương ứng trực tiếp với một hạn chế đã nêu ở mục 7.4:
 
-1. **Giảm từ chối nhầm của bản tinh chỉnh.** Dữ liệu tinh chỉnh hiện có 291 mẫu trả lời một phần, mỗi mẫu kết thúc bằng ý "quy chế hiện có không nêu…". Mô hình có thể đã học nêu ý này cả khi tài liệu trả lời đủ. Hướng xử lý: rà lại các mẫu một phần (có thật là tài liệu chỉ trả lời được một phần không), giảm tỉ lệ mẫu từ chối dưới 15%, và đo trên tập phát triển với nhiều mức để chọn mức phù hợp.
-2. **Kiểm chứng dựa trên nguồn độc lập.** Thay bước tự kiểm chứng hiện tại bằng kiểm chứng từng khẳng định: tách câu trả lời thành các khẳng định, truy xuất lại căn cứ cho từng khẳng định, theo hướng của Chain-of-Verification (Dhuliawala và cs., 2023). Như vậy bước kiểm chứng không phụ thuộc vào cùng ngữ cảnh đã dùng để sinh.
-3. **Xử lý bảng.** Rà soát có hệ thống các bảng trong kho, dùng công cụ nhận dạng bảng hoặc mô hình thị giác cho trang scan, và nhận dạng lại các trang bị loại của quy định hoàn học phí với độ phân giải cao hơn.
-4. **Mở rộng mô-đun luật.** Thêm loại phép tính cho học bổng (điều kiện kết hợp điểm học tập, điểm rèn luyện và kỷ luật) và chuẩn đầu ra ngoại ngữ (quy đổi chứng chỉ). Bỏ yêu cầu đủ điểm trung bình tích lũy khi không điều kiện hạ mức xếp loại nào thỏa.
-5. **Đánh giá rộng hơn.**
-   - Thêm người chấm để tính độ đồng thuận giữa người chấm trên tập kiểm tra.
-   - Chạy mỗi cấu hình nhiều lần để đo độ dao động.
-   - Kiểm tra truy xuất lai trên một bộ dữ liệu pháp luật tiếng Việt (ví dụ ALQAC) để xem kết quả có giữ được ngoài văn bản của trường.
-6. **Triển khai thử.**
+1. Giảm từ chối nhầm của bản tinh chỉnh: dữ liệu tinh chỉnh hiện có 291 mẫu trả lời một phần, mỗi mẫu kết thúc bằng ý "quy chế hiện có không nêu…", khiến mô hình có thể học nêu ý này cả khi tài liệu trả lời đủ. Hướng xử lý là rà soát lại nhóm mẫu một phần, thử nghiệm giảm tỉ lệ mẫu từ chối dưới 15% và chọn ngưỡng phù hợp trên tập phát triển.
+2. Kiểm chứng dựa trên nguồn độc lập: thay bước tự kiểm chứng hiện tại bằng kiểm chứng từng khẳng định (tách câu trả lời thành các khẳng định rồi truy xuất lại căn cứ độc lập cho từng khẳng định, theo hướng Chain-of-Verification của Dhuliawala và cs., 2023) để không phụ thuộc vào cùng ngữ cảnh đã dùng lúc sinh.
+3. Nâng cao chất lượng xử lý bảng: rà soát có hệ thống các bảng trong kho, áp dụng công cụ nhận dạng bảng hoặc mô hình thị giác cho trang scan, và nhận dạng lại các trang bị loại của quy định hoàn học phí với độ phân giải cao hơn.
+4. Mở rộng mô-đun luật: bổ sung loại phép tính cho học bổng (kết hợp điểm học tập, điểm rèn luyện và kỷ luật) và chuẩn đầu ra ngoại ngữ (quy đổi chứng chỉ), đồng thời bỏ yêu cầu bắt buộc nhập điểm trung bình tích lũy khi không điều kiện hạ mức xếp loại nào thỏa.
+5. Mở rộng quy mô đánh giá theo ba hướng:
+   - Thêm người chấm độc lập để tính độ đồng thuận giữa người chấm trên tập kiểm thử v3.
+   - Chạy lặp mỗi cấu hình nhiều lần để đo độ dao động.
+   - Đánh giá truy xuất lai trên một bộ dữ liệu pháp luật tiếng Việt công khai (như ALQAC) để kiểm tra khả năng tổng quát hóa ngoài phạm vi văn bản của trường.
+6. Chuẩn bị triển khai thử nghiệm thực tế:
    - Thêm đăng nhập bằng tài khoản sinh viên và giới hạn số lượt gọi.
-   - Ẩn danh hóa câu hỏi trước khi lưu.
-   - Cho một nhóm sinh viên dùng thử để đo mức hài lòng và thu câu hỏi mới cho tập kiểm tra sau.
-7. **Cập nhật quy chế.** Xây dựng chức năng quản trị để thêm, thay văn bản và dựng lại kho. Gắn ngày hiệu lực vào siêu dữ liệu của đoạn để hệ thống ưu tiên văn bản mới và báo khi trích văn bản đã bị sửa đổi.
+   - Ẩn danh hóa tự động câu hỏi trước khi lưu nhật ký.
+   - Tổ chức đợt dùng thử cho một nhóm sinh viên nhằm đo mức độ hài lòng và thu thập câu hỏi mới cho tập kiểm thử kế tiếp.
+7. Bổ sung cơ chế cập nhật quy chế: xây dựng chức năng quản trị để thêm, thay văn bản và dựng lại kho chỉ mục, đồng thời gắn ngày hiệu lực vào siêu dữ liệu của từng đoạn để hệ thống ưu tiên văn bản mới và cảnh báo khi trích dẫn văn bản đã sửa đổi.
 
 ## 7.6 Kết luận
 

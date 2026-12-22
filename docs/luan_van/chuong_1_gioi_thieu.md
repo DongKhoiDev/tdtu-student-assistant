@@ -22,13 +22,11 @@ Mô hình ngôn ngữ lớn trả lời được câu hỏi bằng tiếng Việ
 
 ## 1.2 Vấn đề
 
-Áp RAG vào quy chế của trường gặp ba khó khăn mà một hệ thống RAG cơ bản (truy xuất vài đoạn rồi sinh câu trả lời) chưa giải quyết.
+Áp RAG vào quy chế của trường gặp ba khó khăn mà một hệ thống RAG cơ bản (truy xuất vài đoạn rồi sinh câu trả lời) chưa giải quyết:
 
-**Câu hỏi cần tính toán.** Mô hình ngôn ngữ có thể đọc đúng ngưỡng trong văn bản nhưng tính sai tỉ lệ, so sánh sai chiều hoặc quên một điều kiện phụ. Với câu hỏi về cảnh báo học vụ hay hạ mức xếp loại tốt nghiệp, một phép tính sai dẫn đến kết luận sai cho chính sinh viên hỏi.
-
-**Truy xuất trên văn bản quy chế.** Sinh viên hỏi bằng từ ngữ đời thường ("bị đuổi học", "rớt môn"), còn văn bản dùng thuật ngữ ("buộc thôi học", "học lại"). Nhiều văn bản có điều kiện gần giống nhau nhưng áp dụng cho việc khác: điều kiện về kỷ luật có ở cả quy định thư khen, học bổng và xét tốt nghiệp. Đoạn đúng có thể không nằm trong vài đoạn đầu, và đoạn cùng chủ đề nhưng sai việc có thể làm mô hình lấy nhầm điều kiện.
-
-**Mô hình không trung thành với tài liệu.** Ngay cả khi tài liệu đúng đã được đưa vào, mô hình vẫn có thể thêm chi tiết từ hiểu biết chung, hoặc nêu một Điều không có trong tài liệu. Ở thực nghiệm của đồ án, với mô hình chưa tinh chỉnh, giám khảo đánh dấu nội dung bịa ở 33/54 câu tra cứu đã truy xuất trúng đoạn chuẩn (Chương 5, mục 5.8.1).
+- Về câu hỏi cần tính toán, mô hình ngôn ngữ có thể đọc đúng ngưỡng trong văn bản nhưng tính sai tỉ lệ, so sánh sai chiều hoặc quên một điều kiện phụ. Với câu hỏi về cảnh báo học vụ hay hạ mức xếp loại tốt nghiệp, một phép tính sai dẫn đến kết luận sai cho chính sinh viên hỏi.
+- Về truy xuất trên văn bản quy chế, sinh viên thường hỏi bằng từ ngữ đời thường ("bị đuổi học", "rớt môn"), còn văn bản dùng thuật ngữ ("buộc thôi học", "học lại"). Nhiều văn bản có điều kiện gần giống nhau nhưng áp dụng cho việc khác: điều kiện về kỷ luật có ở cả quy định thư khen, học bổng và xét tốt nghiệp. Đoạn đúng có thể không nằm trong vài đoạn đầu, và đoạn cùng chủ đề nhưng sai việc có thể làm mô hình lấy nhầm điều kiện.
+- Về độ trung thành với tài liệu, ngay cả khi tài liệu đúng đã được đưa vào, mô hình vẫn có thể thêm chi tiết từ hiểu biết chung hoặc nêu một Điều không có trong tài liệu. Ở thực nghiệm của đồ án, với mô hình chưa tinh chỉnh, giám khảo đánh dấu nội dung bịa ở 33/54 câu tra cứu đã truy xuất trúng đoạn chuẩn (Chương 5, mục 5.8.1).
 
 Ngoài ba khó khăn kỹ thuật, còn một khó khăn về đánh giá: chưa có bộ dữ liệu công khai nào về quy chế của trường. Đánh giá trên câu hỏi do người làm đồ án tự đặt dễ cho kết quả cao hơn thực tế, vì câu tự đặt thường dùng đúng thuật ngữ và hỏi từng ý một. Bộ dữ liệu sinh tự động mà đồ án dùng ở giai đoạn đầu cũng có lỗi này (Chương 3, mục 3.8).
 
@@ -68,14 +66,14 @@ Luận điểm được kiểm tra qua ba câu hỏi nghiên cứu:
 5. **Đánh giá.** Ablation study 8 cấu hình trên ba mô hình nền và so sánh bản tinh chỉnh với mô hình nền, chạy một lần trên tập kiểm thử độc lập, có khoảng tin cậy bootstrap, kiểm định cặp và hiệu chỉnh Holm (Chương 5).
 6. **Ứng dụng web** hiển thị câu trả lời kèm nguồn, các bước xử lý và mở văn bản gốc tại đúng trang được trích (Chương 6).
 
-**Tóm tắt kết quả.** Trên tập kiểm thử độc lập:
+Trên tập kiểm thử độc lập, các kết quả chính đạt được gồm:
 
 - Từ chỉ dùng mô hình ngôn ngữ (L0) đến kiến trúc đầy đủ (L7), độ chính xác dữ kiện then chốt tăng từ 34,9% lên 60,8%. Mô-đun suy luận dựa trên luật đóng góp mức tăng lớn nhất (+15,5 điểm %, p = 0,002).
 - Truy xuất lai và xếp hạng lại tăng recall theo đoạn chuẩn từ 49,6% lên 74,8%.
 - Bản tinh chỉnh được giám khảo chấm đúng hơn mô hình nền (3,51 so với 3,25 trên thang 5; p = 0,013), và tỉ lệ câu có nội dung bịa giảm từ 43% xuống 25%. Đổi lại, tỉ lệ từ chối nhầm tăng từ 9,1% lên 22,2%.
 - Trên 75 câu hỏi thật, điểm độ chính xác của hệ thống tốt nhất là 2,83/5. Hệ thống hiện phù hợp làm công cụ tra cứu có trích dẫn để người dùng kiểm tra lại, chưa thay được cán bộ tư vấn.
 
-**Mã nguồn và khả năng tái lập.** Toàn bộ mã nguồn hệ thống, kho 953 đoạn quy chế đã xử lý, bộ 40 câu tính toán, các kịch bản đánh giá và bảng số liệu tổng hợp được công bố tại `https://github.com/DongKhoiDev/tdtu-student-assistant`; trọng số tinh chỉnh LoRA công bố tại `https://huggingface.co/decoyy/qwen2.5-7b-tdtu-lora`. Riêng nội dung câu hỏi thật thu từ diễn đàn không đưa lên kho công khai để bảo vệ quyền riêng tư sinh viên, nhưng tập kiểm thử độc lập được xác thực tính toàn vẹn bằng mã băm SHA-256 (`b8c67762feeb403e`).
+Về mã nguồn và khả năng tái lập, toàn bộ mã nguồn hệ thống, kho 953 đoạn quy chế đã xử lý, bộ 40 câu tính toán, các kịch bản đánh giá và bảng số liệu tổng hợp được công bố tại `https://github.com/DongKhoiDev/tdtu-student-assistant`; trọng số tinh chỉnh LoRA công bố tại `https://huggingface.co/decoyy/qwen2.5-7b-tdtu-lora`. Riêng nội dung câu hỏi thật thu từ diễn đàn không đưa lên kho công khai để bảo vệ quyền riêng tư sinh viên, nhưng tập kiểm thử độc lập được xác thực tính toàn vẹn bằng mã băm SHA-256 (`b8c67762feeb403e`).
 
 ## 1.6 Cấu trúc luận văn
 

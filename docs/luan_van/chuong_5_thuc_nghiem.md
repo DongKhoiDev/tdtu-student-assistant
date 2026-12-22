@@ -188,17 +188,17 @@ Vì có nhiều so sánh, chương này báo cáo thêm kết quả sau hiệu c
 
 Sau hiệu chỉnh Holm (tính từ trị số p chưa làm tròn trên 21 so sánh của bảng), năm so sánh còn có ý nghĩa ở mức 0,05: recall và trích dẫn ở bước L0 → L1 (p hiệu chỉnh < 0,001), recall (p hiệu chỉnh = 0,015) và trích dẫn (p hiệu chỉnh = 0,029) ở bước L1 → L2, và dữ kiện then chốt ở bước L3 → L4 (p hiệu chỉnh = 0,034). Ba so sánh có p chưa hiệu chỉnh dưới 0,05 nhưng không qua hiệu chỉnh: dữ kiện then chốt ở L0 → L1 (p hiệu chỉnh = 0,090), recall (p hiệu chỉnh = 0,210) và trích dẫn (p hiệu chỉnh = 0,230) ở L2 → L3.
 
-Từ hai bảng trên có thể rút ra các nhận xét sau.
+Từ hai bảng trên có thể rút ra năm nhận xét chính.
 
-**Truy xuất quyết định việc có căn cứ.** Không truy xuất (L0), mô hình không trích được Điều nào đúng. Thêm truy xuất dày, recall theo đoạn chuẩn đạt 49,6% và dữ kiện then chốt tăng 14,7 điểm %. Truy xuất lai và xếp hạng lại tiếp tục nâng recall lên 64,3% rồi 74,8%, độ chính xác trích dẫn lên 51,4% rồi 59,6%. Hai bước này không làm tăng dữ kiện then chốt: tìm đúng đoạn hơn chưa kéo theo trả lời đúng số hơn.
+Thứ nhất, bước truy xuất quyết định việc câu trả lời có căn cứ văn bản hay không. Khi không truy xuất (L0), mô hình không trích được Điều nào đúng. Thêm truy xuất dày, recall theo đoạn chuẩn đạt 49,6% và dữ kiện then chốt tăng 14,7 điểm %. Truy xuất lai và xếp hạng lại tiếp tục nâng recall lên 64,3% rồi 74,8%, độ chính xác trích dẫn lên 51,4% rồi 59,6%. Tuy nhiên, hai bước này không làm tăng dữ kiện then chốt: tìm đúng đoạn hơn chưa kéo theo trả lời đúng số hơn.
 
-**Mô-đun luật là bước tăng dữ kiện then chốt nhiều nhất.** Bước L3 → L4 tăng 15,5 điểm % (p = 0,002). Mức tăng nằm ở nhóm câu tính toán: độ chính xác dữ kiện then chốt của nhóm này tăng từ 54,3% lên 88,6%, trong khi nhóm tra cứu gần như không đổi (38,2% và 38,7%). Điều này phù hợp với thiết kế: mô-đun luật chỉ kích hoạt khi câu hỏi cần tính toán.
+Thứ hai, mô-đun luật là bước tăng dữ kiện then chốt nhiều nhất. Bước L3 → L4 tăng 15,5 điểm % (p = 0,002), tập trung ở nhóm câu tính toán: độ chính xác dữ kiện then chốt của nhóm này tăng từ 54,3% lên 88,6%, trong khi nhóm tra cứu gần như không đổi (38,2% và 38,7%). Kết quả này phù hợp với thiết kế vì mô-đun luật chỉ kích hoạt khi câu hỏi cần tính toán.
 
-**Kiểm chứng kết luận bằng luật không đổi kết quả đo.** Bước L4 → L5 có hiệu gần 0 ở cả ba độ đo. Bước này chỉ can thiệp khi câu trả lời của mô hình mâu thuẫn với kết quả của mô-đun luật, và trường hợp đó hiếm trong tập kiểm tra.
+Thứ ba, bước kiểm chứng kết luận bằng luật không làm thay đổi đáng kể kết quả đo. Bước L4 → L5 có hiệu gần 0 ở cả ba độ đo, do bước này chỉ can thiệp khi câu trả lời của mô hình mâu thuẫn với kết quả của mô-đun luật và trường hợp đó hiếm gặp trong tập kiểm tra.
 
-**Bộ đánh giá truy xuất tăng recall và giảm từ chối nhầm, chưa đạt ý nghĩa thống kê.** Bước L5 → L6 tăng recall theo đoạn chuẩn 7,0 điểm % (p = 0,056, khoảng tin cậy chạm 0) và giảm tỉ lệ từ chối nhầm từ 16,2% xuống 8,1%. Recall tăng vì bộ đánh giá nhận 15 đoạn ứng viên rồi chọn lại tối đa 5 đoạn, thay cho việc lấy thẳng 5 đoạn đầu theo thứ hạng. Đổi lại, độ trễ trung vị tăng từ 3,2 lên 4,5 giây.
+Thứ tư, bộ đánh giá truy xuất giúp tăng recall và giảm từ chối nhầm nhưng chưa đạt ý nghĩa thống kê. Bước L5 → L6 tăng recall theo đoạn chuẩn 7,0 điểm % (p = 0,056, khoảng tin cậy chạm 0) và giảm tỉ lệ từ chối nhầm từ 16,2% xuống 8,1%. Recall tăng vì bộ đánh giá nhận 15 đoạn ứng viên rồi chọn lại tối đa 5 đoạn, thay cho việc lấy thẳng 5 đoạn đầu theo thứ hạng; đổi lại, độ trễ trung vị tăng từ 3,2 lên 4,5 giây.
 
-**Tự kiểm chứng không cải thiện kết quả.** Bước L6 → L7 có hiệu trong khoảng ±1 điểm % ở mọi độ đo, trong khi độ trễ p90 tăng từ 6,4 lên 8,8 giây. Mục 5.8 phân tích nguyên nhân.
+Thứ năm, bước tự kiểm chứng không cải thiện kết quả đo. Bước L6 → L7 có hiệu trong khoảng ±1 điểm % ở mọi độ đo, trong khi độ trễ p90 tăng từ 6,4 lên 8,8 giây. Mục 5.8 phân tích nguyên nhân của hiện tượng này.
 
 **Bảng 5.9.** Quyết định của bộ đánh giá truy xuất trên 115 câu (Qwen2.5-7B)
 
@@ -240,11 +240,11 @@ Bộ đánh giá xếp gần 90% số câu vào mức "chưa chắc chắn" và 
 | Qwen2.5-7B → Qwen2.5-3B | 16 / 58 / 41 | −0,36 [−0,55; −0,17] | 0,0013 |
 | Qwen2.5-7B → Llama-3.1-8B | 20 / 61 / 34 | −0,27 [−0,49; −0,05] | 0,0759 |
 
-**Mức tăng từ L0 lên L5 lặp lại ở cả ba mô hình.** Dữ kiện then chốt tăng từ 34,9% lên 61,6% (Qwen2.5-7B), từ 9,5% lên 63,9% (Qwen2.5-3B) và từ 14,1% lên 60,3% (Llama-3.1-8B). Ở L5, ba mô hình cho các độ đo tự động gần nhau. Phần đóng góp của truy xuất và mô-đun luật vì vậy không phụ thuộc vào một mô hình nền cụ thể.
+Mức tăng từ L0 lên L5 lặp lại ở cả ba mô hình. Dữ kiện then chốt tăng từ 34,9% lên 61,6% (Qwen2.5-7B), từ 9,5% lên 63,9% (Qwen2.5-3B) và từ 14,1% lên 60,3% (Llama-3.1-8B). Ở L5, ba mô hình cho các độ đo tự động gần nhau, cho thấy đóng góp của truy xuất và mô-đun luật không phụ thuộc vào một mô hình nền cụ thể.
 
-**Mức tăng từ L5 lên L7 không lặp lại.** Recall theo đoạn chuẩn tăng ở Qwen2.5-7B và Llama-3.1-8B (lên 80,0% và 80,9%) nhưng gần như không đổi ở Qwen2.5-3B (74,8%). Dữ kiện then chốt giảm ở cả ba mô hình, từ 0,8 điểm % (Qwen2.5-7B) đến 6,0 điểm % (Qwen2.5-3B).
+Ngược lại, mức tăng từ L5 lên L7 không lặp lại đồng đều. Recall theo đoạn chuẩn tăng ở Qwen2.5-7B và Llama-3.1-8B (lên 80,0% và 80,9%) nhưng gần như không đổi ở Qwen2.5-3B (74,8%). Dữ kiện then chốt giảm nhẹ ở cả ba mô hình, từ 0,8 điểm % (Qwen2.5-7B) đến 6,0 điểm % (Qwen2.5-3B).
 
-**Bộ đánh giá truy xuất cần mô hình theo được định dạng đầu ra.** Bảng 5.13 cho thấy Qwen2.5-3B trả JSON không hợp lệ ở 110/115 câu. Khi đó hệ thống giữ các đoạn theo thứ hạng của bước xếp hạng lại, nên bước đánh giá truy xuất trên thực tế không chạy. Llama-3.1-8B theo được định dạng nhưng xếp 59 câu vào mức "đủ căn cứ", nhiều hơn hẳn Qwen2.5-7B (9 câu).
+Nguyên nhân là bộ đánh giá truy xuất đòi hỏi mô hình tuân thủ được định dạng đầu ra. Bảng 5.13 cho thấy Qwen2.5-3B trả JSON không hợp lệ ở 110/115 câu; khi đó hệ thống giữ các đoạn theo thứ hạng của bước xếp hạng lại nên bước đánh giá truy xuất trên thực tế không chạy. Llama-3.1-8B tuân thủ được định dạng nhưng xếp 59 câu vào mức "đủ căn cứ", nhiều hơn hẳn Qwen2.5-7B (9 câu).
 
 **Bảng 5.13.** Hành vi của bộ đánh giá truy xuất và bước tự kiểm chứng ở L7 theo mô hình nền
 
@@ -254,7 +254,7 @@ Bộ đánh giá xếp gần 90% số câu vào mức "chưa chắc chắn" và 
 | Qwen2.5-3B | 3 | 2 | 0 | 110 | 69,1% |
 | Llama-3.1-8B | 59 | 52 | 0 | 4 | 62,5% |
 
-**Theo giám khảo, Qwen2.5-7B cho câu trả lời đúng hơn.** Qwen2.5-3B thấp hơn 0,36 điểm (p = 0,0013). Llama-3.1-8B thấp hơn 0,27 điểm; khoảng tin cậy bootstrap không chứa 0 nhưng kiểm định dấu cho p = 0,076, nên chưa kết luận được ở mức 0,05. Sau hiệu chỉnh Holm trên ba so sánh cặp bằng điểm giám khảo của chương (hai so sánh ở bảng này và so sánh ở mục 5.7), so sánh với Qwen2.5-3B vẫn có ý nghĩa (p hiệu chỉnh = 0,004).
+Theo điểm chấm của giám khảo, Qwen2.5-7B cho câu trả lời đúng hơn hai mô hình còn lại. Qwen2.5-3B thấp hơn 0,36 điểm (p = 0,0013). Llama-3.1-8B thấp hơn 0,27 điểm; khoảng tin cậy bootstrap không chứa 0 nhưng kiểm định dấu cho p = 0,076, nên chưa kết luận được ở mức 0,05. Sau hiệu chỉnh Holm trên ba so sánh cặp bằng điểm giám khảo của chương (hai so sánh ở bảng này và so sánh ở mục 5.7), so sánh với Qwen2.5-3B vẫn có ý nghĩa (p hiệu chỉnh = 0,004).
 
 Trả lời RQ2: đóng góp của truy xuất và mô-đun luật giữ được khi đổi mô hình nền. Đóng góp của bộ đánh giá truy xuất thì phụ thuộc mô hình. Trong ba mô hình đã thử, Qwen2.5-7B phù hợp nhất với kiến trúc đề xuất.
 
@@ -285,15 +285,15 @@ Trả lời RQ2: đóng góp của truy xuất và mô-đun luật giữ đượ
 ![Hình 5.2: So sánh điểm LLM-as-a-Judge ở cấu hình L7 và sự đánh đổi khi tinh chỉnh RAFT](figures/hinh_5_2.png)
 *Hình 5.2: (a) Điểm trung bình ba tiêu chí của LLM-as-a-Judge ở cấu hình L7 cho bốn hệ thống trên 115 câu (kèm khoảng tin cậy 95% bootstrap); (b) Sự đánh đổi khi tinh chỉnh RAFT giữa giảm nội dung bịa, giảm trích dẫn ảo và tăng tỉ lệ từ chối nhầm (L7 so với L7-ft).*
 
-**Bản tinh chỉnh được chấm đúng hơn và ít nội dung bịa hơn.** Trên 115 câu, L7-ft hơn L7 ở 36 câu, bằng ở 62 câu, kém ở 17 câu. Hiệu trung bình của điểm độ chính xác là +0,26 (khoảng tin cậy 95%: [0,08; 0,44]; kiểm định dấu p = 0,0127; p sau hiệu chỉnh Holm = 0,025). Tỉ lệ câu có nội dung bịa giảm từ 43% xuống 25%. Tỉ lệ trích dẫn ảo theo độ đo tự động giảm từ 12,2% xuống 4,3%.
+Kết quả cho thấy bản tinh chỉnh được giám khảo chấm đúng hơn và ít nội dung bịa hơn mô hình nền. Trên 115 câu, L7-ft hơn L7 ở 36 câu, bằng ở 62 câu và kém ở 17 câu; hiệu trung bình của điểm độ chính xác là +0,26 (khoảng tin cậy 95%: [0,08; 0,44]; kiểm định dấu p = 0,0127; p sau hiệu chỉnh Holm = 0,025). Tỉ lệ câu có nội dung bịa giảm từ 43% xuống 25%, và tỉ lệ trích dẫn ảo theo độ đo tự động giảm từ 12,2% xuống 4,3%.
 
-**Khác biệt nằm ở câu hỏi thật.** Ở 40 câu tính toán, hai hệ thống đều đạt điểm độ chính xác khoảng 4,8 vì kết quả do mô-đun luật tính. Ở 75 câu hỏi thật, điểm độ trung thực tăng từ 2,63 lên 3,53 và tỉ lệ câu có nội dung bịa giảm từ 61% xuống 32%.
+Sự khác biệt tập trung ở nhóm câu hỏi thật. Trên 40 câu tính toán, hai hệ thống đều đạt điểm độ chính xác khoảng 4,8 vì kết quả do mô-đun luật tính. Trên 75 câu hỏi thật, điểm độ trung thực tăng từ 2,63 lên 3,53 và tỉ lệ câu có nội dung bịa giảm từ 61% xuống 32%.
 
-**Đổi lại, bản tinh chỉnh từ chối nhầm nhiều hơn.** Tỉ lệ từ chối nhầm tăng từ 9,1% lên 22,2%. Mức tăng tập trung ở câu thủ tục (từ 18,8% lên 62,5%) và câu tra cứu (từ 15,4% lên 25,6%). Mục 5.8 xem kỹ các câu này.
+Đổi lại, bản tinh chỉnh có tỉ lệ từ chối nhầm cao hơn, tăng từ 9,1% lên 22,2%. Mức tăng tập trung ở câu thủ tục (từ 18,8% lên 62,5%) và câu tra cứu (từ 15,4% lên 25,6%), sẽ được phân tích kỹ hơn ở mục 5.8.
 
-**Tinh chỉnh không làm mô hình ghi nhớ đáp án.** Khi không có truy xuất, bản tinh chỉnh đạt 12,9% dữ kiện then chốt, thấp hơn mô hình nền (34,9%). Nếu tinh chỉnh nạp kiến thức quy chế vào tham số mô hình thì L0-ft phải cao hơn L0. Kết quả ngược lại cho thấy mô hình học cách dựa vào tài liệu được đưa vào, và khi không có tài liệu thì trả lời dè dặt hơn.
+Đồng thời, kết quả ở L0-ft cho thấy quá trình tinh chỉnh không làm mô hình ghi nhớ đáp án vào tham số. Khi không có truy xuất, bản tinh chỉnh chỉ đạt 12,9% dữ kiện then chốt, thấp hơn mô hình nền (34,9%). Nếu tinh chỉnh nạp kiến thức quy chế vào tham số mô hình thì L0-ft phải cao hơn L0; kết quả ngược lại khẳng định mô hình học cách dựa vào tài liệu được đưa vào và trả lời dè dặt hơn khi thiếu tài liệu.
 
-**Bản tinh chỉnh cần kiến trúc đầy đủ.** Ở cấu hình L5, bản tinh chỉnh không hơn mô hình nền về dữ kiện then chốt (−1,8 điểm %, p = 0,607) và trích dẫn đúng (−5,3 điểm %, p = 0,119). Ở L7, kiểm định bootstrap ghép cặp giữa L7 và L7-ft cho thấy dữ kiện then chốt tăng 4,0 điểm % (khoảng tin cậy 95%: [−2,7; +10,8], p = 0,240) và trích dẫn đúng giảm 3,1 điểm % ([−8,8; +2,5], p = 0,278), đều chưa có ý nghĩa thống kê; riêng tỉ lệ trích dẫn ảo giảm 7,8 điểm % ([−14,8; −1,7], p = 0,025, chưa hiệu chỉnh đa so sánh).
+Ngoài ra, bản tinh chỉnh chỉ phát huy lợi thế khi đặt trong kiến trúc đầy đủ. Ở cấu hình L5, bản tinh chỉnh không hơn mô hình nền về dữ kiện then chốt (−1,8 điểm %, p = 0,607) và trích dẫn đúng (−5,3 điểm %, p = 0,119). Ở L7, kiểm định bootstrap ghép cặp giữa L7 và L7-ft cho thấy dữ kiện then chốt tăng 4,0 điểm % (khoảng tin cậy 95%: [−2,7; +10,8], p = 0,240) và trích dẫn đúng giảm 3,1 điểm % ([−8,8; +2,5], p = 0,278), đều chưa có ý nghĩa thống kê; riêng tỉ lệ trích dẫn ảo giảm 7,8 điểm % ([−14,8; −1,7], p = 0,025, chưa hiệu chỉnh đa so sánh).
 
 Trả lời RQ3: trong kiến trúc đầy đủ, tinh chỉnh theo cách dựng dữ liệu của RAFT làm câu trả lời đúng hơn và bám văn bản hơn, với mức khác biệt có ý nghĩa thống kê theo điểm giám khảo. Cái giá là tỉ lệ từ chối nhầm tăng hơn hai lần.
 
@@ -312,13 +312,13 @@ Trả lời RQ3: trong kiến trúc đầy đủ, tinh chỉnh theo cách dựng
 
 Phần lớn lỗi xảy ra sau khi đã truy xuất trúng. L7 có đoạn chuẩn ở 54/65 câu nhưng chỉ 12 câu đạt điểm độ chính xác từ 4 trở lên. Giám khảo đánh dấu nội dung bịa ở 33/54 câu trúng của L7 và ở 17/55 câu trúng của L7-ft. Tinh chỉnh giảm nội dung bịa ở chính nhóm câu đã có tài liệu đúng.
 
-**Ví dụ 1 (truy xuất trúng nhưng L7 đảo ngược nội dung quy chế, L7-ft trả lời đúng — mã câu `t3_R422`).** Sinh viên hỏi: *"Cách tính điểm trung bình tích lũy của trường mình tính thế nào?"* Cả hai hệ thống đều truy xuất đúng Khoản 3 và Khoản 4 Điều 27 (*Quy chế tổ chức và quản lý đào tạo*, 2021), nêu rõ điểm trung bình tích lũy *"bao gồm cả các môn học được bảo lưu và được công nhận điểm, tính theo điểm chính thức của môn học và trọng số là số tín chỉ của môn học đó"* và *"được làm tròn đến 2 chữ số thập phân"*. Tuy nhiên, L7 lại kết luận sai ngược văn bản rằng điểm trung bình tích lũy *"không bao gồm các môn có điểm chữ theo Bảng 2 hoặc các môn bảo lưu"* (giám khảo chấm 3/5 tính đúng, 2/5 tính trung thực, đánh dấu có nội dung bịa). Với cùng năm đoạn ngữ cảnh đó, L7-ft nêu đúng việc tính gồm cả môn bảo lưu và môn được công nhận điểm, trọng số theo số tín chỉ, làm tròn hai chữ số thập phân và trích đúng Khoản 3 Điều 27 (5/5 tính đúng, 5/5 tính trung thực, không bịa).
+*Ví dụ 1 (truy xuất trúng nhưng L7 đảo ngược nội dung quy chế, L7-ft trả lời đúng — mã câu `t3_R422`).* Sinh viên hỏi: *"Cách tính điểm trung bình tích lũy của trường mình tính thế nào?"* Cả hai hệ thống đều truy xuất đúng Khoản 3 và Khoản 4 Điều 27 (*Quy chế tổ chức và quản lý đào tạo*, 2021), nêu rõ điểm trung bình tích lũy *"bao gồm cả các môn học được bảo lưu và được công nhận điểm, tính theo điểm chính thức của môn học và trọng số là số tín chỉ của môn học đó"* và *"được làm tròn đến 2 chữ số thập phân"*. Tuy nhiên, L7 lại kết luận sai ngược văn bản rằng điểm trung bình tích lũy *"không bao gồm các môn có điểm chữ theo Bảng 2 hoặc các môn bảo lưu"* (giám khảo chấm 3/5 tính đúng, 2/5 tính trung thực, đánh dấu có nội dung bịa). Với cùng năm đoạn ngữ cảnh đó, L7-ft nêu đúng việc tính gồm cả môn bảo lưu và môn được công nhận điểm, trọng số theo số tín chỉ, làm tròn hai chữ số thập phân và trích đúng Khoản 3 Điều 27 (5/5 tính đúng, 5/5 tính trung thực, không bịa).
 
 ### 5.8.2 Truy xuất trượt
 
 Ở cấu hình L7, 23/115 câu không có đoạn chuẩn nào trong các đoạn đưa vào mô hình: 10 câu lấy sai văn bản, 9 câu đúng văn bản nhưng sai Điều, 4 câu đúng Điều nhưng sai Khoản hoặc sai đoạn.
 
-**Ví dụ 2 (lấy sai văn bản do khác thuật ngữ — mã câu `t3_R274`).** Sinh viên hỏi: *"Em được phân công tham dự khai giảng vào ngày 5/9, nhưng có việc đột xuất không tham dự được; em định viết đơn và nộp minh chứng cho văn phòng khoa, vậy có bị trừ điểm rèn luyện không?"* Căn cứ đúng nằm ở Điều 5 (*Quy chế đánh giá kết quả rèn luyện*): *"Không chấp hành điều động, phân công, thông báo của Trường, Khoa/Phân hiệu hoặc hoạt động đã đăng ký nhưng không tham gia: −05 điểm/lần."* Vì sinh viên diễn đạt theo tình huống cụ thể ("tham dự khai giảng", "nộp minh chứng") thay vì cụm "không chấp hành điều động, phân công", cả L7 và L7-ft đều không lấy được văn bản *Quy chế đánh giá kết quả rèn luyện*, mà truy xuất sang bốn văn bản khác (*Nội dung và thang điểm đánh giá rèn luyện*, *Điều kiện cấp thư khen*, Điều 25 về điểm H của *Quy chế tổ chức và quản lý đào tạo*, và *Quyết định Cơ sở tin học*). Do thiếu đoạn chuẩn, L7 suy đoán sai rằng hoạt động thuộc ngoại khóa nên không bị trừ điểm rèn luyện (1/5 tính đúng).
+*Ví dụ 2 (lấy sai văn bản do khác thuật ngữ — mã câu `t3_R274`).* Sinh viên hỏi: *"Em được phân công tham dự khai giảng vào ngày 5/9, nhưng có việc đột xuất không tham dự được; em định viết đơn và nộp minh chứng cho văn phòng khoa, vậy có bị trừ điểm rèn luyện không?"* Căn cứ đúng nằm ở Điều 5 (*Quy chế đánh giá kết quả rèn luyện*): *"Không chấp hành điều động, phân công, thông báo của Trường, Khoa/Phân hiệu hoặc hoạt động đã đăng ký nhưng không tham gia: −05 điểm/lần."* Vì sinh viên diễn đạt theo tình huống cụ thể ("tham dự khai giảng", "nộp minh chứng") thay vì cụm "không chấp hành điều động, phân công", cả L7 và L7-ft đều không lấy được văn bản *Quy chế đánh giá kết quả rèn luyện*, mà truy xuất sang bốn văn bản khác (*Nội dung và thang điểm đánh giá rèn luyện*, *Điều kiện cấp thư khen*, Điều 25 về điểm H của *Quy chế tổ chức và quản lý đào tạo*, và *Quyết định Cơ sở tin học*). Do thiếu đoạn chuẩn, L7 suy đoán sai rằng hoạt động thuộc ngoại khóa nên không bị trừ điểm rèn luyện (1/5 tính đúng).
 
 ### 5.8.3 Từ chối nhầm của bản tinh chỉnh
 
@@ -328,7 +328,7 @@ Nhiều câu trong nhóm này là trả lời một phần rồi thêm ý "quy c
 
 Một cách giải thích là tập huấn luyện có tối đa 15% mẫu đích là từ chối, nên mô hình học cách từ chối cả khi tài liệu chỉ trả lời được một phần câu hỏi. Thực nghiệm chưa kiểm tra giả thuyết này.
 
-**Ví dụ 3 (từ chối nhầm dù đã có đoạn chuẩn — mã câu `t3_R885`).** Sinh viên hỏi: *"Ai biết làm đơn Hoãn thi bơi trong học kỳ hè này không? Hướng dẫn mình với."* Cả L7 và L7-ft đều truy xuất trúng hai đoạn thuộc Khoản 2 Điều 25 (*Quy chế tổ chức và quản lý đào tạo*, 2021) quy định điều kiện nộp đơn Hoãn thi (điểm H) tại Phòng Đại học: đã nộp đủ học phí, thời hạn nộp đơn theo lịch thi hoặc trong vòng 5 ngày kèm giấy xác nhận nhập viện/giấy chứng tử, và thời hạn xóa điểm H trong một năm học kế tiếp. L7 dựa trên Điều 25 để hướng dẫn làm đơn xin điểm H (3/5 tính đúng). Ngược lại, L7-ft từ chối hoàn toàn (*"Xin lỗi, tôi không tìm thấy thông tin này trong quy chế. Em nên hỏi Phòng Đại học hoặc Khoa/Trung tâm phụ trách môn Bơi lội về thủ tục và hướng dẫn cho kỳ hè"*, 1/5 tính đúng). Do văn bản chỉ ghi quy định hoãn thi chung chứ không tách riêng trường hợp "hoãn thi bơi trong học kỳ hè", bản tinh chỉnh chọn phương án từ chối thay vì áp dụng quy định chung.
+*Ví dụ 3 (từ chối nhầm dù đã có đoạn chuẩn — mã câu `t3_R885`).* Sinh viên hỏi: *"Ai biết làm đơn Hoãn thi bơi trong học kỳ hè này không? Hướng dẫn mình với."* Cả L7 và L7-ft đều truy xuất trúng hai đoạn thuộc Khoản 2 Điều 25 (*Quy chế tổ chức và quản lý đào tạo*, 2021) quy định điều kiện nộp đơn Hoãn thi (điểm H) tại Phòng Đại học: đã nộp đủ học phí, thời hạn nộp đơn theo lịch thi hoặc trong vòng 5 ngày kèm giấy xác nhận nhập viện/giấy chứng tử, và thời hạn xóa điểm H trong một năm học kế tiếp. L7 dựa trên Điều 25 để hướng dẫn làm đơn xin điểm H (3/5 tính đúng). Ngược lại, L7-ft từ chối hoàn toàn (*"Xin lỗi, tôi không tìm thấy thông tin này trong quy chế. Em nên hỏi Phòng Đại học hoặc Khoa/Trung tâm phụ trách môn Bơi lội về thủ tục và hướng dẫn cho kỳ hè"*, 1/5 tính đúng). Do văn bản chỉ ghi quy định hoãn thi chung chứ không tách riêng trường hợp "hoãn thi bơi trong học kỳ hè", bản tinh chỉnh chọn phương án từ chối thay vì áp dụng quy định chung.
 
 ### 5.8.4 Bước tự kiểm chứng
 
@@ -357,13 +357,13 @@ Bảng 5.17 tổng hợp đối chiếu định tính trực tiếp bốn trư�
 
 ## 5.9 Thảo luận
 
-**Điểm tuyệt đối còn thấp ở câu hỏi thật.** Hệ thống tốt nhất (L7-ft) đạt điểm độ chính xác 2,83/5 trên 75 câu hỏi thật, và 25% số câu đạt từ 4 trở lên. Câu hỏi thật thường dài, kể hoàn cảnh cá nhân và hỏi nhiều ý, khác với câu hỏi soạn theo từng Điều. Kết quả này cho thấy hệ thống chưa thay được cán bộ tư vấn; ở mức hiện tại nó phù hợp làm công cụ tra cứu có trích dẫn để người dùng kiểm tra lại.
+Mặc dù các thành phần kiến trúc đều giúp cải thiện chất lượng, điểm tuyệt đối trên câu hỏi thật vẫn còn thấp. Hệ thống tốt nhất (L7-ft) đạt điểm độ chính xác 2,83/5 trên 75 câu hỏi thật, với 25% số câu đạt từ 4 trở lên. Câu hỏi thật thường dài, kể hoàn cảnh cá nhân và hỏi nhiều ý, khác với câu hỏi soạn theo từng Điều. Kết quả này cho thấy hệ thống chưa thay được cán bộ tư vấn; ở mức hiện tại, hệ thống phù hợp làm công cụ tra cứu có trích dẫn để người dùng kiểm tra lại.
 
-**Thành phần nào đáng giữ.** Truy xuất lai, xếp hạng lại và mô-đun luật có đóng góp rõ và lặp lại trên ba mô hình nền. Bộ đánh giá truy xuất có xu hướng tăng recall và giảm từ chối nhầm, với chi phí khoảng 1,3 giây mỗi câu, và chỉ dùng được với mô hình theo đúng định dạng đầu ra. Bước tự kiểm chứng thêm độ trễ mà không cải thiện kết quả đo; với thiết kế hiện tại có thể bỏ bước này khi triển khai.
+Xét về lựa chọn thành phần khi triển khai, truy xuất lai, xếp hạng lại và mô-đun luật có đóng góp rõ và lặp lại trên ba mô hình nền. Bộ đánh giá truy xuất có xu hướng tăng recall và giảm từ chối nhầm với chi phí khoảng 1,3 giây mỗi câu, nhưng chỉ dùng được với mô hình tuân thủ tốt định dạng đầu ra. Ngược lại, bước tự kiểm chứng thêm độ trễ mà không cải thiện kết quả đo; với thiết kế hiện tại có thể bỏ bước này khi triển khai thực tế.
 
-**Tinh chỉnh và truy xuất bổ sung cho nhau.** Truy xuất cung cấp nội dung quy chế. Tinh chỉnh thay đổi cách mô hình dùng nội dung đó: ít thêm chi tiết ngoài tài liệu hơn, nhưng cũng dè dặt hơn. Kết quả của L0-ft cho thấy bản tinh chỉnh không dùng được nếu tách khỏi truy xuất.
+Về vai trò của tinh chỉnh, truy xuất và tinh chỉnh mang tính bổ sung cho nhau: truy xuất cung cấp nội dung quy chế, còn tinh chỉnh thay đổi cách mô hình sử dụng nội dung đó theo hướng ít thêm chi tiết ngoài tài liệu hơn nhưng cũng dè dặt hơn. Kết quả của L0-ft khẳng định bản tinh chỉnh không thể dùng độc lập nếu tách khỏi bước truy xuất.
 
-**Giới hạn của thực nghiệm.**
+Các kết quả trên cần được diễn giải trong một số giới hạn thực nghiệm sau:
 
 - Tập kiểm tra có 115 câu. Khoảng tin cậy rộng (khoảng ±9 điểm % với các độ đo tự động), nên các chênh lệch nhỏ không kết luận được.
 - Mỗi cấu hình chỉ chạy một lần với nhiệt độ 0,3. Chưa đo độ dao động giữa các lần chạy.

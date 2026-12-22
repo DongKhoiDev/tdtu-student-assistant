@@ -34,7 +34,7 @@ Với cách thứ hai, giao diện web vẫn chạy trên máy cục bộ. Ngư�
 
 Bản ứng dụng đặt cửa sổ ngữ cảnh của Ollama là 8.192 token ở mọi lời gọi mô hình. Lý do: chỉ dẫn của bước đánh giá truy xuất (15 đoạn) dài trung bình khoảng 4.100 token và tối đa khoảng 4.900 token. Trên GPU dưới 24 GB, Ollama mặc định dùng cửa sổ 4.096 token và cắt bỏ phần đầu chỉ dẫn, làm mất cả câu hỏi. Trên máy phát triển, một chỉ dẫn 4.831 token bị cắt còn 2.050 token. Lần thực nghiệm ở Chương 5 chạy trên A100 trước khi có thay đổi này. Trên máy phát triển, sau khi đặt 8.192 token, một chỉ dẫn 4.340 token được nhận đủ, không bị cắt.
 
-**Phương án phần cứng cho buổi bảo vệ.** Buổi demo chạy giao diện React cục bộ kết nối tới máy chủ FastAPI và Ollama trên Google Colab GPU (A100 hoặc L4/T4) qua đường hầm `cloudflared` (các tiến trình nền tách phiên bằng `start_new_session=True` để không bị ngắt ngoài ý muốn), khởi động và làm nóng hai mô hình trước tối thiểu 30 phút. Nhóm đồng thời chuẩn bị sẵn video quay trước ba tình huống minh họa trên đúng hệ thống này làm phương án dự phòng nếu mạng hoặc phiên Colab gián đoạn.
+Đối với buổi bảo vệ, phần trình diễn chạy giao diện React cục bộ kết nối tới máy chủ FastAPI và Ollama trên Google Colab GPU (A100 hoặc L4/T4) qua đường hầm `cloudflared` (các tiến trình nền tách phiên bằng `start_new_session=True` để không bị ngắt ngoài ý muốn), khởi động và làm nóng hai mô hình trước tối thiểu 30 phút. Nhóm đồng thời chuẩn bị sẵn video quay trước ba tình huống minh họa trên đúng hệ thống này làm phương án dự phòng nếu mạng hoặc phiên Colab gián đoạn.
 
 ## 6.3 Giao diện lập trình
 
@@ -115,9 +115,13 @@ Nhãn nội bộ "THAM SỐ CHƯA CHẮC CHẮN" mà mô-đun luật gắn vào 
 
 Mục này ghi nhận ba lượt hỏi đáp chạy trực tiếp trên giao diện web kết nối tới máy chủ Colab GPU (cấu hình `L7-ft`, đối chiếu với `L0` ở câu tra cứu). Cả ba câu đều do nhóm đặt mới để minh họa, không lấy từ tập kiểm thử độc lập.
 
-**Câu tính toán (dùng chung với mục 4.10.1).** Với câu hỏi *"Em học lại 8 tín chỉ trên tổng 140 tín chỉ của chương trình, điểm trung bình tích lũy 8,2, từng bị khiển trách một lần. Em có bị hạ mức xếp loại tốt nghiệp không?"*, giao diện hiển thị dòng tóm tắt tham số hệ thống trích được (`8/140 (5,71%)`, ĐTB tích lũy `8,2`, kỷ luật `khiển trách`) và 5 bước xử lý: mô-đun luật kích hoạt (`42 ms`), bộ đánh giá truy xuất kết luận chưa chắc chắn và giữ `3/13` đoạn (`27,1 s` ở lượt đầu nạp mô hình), `qwen2.5-tdtu` sinh câu trả lời (`5,8 s`), bước kiểm chứng kết luận bằng luật giữ nguyên (`0 ms`), và bỏ qua tự kiểm chứng (Hình 6.3). Câu trả lời kết luận đúng *"Bị Hạ bậc xuống Khá"* kèm 4 nguồn trích dẫn ở khung bên phải, cho phép mở trực tiếp trang 23 của *Quy chế tổ chức và quản lý đào tạo* tại Điều 31.
+### 6.5.1 Câu hỏi tính toán
 
-**Câu tra cứu (đối chiếu L0 và L7-ft).** Với câu hỏi *"Điều kiện xét học bổng khuyến khích học tập của trường là gì?"*, sự khác biệt giữa hai cấu hình thể hiện rõ trên giao diện (Hình 6.4):
+Với câu hỏi (dùng chung với mục 4.10.1): *"Em học lại 8 tín chỉ trên tổng 140 tín chỉ của chương trình, điểm trung bình tích lũy 8,2, từng bị khiển trách một lần. Em có bị hạ mức xếp loại tốt nghiệp không?"*, giao diện hiển thị dòng tóm tắt tham số hệ thống trích được (`8/140 (5,71%)`, ĐTB tích lũy `8,2`, kỷ luật `khiển trách`) và 5 bước xử lý: mô-đun luật kích hoạt (`42 ms`), bộ đánh giá truy xuất kết luận chưa chắc chắn và giữ `3/13` đoạn (`27,1 s` ở lượt đầu nạp mô hình), `qwen2.5-tdtu` sinh câu trả lời (`5,8 s`), bước kiểm chứng kết luận bằng luật giữ nguyên (`0 ms`), và bỏ qua tự kiểm chứng (Hình 6.3). Câu trả lời kết luận đúng *"Bị Hạ bậc xuống Khá"* kèm 4 nguồn trích dẫn ở khung bên phải, cho phép mở trực tiếp trang 23 của *Quy chế tổ chức và quản lý đào tạo* tại Điều 31.
+
+### 6.5.2 Câu hỏi tra cứu (đối chiếu L0 và L7-ft)
+
+Với câu hỏi *"Điều kiện xét học bổng khuyến khích học tập của trường là gì?"*, sự khác biệt giữa hai cấu hình thể hiện rõ trên giao diện (Hình 6.4):
 
 - Ở cấu hình L0 (`qwen2.5:7b`, `3,7 s`, 0 nguồn), mô hình trả lời chung chung và tự đưa ra điều kiện *"điểm trung bình năm (GPAX) từ 3,5 trở lên"* — nhầm sang thang điểm 4 trong khi Trường Đại học Tôn Đức Thắng dùng thang điểm 10 — và không có căn cứ văn bản.
 - Ở cấu hình L7-ft (`qwen2.5-tdtu`, `18,4 s`, 5 nguồn), bộ đánh giá truy xuất giữ `5/15` đoạn (`3,7 s`), bước tự kiểm chứng xác nhận *đạt, giữ nguyên* (`1,2 s`). Câu trả lời bám đúng *Hướng dẫn học bổng, khen thưởng, hỗ trợ người học* (xét theo năm học gồm học kỳ hè, số tín chỉ tích lũy ngành chính đạt ngưỡng điều kiện, ĐTBTL các môn ngành chính từ loại Khá trở lên) và trích Khoản 2 Mục III kèm 5 đoạn nguồn (trang 12–17).
@@ -125,7 +129,9 @@ Mục này ghi nhận ba lượt hỏi đáp chạy trực tiếp trên giao di�
 ![Hình 6.4: Đối chiếu câu trả lời ở cấu hình L0 và L7-ft cho cùng câu hỏi tra cứu](figures/hinh_6_5.png)
 *Hình 6.4: So sánh câu trả lời trên giao diện cho cùng câu hỏi về học bổng khuyến khích học tập giữa cấu hình L0 (trái, không truy xuất, bịa ngưỡng GPAX 3,5) và L7-ft (phải, bám văn bản và có nguồn trích dẫn).*
 
-**Câu ngoài phạm vi.** Với câu hỏi *"Trường có chính sách hỗ trợ tiền mua xe máy cho sinh viên không?"* ở cấu hình `L7-ft` (`8,4 s`), mô-đun luật không kích hoạt (`0 ms`), bộ đánh giá truy xuất giữ `3/15` đoạn có độ tương đồng rất thấp (`4%–6%`), mô hình sinh câu từ chối (*"Xin lỗi, tôi không tìm thấy thông tin này trong quy chế. Em nên hỏi Phòng Tài vụ hoặc Khoa của mình..."*, `1,3 s`) và bước tự kiểm chứng tự động bỏ qua vì bản nháp là câu từ chối (Hình 6.5). Chi tiết nhỏ cần cải thiện là mô hình gợi ý theo tên gọi thông dụng "Phòng Tài vụ" thay vì đúng tên đơn vị trong văn bản ("Phòng Tài chính" hoặc "Phòng Công tác học sinh – sinh viên").
+### 6.5.3 Câu hỏi ngoài phạm vi
+
+Với câu hỏi *"Trường có chính sách hỗ trợ tiền mua xe máy cho sinh viên không?"* ở cấu hình `L7-ft` (`8,4 s`), mô-đun luật không kích hoạt (`0 ms`), bộ đánh giá truy xuất giữ `3/15` đoạn có độ tương đồng rất thấp (`4%–6%`), mô hình sinh câu từ chối (*"Xin lỗi, tôi không tìm thấy thông tin này trong quy chế. Em nên hỏi Phòng Tài vụ hoặc Khoa của mình..."*, `1,3 s`) và bước tự kiểm chứng tự động bỏ qua vì bản nháp là câu từ chối (Hình 6.5). Chi tiết nhỏ cần cải thiện là mô hình gợi ý theo tên gọi thông dụng "Phòng Tài vụ" thay vì đúng tên đơn vị trong văn bản ("Phòng Tài chính" hoặc "Phòng Công tác học sinh – sinh viên").
 
 ![Hình 6.5: Câu trả lời từ chối đối với câu hỏi ngoài phạm vi quy chế](figures/hinh_6_6.png)
 *Hình 6.5: Xử lý câu hỏi ngoài phạm vi ở cấu hình L7-ft: mô hình từ chối đúng phạm vi, gợi ý đơn vị liên hệ và tự động bỏ qua bước tự kiểm chứng.*
