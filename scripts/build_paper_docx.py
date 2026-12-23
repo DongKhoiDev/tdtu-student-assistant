@@ -867,6 +867,17 @@ def build_paper_docx():
                 add_academic_table(doc, rows, tight_after=next_is_table)
             continue
 
+        # Table footnote (*Note on Table ...*)
+        if s.startswith("*Note on Table "):
+            p = doc.add_paragraph()
+            p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            p.paragraph_format.space_before = Pt(0)
+            p.paragraph_format.space_after = Pt(8)
+            p.paragraph_format.line_spacing = 1.12
+            add_formatted_runs(p, s, size_pt=9.5)
+            i += 1
+            continue
+
         # Figure (![Figure X](filename.png)) + caption on next line
         m_img = re.match(r"^!\[(.*?)\]\((.*?)\)$", s)
         if m_img:
