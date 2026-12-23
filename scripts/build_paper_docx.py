@@ -635,12 +635,12 @@ def configure_document():
     sec = doc.sections[0]
     sec.page_width = Cm(21.0)
     sec.page_height = Cm(29.7)
-    sec.top_margin = Cm(2.0)
-    sec.bottom_margin = Cm(2.0)
+    sec.top_margin = Cm(1.85)
+    sec.bottom_margin = Cm(1.85)
     sec.left_margin = Cm(2.0)
     sec.right_margin = Cm(2.0)
-    sec.header_distance = Cm(1.0)
-    sec.footer_distance = Cm(1.0)
+    sec.header_distance = Cm(0.95)
+    sec.footer_distance = Cm(0.95)
     sec.different_first_page_header_footer = True
 
     # Default Normal style (strictly Times New Roman 12 pt)
