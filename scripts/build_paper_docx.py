@@ -536,6 +536,9 @@ def add_academic_table(doc, rows, tight_after=False):
             p.paragraph_format.space_after = Pt(0)
             p.paragraph_format.line_spacing = 1.12
             p.paragraph_format.first_line_indent = Pt(0)
+            # Keep compact tables (<= 7 total rows) unbroken on a single page
+            if nrows <= 7 and r_idx < nrows - 1:
+                p.paragraph_format.keep_with_next = True
             if r_idx == 0:
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER if numeric_cols[c_idx] else WD_ALIGN_PARAGRAPH.LEFT
                 add_formatted_runs(p, cell_text, size_pt=font_pt, is_bold=True)
@@ -649,9 +652,9 @@ def configure_document():
     rFonts = rPr.get_or_add_rFonts()
     for attr in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
         rFonts.set(qn(attr), "Times New Roman")
-    normal.paragraph_format.line_spacing = 1.15
+    normal.paragraph_format.line_spacing = 1.13
     normal.paragraph_format.space_before = Pt(0)
-    normal.paragraph_format.space_after = Pt(4.5)
+    normal.paragraph_format.space_after = Pt(4.0)
 
     # Running header (pages 2+)
     hdr_p = sec.header.paragraphs[0]
@@ -827,12 +830,12 @@ def build_paper_docx():
         if in_references and re.match(r"^\[\d+\]\s+", s):
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-            p.paragraph_format.left_indent = Cm(0.85)
-            p.paragraph_format.first_line_indent = Cm(-0.85)
+            p.paragraph_format.left_indent = Cm(0.80)
+            p.paragraph_format.first_line_indent = Cm(-0.80)
             p.paragraph_format.space_before = Pt(0)
-            p.paragraph_format.space_after = Pt(3.5)
-            p.paragraph_format.line_spacing = 1.15
-            add_formatted_runs(p, s, size_pt=10.5)
+            p.paragraph_format.space_after = Pt(2.5)
+            p.paragraph_format.line_spacing = 1.12
+            add_formatted_runs(p, s, size_pt=10.0)
             i += 1
             continue
 
@@ -867,12 +870,12 @@ def build_paper_docx():
                 add_academic_table(doc, rows, tight_after=next_is_table)
             continue
 
-        # Table footnote (*Note on Table ...*)
-        if s.startswith("*Note on Table "):
+        # Table footnote (*Note on Table ...* or *Note:*)
+        if s.startswith("*Note on Table ") or s.startswith("*Note:*"):
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
             p.paragraph_format.space_before = Pt(0)
-            p.paragraph_format.space_after = Pt(8)
+            p.paragraph_format.space_after = Pt(7)
             p.paragraph_format.line_spacing = 1.12
             add_formatted_runs(p, s, size_pt=9.5)
             i += 1
@@ -935,8 +938,8 @@ def build_paper_docx():
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         p.paragraph_format.space_before = Pt(0)
-        p.paragraph_format.space_after = Pt(4.5)
-        p.paragraph_format.line_spacing = 1.15
+        p.paragraph_format.space_after = Pt(4.0)
+        p.paragraph_format.line_spacing = 1.13
         add_formatted_runs(p, s, size_pt=12.0)
         i += 1
 

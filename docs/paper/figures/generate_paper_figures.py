@@ -176,7 +176,7 @@ def make_fig2_architecture():
     node("prompt", X, y["prompt"], BW, 0.78,
          "Prompt Construction\nsystem prompt + topic-specific instructions (L6)\n+ rule-engine output + selected passages")
     node("gen", X, y["gen"], BW, 0.62,
-         "Answer Generation\n4-bit Qwen2.5-7B-Instruct / QLoRA RAFT (L7-ft)", fill=FILL_LLM)
+         "Answer Generation\n4-bit Qwen2.5-7B-Instruct / QLoRA RAFT (L7-ft)", tag="L0", fill=FILL_LLM)
     node("calc", X, y["calc"], 1.95, 0.72, "Calculation\nquery?", "dec")
     node("guard", 1.6, y["check"], 2.8, 0.78,
          "Rule-Based Output Guard\ncontradiction: replace with rule output\nmissing figure: append computed value", tag="L5")
@@ -215,7 +215,7 @@ def make_fig2_architecture():
         yy = ly0 - i * 0.23
         ax.add_patch(FancyBboxPatch((lx0, yy - 0.065), 0.22, 0.13, boxstyle="square,pad=0", fc=fc, ec=LINE, lw=0.8))
         ax.text(lx0 + 0.30, yy, txt, fontsize=8.4, va="center")
-    ax.text(lx0, ly0 + 0.25, "L1–L7: cumulative ablation stage introducing each component", fontsize=8.4, va="center",
+    ax.text(lx0, ly0 + 0.25, "L0–L7: cumulative ablation level introducing each component", fontsize=8.4, va="center",
             color=TAG, style="italic")
 
     fig.savefig(OUT / "fig2_architecture.png", dpi=600)
