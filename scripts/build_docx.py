@@ -573,6 +573,12 @@ def build_thesis_docx():
     
     # Phần 1: TÓM TẮT
     p_title1 = create_p_elem(doc, 'Tiêu đề các trang mở đầu', 'TÓM TẮT')
+    # Đặt pageBreakBefore lên TÓM TẮT để tránh trang trắng thừa khi Lời cam đoan vừa khít trang ii
+    pPr_tt = p_title1.find(qn('w:pPr'))
+    if pPr_tt is None:
+        pPr_tt = OxmlElement('w:pPr')
+        p_title1.insert(0, pPr_tt)
+    pPr_tt.append(OxmlElement('w:pageBreakBefore'))
     tt_elements_to_insert.append(p_title1)
     
     for line in tt_parts[0].splitlines():
@@ -606,6 +612,103 @@ def build_thesis_docx():
                 
     for elem in tt_elements_to_insert:
         p93.addprevious(elem)
+
+    # 3b. Chuẩn hóa ngày nộp (tháng 12/2026) và khối ký tên 2 cột rộng rãi ở Lời cảm ơn (i) & Lời cam đoan (ii)
+    def make_signature_table(doc):
+        tbl = doc.add_table(rows=1, cols=2)
+        tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        tbl.autofit = False
+        tblPr = tbl._tbl.tblPr
+        borders = OxmlElement('w:tblBorders')
+        for edge in ('top', 'left', 'bottom', 'right', 'insideH', 'insideV'):
+            el_b = OxmlElement(f'w:{edge}')
+            el_b.set(qn('w:val'), 'none')
+            el_b.set(qn('w:sz'), '0')
+            el_b.set(qn('w:space'), '0')
+            el_b.set(qn('w:color'), 'auto')
+            borders.append(el_b)
+        tblPr.append(borders)
+        authors = [
+            ("Tác giả", "(Ký tên và ghi rõ họ tên)", "Trần Nhựt Đông Khởi"),
+            ("Tác giả", "(Ký tên và ghi rõ họ tên)", "Nguyễn Quốc Bảo"),
+        ]
+        for idx_c, (role_txt, hint_txt, name_txt) in enumerate(authors):
+            cell = tbl.cell(0, idx_c)
+            cell.width = Cm(7.75)
+            p1 = cell.paragraphs[0]
+            p1.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p1.paragraph_format.first_line_indent = Pt(0)
+            p1.paragraph_format.space_before = Pt(4)
+            p1.paragraph_format.space_after = Pt(2)
+            p1.paragraph_format.line_spacing = 1.15
+            r1 = p1.add_run(role_txt)
+            r1.font.name = 'Times New Roman'
+            r1.font.size = Pt(13)
+            r1.bold = True
+
+            p2 = cell.add_paragraph()
+            p2.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p2.paragraph_format.first_line_indent = Pt(0)
+            p2.paragraph_format.space_before = Pt(0)
+            p2.paragraph_format.space_after = Pt(64)  # chừa ~2,3 cm ký tay
+            p2.paragraph_format.line_spacing = 1.15
+            r2 = p2.add_run(hint_txt)
+            r2.font.name = 'Times New Roman'
+            r2.font.size = Pt(12)
+            r2.italic = True
+
+            p3 = cell.add_paragraph()
+            p3.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p3.paragraph_format.first_line_indent = Pt(0)
+            p3.paragraph_format.space_before = Pt(0)
+            p3.paragraph_format.space_after = Pt(0)
+            p3.paragraph_format.line_spacing = 1.15
+            r3 = p3.add_run(name_txt)
+            r3.font.name = 'Times New Roman'
+            r3.font.size = Pt(13)
+            r3.bold = True
+
+        tbl_el = tbl._tbl
+        body.remove(tbl_el)
+        return tbl_el
+
+    sig_targets = []
+    paras_now = list(doc.paragraphs)
+    for idx_p, p_cur in enumerate(paras_now):
+        if "TP. Hồ Chí Minh, ngày" in p_cur.text and idx_p + 2 < len(paras_now):
+            if paras_now[idx_p + 1].text.strip() == "Tác giả" and "Đông Khởi" in paras_now[idx_p + 2].text:
+                sig_targets.append((p_cur, paras_now[idx_p + 1], paras_now[idx_p + 2]))
+
+    for p_date, p_role, p_names in sig_targets:
+        p_date.text = ""
+        p_date.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        p_date.paragraph_format.space_before = Pt(12)
+        p_date.paragraph_format.space_after = Pt(6)
+        r_dt = p_date.add_run("TP. Hồ Chí Minh, ngày 23 tháng 12 năm 2026")
+        r_dt.font.name = 'Times New Roman'
+        r_dt.font.size = Pt(13)
+        r_dt.italic = True
+        sig_tbl_el = make_signature_table(doc)
+        p_date._p.addnext(sig_tbl_el)
+        body.remove(p_role._p)
+        body.remove(p_names._p)
+        # Xóa các đoạn trống / ngắt trang cứng thừa sau khối ký tên, và đặt pageBreakBefore lên mục kế tiếp
+        sib = sig_tbl_el.getnext()
+        while sib is not None and sib is not p_title1:
+            txt_sib = ''.join(sib.itertext()).strip()
+            if txt_sib == '' and sib.tag.endswith('}p'):
+                nxt_sib = sib.getnext()
+                body.remove(sib)
+                sib = nxt_sib
+            else:
+                if sib.tag.endswith('}p'):
+                    pPr_s = sib.find(qn('w:pPr'))
+                    if pPr_s is None:
+                        pPr_s = OxmlElement('w:pPr')
+                        sib.insert(0, pPr_s)
+                    if pPr_s.find(qn('w:pageBreakBefore')) is None:
+                        pPr_s.append(OxmlElement('w:pageBreakBefore'))
+                break
         
     # 4. Đọc và chèn các chương và tài liệu tham khảo (kết thúc ở Tài liệu tham khảo theo mẫu Khoa CNTT)
     chapter_files = [
