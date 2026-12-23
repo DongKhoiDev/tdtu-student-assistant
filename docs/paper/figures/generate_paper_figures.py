@@ -100,8 +100,9 @@ def make_fig1_dataset_raft():
     fig.tight_layout(w_pad=1.6)
     fig.savefig(OUT / "fig1_dataset_raft.png", dpi=600)
     fig.savefig(OUT / "fig1_dataset_raft.svg")
+    fig.savefig(OUT / "fig1_dataset_raft.pdf")
     plt.close(fig)
-    print("Generated fig1_dataset_raft.{png,svg}")
+    print("Generated fig1_dataset_raft.{png,svg,pdf}")
 
 
 def make_fig2_architecture():
@@ -220,8 +221,9 @@ def make_fig2_architecture():
 
     fig.savefig(OUT / "fig2_architecture.png", dpi=600)
     fig.savefig(OUT / "fig2_architecture.svg")
+    fig.savefig(OUT / "fig2_architecture.pdf")
     plt.close(fig)
-    print("Generated fig2_architecture.{png,svg}")
+    print("Generated fig2_architecture.{png,svg,pdf}")
 
 
 def make_fig3_ablation():
@@ -304,8 +306,9 @@ def make_fig3_ablation():
     fig.tight_layout()
     fig.savefig(OUT / "fig3_ablation.png", dpi=600)
     fig.savefig(OUT / "fig3_ablation.svg")
+    fig.savefig(OUT / "fig3_ablation.pdf")
     plt.close(fig)
-    print("Generated fig3_ablation.{png,svg}")
+    print("Generated fig3_ablation.{png,svg,pdf}")
 
 
 def make_fig4_judge_raft():
@@ -404,8 +407,9 @@ def make_fig4_judge_raft():
     fig.tight_layout(w_pad=1.5)
     fig.savefig(OUT / "fig4_judge_raft.png", dpi=600)
     fig.savefig(OUT / "fig4_judge_raft.svg")
+    fig.savefig(OUT / "fig4_judge_raft.pdf")
     plt.close(fig)
-    print("Generated fig4_judge_raft.{png,svg}")
+    print("Generated fig4_judge_raft.{png,svg,pdf}")
 
 
 def main():

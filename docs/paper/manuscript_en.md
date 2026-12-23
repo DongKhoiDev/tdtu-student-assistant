@@ -61,7 +61,7 @@ To adapt open-weight generators under modest GPU budgets, Low-Rank Adaptation (L
 
 ### 2.3 Vietnamese Legal and Higher-Education Question Answering
 
-University regulations share the hierarchical Article–Clause organization of statutory law. In Vietnamese legal QA, Nguyen et al. [5] combined normalized RRF hybrid retrieval with iterative LLM reranking; Nguyen et al. [29] released open Vietnamese RAG resources including the bi-encoder family adopted in this work [30]; and Pham et al. [6] built a GPT-4 RAG system over 45,000 legal documents reporting Ragas [31] context recall of 0.847 and user satisfaction of 4.23/5. Existing Vietnamese public benchmarks, however, do not fit university regulatory generation: UIT-ViQuAD 2.0 [32] evaluates extractive reading comprehension on given Wikipedia passages rather than open-corpus retrieval with citations; ALQAC 2023 [33] targets national statutory law (making it a natural candidate for future cross-domain transfer); and the Zalo AI Challenge 2021 legal retrieval set overlaps 80% with the training data of vietnamese-bi-encoder, which would inflate retrieval estimates.
+University regulations share the hierarchical Article–Clause organization of statutory law. In Vietnamese legal QA, Nguyen et al. [5] combined normalized RRF hybrid retrieval with iterative LLM reranking; Nguyen et al. [29] released open Vietnamese RAG resources including the bi-encoder family adopted in this work [30]; and Pham et al. [6] built a GPT-4 RAG system over 45,000 legal documents reporting Ragas [31] context recall of 0.847 and user satisfaction of 4.23/5. Existing Vietnamese public benchmarks, however, do not fit university regulatory generation: UIT-ViQuAD 2.0 (VLSP 2021 ViMRC) [32] evaluates extractive reading comprehension on given Wikipedia passages rather than open-corpus retrieval with citations; ALQAC 2023 [33] targets national statutory law (making it a natural candidate for future cross-domain transfer); and the Zalo AI Challenge 2021 legal retrieval set overlaps 80% with the training data of vietnamese-bi-encoder, which would inflate retrieval estimates.
 
 Five recent studies specifically target Vietnamese higher-education advising or admissions:
 
@@ -251,7 +251,7 @@ To answer RQ1, we executed eight cumulative configurations (L0–L7) on Qwen2.5-
 | L4 | L3 + deterministic rule engine (8 task types; rule block occupies 1 of 5 slots) |
 | L5 / L5-ft | L4 + post-generation rule-based output guard |
 | L6 | L5 + prompted CRAG grader, single-pass query rewrite, topic-specific prompts |
-| L7 / L7-ft | L6 + single-pass self-verification (full proposed system) |
+| L7 / L7-ft | L6 + single-pass self-verification (full evaluated pipeline) |
 
 | Panel (b) QLoRA RAFT Hyperparameter | Value |
 |---|---|
@@ -269,7 +269,7 @@ We avoid lexical overlap metrics such as BLEU [34] and ROUGE [35], because regul
 
 | Metric | Operational Definition | Applicable Subset |
 |---|---|---|
-| Key-fact accuracy | Mean per-query recall of expected key numbers (13 of 35 numeric calc. items carry two expected figures, permitting 0.5 partial credit) | 79 numeric queries (44 lookup + 35 numeric-output calc.; 7 categorical calc. excluded) |
+| Key-fact accuracy | Mean per-query recall of expected key numbers (13 of 35 numeric calc. items carry two expected figures, permitting 0.5 partial credit) | 79 numeric queries (44 numeric-target lookup queries + 35 numeric-output calc.; 7 categorical calc. excluded) |
 | Citation accuracy | Recall of ground-truth regulatory Article identifiers cited in the answer | 107 queries with gold Articles |
 | Hallucinated citation rate | Fraction of answers citing an Article absent from both gold references and retrieved passages | 115 queries |
 | Gold-passage recall | Presence of at least one gold passage among the chunks provided to the generator | 115 queries |
@@ -307,7 +307,7 @@ Table 6 and Figure 3 present the cumulative L0–L7 progression on the locked 11
 | L4 | + Deterministic rule engine | 60.8 | 61.9 | 10.4 | 73.9 | 15.2 | 3.4 / 4.5 |
 | L5 | + Rule-based output guard | 61.6 | 63.5 | 10.4 | 73.9 | 16.2 | 3.2 / 4.8 |
 | L6 | + CRAG grader, rewrite, topic prompts | 61.8 | 67.2 | 12.2 | 80.9 | 8.1 | 4.5 / 6.4 |
-| L7 | + Self-verification (proposed) | 60.8 | 66.7 | 12.2 | 80.0 | 9.1 | 5.1 / 8.8 |
+| L7 | + Self-verification (full evaluated pipeline) | 60.8 | 66.7 | 12.2 | 80.0 | 9.1 | 5.1 / 8.8 |
 
 ![Figure 3](fig3_ablation.png)
 *Figure 3.* Progression of gold-passage recall ($n = 115$), article citation accuracy ($n = 107$), and key-fact accuracy ($n = 79$) across cumulative ablation levels L0–L7 on Qwen2.5-7B-Instruct, with 95% query-level bootstrap confidence intervals (5,000 resamples).
@@ -499,15 +499,15 @@ To support code, corpus, calculation-benchmark, and model-weight reproducibility
 
 [6] H. T. X. Pham, N. N. T. Duong, and H. T. N. Pham, “Integrating information retrieval and large language models for Vietnamese legal document query systems,” in *Proc. 17th Int. Joint Conf. Knowl. Discovery, Knowl. Eng. Knowl. Manag. (IC3K), Vol. 2: KMIS*, SciTePress, 2025, pp. 290–300, doi: 10.5220/0013751200004000.
 
-[7] T. Ma, T.-T. La, L.-T. Le-Huu, M.-N. Nguyen, and K.-V. Pham-Luu, “REBot: From RAG to CatRAG with semantic enrichment and graph routing,” arXiv preprint arXiv:2510.01800, 2025.
+[7] T. Ma, T.-T. La, L.-T. Le-Huu, M.-N. Nguyen, K.-V. Pham-Luu, and H.-H. Nguyen, “REBot: From RAG to CatRAG with semantic enrichment and graph routing,” in *Communications in Computer and Information Science (CCIS)*, Springer, 2025, pp. 435–447, doi: 10.1007/978-981-95-4960-3_35.
 
-[8] L. Nguyen and T. Quan, “URAG: Implementing a unified hybrid RAG for precise answers in university admission chatbots – A case study at HCMUT,” arXiv preprint arXiv:2501.16276, 2025.
+[8] L. Nguyen and T. Quan, “URAG: Implementing a unified hybrid RAG for precise answers in university admission chatbots – A case study at HCMUT,” in *Communications in Computer and Information Science (CCIS)*, Springer, 2025, pp. 82–93, doi: 10.1007/978-981-96-4285-4_7.
 
 [9] A. Nguyen-Duc et al., “An empirical study of multi-agent RAG for real-world university admissions counseling,” arXiv preprint arXiv:2507.11272, 2025.
 
 [10] H. T. Nguyen, V. Q. Phung, K. T. Le, D. B. Dang, and T. M. Nguyen, “ChatCVHT: An academic advising chatbot based on semantic retrieval, with topic routing and confidence threshold calibration,” *Pham Ngoc Thach J. Med. Pharmacy*, vol. 5, no. 2, pp. 112–125, 2026, doi: 10.59715/pntjmp.5.2.12.
 
-[11] D. M. Do, V. V. Nguyen, and T. C. Dam, “Using large language models for education managements in Vietnamese with low resources,” arXiv preprint arXiv:2501.15022, 2025.
+[11] D. M. Do, V. V. Nguyen, and T. C. Dam, “Using large language models for education managements in Vietnamese with low resources,” in *Proc. 38th Pacific Asia Conf. Language, Information and Computation (PACLIC 38)*, 2024, pp. 20–34.
 
 [12] Qwen Team, “Qwen2.5 technical report,” arXiv preprint arXiv:2412.15115, 2024.
 
@@ -529,7 +529,7 @@ To support code, corpus, calculation-benchmark, and model-weight reproducibility
 
 [21] J. Chen, S. Xiao, P. Zhang, K. Luo, D. Lian, and Z. Liu, “M3-Embedding: Multi-linguality, multi-functionality, multi-granularity text embeddings through self-knowledge distillation,” in *Findings of the Association for Computational Linguistics: ACL*, 2024, pp. 2318–2335.
 
-[22] S.-Q. Yan, J.-C. Gu, Y. Zhu, and Z.-H. Ling, “Corrective retrieval augmented generation,” arXiv preprint arXiv:2401.15884, 2024.
+[22] S.-Q. Yan, J.-C. Gu, Y. Zhu, and Z.-H. Ling, “Corrective retrieval augmented generation,” in *Findings of the Association for Computational Linguistics: IJCNLP-AACL*, 2026, pp. 2991–3003.
 
 [23] A. Asai, Z. Wu, Y. Wang, A. Sil, and H. Hajishirzi, “Self-RAG: Learning to retrieve, generate, and critique through self-reflection,” in *Proc. 12th Int. Conf. Learning Representations (ICLR)*, 2024.
 
@@ -549,7 +549,7 @@ To support code, corpus, calculation-benchmark, and model-weight reproducibility
 
 [31] S. Es, J. James, L. Espinosa-Anke, and S. Schockaert, “RAGAS: Automated evaluation of retrieval augmented generation,” in *Proc. 18th Conf. Eur. Chapter Assoc. Comput. Linguistics (EACL): System Demonstrations*, 2024, pp. 150–158.
 
-[32] K. V. Nguyen et al., “VLSP 2021 – ViMRC challenge: Vietnamese machine reading comprehension,” arXiv preprint arXiv:2203.11400, 2022.
+[32] K. V. Nguyen, S. Q. Tran, L. T. Nguyen, T. V. Huynh, S. T. Luu, and N. L.-T. Nguyen, “VLSP 2021 – ViMRC challenge: Vietnamese machine reading comprehension,” *VNU Journal of Science: Computer Science and Communication Engineering*, vol. 38, no. 2, pp. 36–51, 2022, doi: 10.25073/2588-1086/vnucsce.340.
 
 [33] ALQAC 2023, “Automated Legal Question Answering Competition,” 2023. [Online]. Available: https://sites.google.com/view/ALQAC2023 (accessed Nov. 2026).
 

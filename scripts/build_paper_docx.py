@@ -550,6 +550,7 @@ def add_academic_table(doc, rows, tight_after=False):
     p_spacer.paragraph_format.space_before = Pt(0)
     p_spacer.paragraph_format.space_after = Pt(2 if tight_after else 8)
     p_spacer.paragraph_format.line_spacing = 1.0
+    p_spacer._p.get_or_add_pPr().append(OxmlElement("w:suppressLineNumbers"))
 
 
 # ---------------------------------------------------------------------------
@@ -566,6 +567,7 @@ def add_vector_figure(doc, img_filename: str, caption_md: str):
     p_img.paragraph_format.space_after = Pt(4)
     p_img.paragraph_format.line_spacing = 1.0
     p_img.paragraph_format.keep_with_next = True
+    p_img._p.get_or_add_pPr().append(OxmlElement("w:suppressLineNumbers"))
 
     with Image.open(img_path) as im:
         w_px, h_px = im.size
@@ -642,6 +644,17 @@ def configure_document():
     sec.header_distance = Cm(0.95)
     sec.footer_distance = Cm(0.95)
     sec.different_first_page_header_footer = True
+
+    # Enable continuous left-margin line numbers for peer review (OOXML w:start is 0-based -> 0 displays as line 1)
+    sectPr = sec._sectPr
+    ln_num = sectPr.find(qn("w:lnNumType"))
+    if ln_num is None:
+        ln_num = OxmlElement("w:lnNumType")
+        sectPr.append(ln_num)
+    ln_num.set(qn("w:countBy"), "1")
+    ln_num.set(qn("w:start"), "0")
+    ln_num.set(qn("w:distance"), "360")  # ~0.63 cm from left text margin
+    ln_num.set(qn("w:restart"), "continuous")
 
     # Default Normal style (strictly Times New Roman 12 pt)
     normal = doc.styles["Normal"]
@@ -830,12 +843,12 @@ def build_paper_docx():
         if in_references and re.match(r"^\[\d+\]\s+", s):
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-            p.paragraph_format.left_indent = Cm(0.80)
-            p.paragraph_format.first_line_indent = Cm(-0.80)
+            p.paragraph_format.left_indent = Cm(0.75)
+            p.paragraph_format.first_line_indent = Cm(-0.75)
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.space_after = Pt(1.8)
             p.paragraph_format.line_spacing = 1.08
-            add_formatted_runs(p, s, size_pt=10.0)
+            add_formatted_runs(p, s, size_pt=9.5)
             i += 1
             continue
 
