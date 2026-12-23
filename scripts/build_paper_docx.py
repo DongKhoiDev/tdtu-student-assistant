@@ -833,8 +833,8 @@ def build_paper_docx():
             p.paragraph_format.left_indent = Cm(0.80)
             p.paragraph_format.first_line_indent = Cm(-0.80)
             p.paragraph_format.space_before = Pt(0)
-            p.paragraph_format.space_after = Pt(2.5)
-            p.paragraph_format.line_spacing = 1.12
+            p.paragraph_format.space_after = Pt(1.8)
+            p.paragraph_format.line_spacing = 1.08
             add_formatted_runs(p, s, size_pt=10.0)
             i += 1
             continue
