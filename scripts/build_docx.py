@@ -613,7 +613,151 @@ def build_thesis_docx():
     for elem in tt_elements_to_insert:
         p93.addprevious(elem)
 
-    # 3b. Chuẩn hóa ngày nộp (tháng 12/2026) và khối ký tên 2 cột rộng rãi ở Lời cảm ơn (i) & Lời cam đoan (ii)
+    # 3a. Bổ sung tên ngành (KHOA HỌC MÁY TÍNH) vào Trang bìa chính (Mẫu 1) và Trang phụ bìa (Mẫu 2)
+    def _set_cover_major(doc, title_p, target_p, size_pt, spacer_to_remove=None):
+        for p_fix in (title_p, target_p):
+            p_fix.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p_fix.paragraph_format.left_indent = Pt(0)
+            p_fix.paragraph_format.right_indent = Pt(0)
+            p_fix.paragraph_format.first_line_indent = Pt(0)
+        target_p.style = 'Normal'
+        target_p.text = ""
+        target_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        target_p.paragraph_format.left_indent = Pt(0)
+        target_p.paragraph_format.right_indent = Pt(0)
+        target_p.paragraph_format.first_line_indent = Pt(0)
+        target_p.paragraph_format.space_before = Pt(6)
+        target_p.paragraph_format.space_after = Pt(6)
+        r_m = target_p.add_run("KHOA HỌC MÁY TÍNH")
+        r_m.font.name = "Times New Roman"
+        r_m.font.size = Pt(size_pt)
+        r_m.bold = True
+        if spacer_to_remove is not None and spacer_to_remove._p.getparent() is body:
+            body.remove(spacer_to_remove._p)
+
+    all_p_init = list(doc.paragraphs)
+    for idx_c, p_c in enumerate(all_p_init[:50]):
+        if p_c.text.strip() == "ĐỒ ÁN TỐT NGHIỆP" and idx_c + 1 < len(all_p_init):
+            if idx_c < 23:  # Bìa chính (P16 -> P17, xóa 1 dòng trống P18)
+                _set_cover_major(doc, p_c, all_p_init[idx_c + 1], 20, all_p_init[idx_c + 2] if idx_c + 2 < len(all_p_init) and not all_p_init[idx_c + 2].text.strip() else None)
+            else:  # Phụ bìa (P40 -> P41, xóa 1 dòng trống P44 sau tên GVHD)
+                sp_rm = all_p_init[idx_c + 4] if idx_c + 4 < len(all_p_init) and not all_p_init[idx_c + 4].text.strip() else None
+                _set_cover_major(doc, p_c, all_p_init[idx_c + 1], 18, sp_rm)
+
+    # 3b. Chuẩn hóa ngày nộp (tháng 12/2026) và khối ký tên 2 cột rộng rãi ở Lời cảm ơn (i) & Lời cam đoan (iii),
+    # đồng thời chèn trang Mẫu 4-1 (Xác nhận của GVHD, Chủ tịch Hội đồng và Trưởng khoa) vào giữa (trang ii).
+    def make_mau_4_1_elements(doc):
+        elems = []
+
+        def _mk_p(text="", bold=False, italic=False, size=13, align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+                  sb=0, sa=6, ls=1.5, page_break=False):
+            p = doc.add_paragraph()
+            p.alignment = align
+            p.paragraph_format.first_line_indent = Pt(0)
+            p.paragraph_format.space_before = Pt(sb)
+            p.paragraph_format.space_after = Pt(sa)
+            p.paragraph_format.line_spacing = ls
+            if page_break:
+                p.paragraph_format.page_break_before = True
+            if text:
+                r = p.add_run(text)
+                r.font.name = "Times New Roman"
+                r.font.size = Pt(size)
+                r.bold = bold
+                r.italic = italic
+            el = p._p
+            body.remove(el)
+            return el
+
+        elems.append(_mk_p(
+            "Công trình được hoàn thành tại Trường Đại học Tôn Đức Thắng",
+            bold=True, size=13, align=WD_ALIGN_PARAGRAPH.LEFT, sb=12, sa=18, page_break=True
+        ))
+
+        p_adv = doc.add_paragraph()
+        p_adv.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p_adv.paragraph_format.first_line_indent = Pt(0)
+        p_adv.paragraph_format.space_before = Pt(6)
+        p_adv.paragraph_format.space_after = Pt(4)
+        p_adv.paragraph_format.line_spacing = 1.5
+        r_a1 = p_adv.add_run("Cán bộ hướng dẫn khoa học: ")
+        r_a1.font.name = "Times New Roman"
+        r_a1.font.size = Pt(13)
+        r_a2 = p_adv.add_run("TS. Trần Thanh Phước")
+        r_a2.font.name = "Times New Roman"
+        r_a2.font.size = Pt(13)
+        r_a2.bold = True
+        el_adv = p_adv._p
+        body.remove(el_adv)
+        elems.append(el_adv)
+
+        elems.append(_mk_p(
+            "(Ghi rõ học hàm, học vị, họ tên và chữ ký)",
+            italic=True, size=12, align=WD_ALIGN_PARAGRAPH.CENTER, sb=0, sa=78, ls=1.15
+        ))
+
+        elems.append(_mk_p(
+            "Đồ án tốt nghiệp được bảo vệ tại Hội đồng đánh giá Đồ án tốt nghiệp của Trường Đại học Tôn Đức Thắng vào ngày …… / …… / 2027.",
+            size=13, align=WD_ALIGN_PARAGRAPH.JUSTIFY, sb=12, sa=14, ls=1.5
+        ))
+        elems.append(_mk_p(
+            "Xác nhận của Chủ tịch Hội đồng đánh giá Đồ án tốt nghiệp và Trưởng khoa quản lý chuyên ngành sau khi nhận Đồ án tốt nghiệp đã được sửa chữa (nếu có).",
+            size=13, align=WD_ALIGN_PARAGRAPH.JUSTIFY, sb=0, sa=24, ls=1.5
+        ))
+
+        tbl = doc.add_table(rows=1, cols=2)
+        tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        tbl.autofit = False
+        tblPr = tbl._tbl.tblPr
+        borders = OxmlElement('w:tblBorders')
+        for edge in ('top', 'left', 'bottom', 'right', 'insideH', 'insideV'):
+            el_b = OxmlElement(f'w:{edge}')
+            el_b.set(qn('w:val'), 'none')
+            el_b.set(qn('w:sz'), '0')
+            el_b.set(qn('w:space'), '0')
+            el_b.set(qn('w:color'), 'auto')
+            borders.append(el_b)
+        tblPr.append(borders)
+        for idx_c, title_txt in enumerate(("CHỦ TỊCH HỘI ĐỒNG", "TRƯỞNG KHOA")):
+            cell = tbl.cell(0, idx_c)
+            cell.width = Cm(7.75)
+            pc1 = cell.paragraphs[0]
+            pc1.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            pc1.paragraph_format.first_line_indent = Pt(0)
+            pc1.paragraph_format.space_before = Pt(4)
+            pc1.paragraph_format.space_after = Pt(2)
+            pc1.paragraph_format.line_spacing = 1.15
+            rc1 = pc1.add_run(title_txt)
+            rc1.font.name = "Times New Roman"
+            rc1.font.size = Pt(13)
+            rc1.bold = True
+
+            pc2 = cell.add_paragraph()
+            pc2.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            pc2.paragraph_format.first_line_indent = Pt(0)
+            pc2.paragraph_format.space_before = Pt(0)
+            pc2.paragraph_format.space_after = Pt(64)
+            pc2.paragraph_format.line_spacing = 1.15
+            rc2 = pc2.add_run("(Ký và ghi rõ họ tên)")
+            rc2.font.name = "Times New Roman"
+            rc2.font.size = Pt(12)
+            rc2.italic = True
+
+            pc3 = cell.add_paragraph()
+            pc3.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            pc3.paragraph_format.first_line_indent = Pt(0)
+            pc3.paragraph_format.space_before = Pt(0)
+            pc3.paragraph_format.space_after = Pt(0)
+            pc3.paragraph_format.line_spacing = 1.15
+            rc3 = pc3.add_run("………………………………")
+            rc3.font.name = "Times New Roman"
+            rc3.font.size = Pt(13)
+
+        tbl_el = tbl._tbl
+        body.remove(tbl_el)
+        elems.append(tbl_el)
+        return elems
+
     def make_signature_table(doc):
         tbl = doc.add_table(rows=1, cols=2)
         tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -709,6 +853,19 @@ def build_thesis_docx():
                     if pPr_s.find(qn('w:pageBreakBefore')) is None:
                         pPr_s.append(OxmlElement('w:pageBreakBefore'))
                 break
+
+    # Chèn trang Mẫu 4-1 ngay trước trang Mẫu 4-2 ("CÔNG TRÌNH ĐƯỢC HOÀN THÀNH")
+    for p_cur in list(doc.paragraphs):
+        if "CÔNG TRÌNH ĐƯỢC HOÀN THÀNH" in p_cur.text:
+            for m_el in make_mau_4_1_elements(doc):
+                p_cur._p.addprevious(m_el)
+            pPr_m42 = p_cur._p.find(qn('w:pPr'))
+            if pPr_m42 is None:
+                pPr_m42 = OxmlElement('w:pPr')
+                p_cur._p.insert(0, pPr_m42)
+            if pPr_m42.find(qn('w:pageBreakBefore')) is None:
+                pPr_m42.append(OxmlElement('w:pageBreakBefore'))
+            break
         
     # 4. Đọc và chèn các chương và tài liệu tham khảo (kết thúc ở Tài liệu tham khảo theo mẫu Khoa CNTT)
     chapter_files = [
