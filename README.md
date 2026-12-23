@@ -42,22 +42,22 @@ All numbers below come from a single locked run on the 115-query held-out test s
 
 | Config | Added Component | Key-Fact Acc (%) | Gold Recall (%) | Citation Acc (%) | Hallucinated Cit. (%) | False Refusal (%) | Latency p50 / p90 (s) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `L0` | Base LLM only | 34.9 | 0.0 | 0.0 | 0.0 | 1.0 | 3.0 / 4.9 |
-| `L1` | + Dense retrieval | 49.6 | 49.6 | 37.6 | 8.7 | 19.2 | 2.7 / 4.3 |
-| `L2` | + Hybrid retrieval (BM25 + RRF) | 46.7 | 64.3 | 51.5 | 7.0 | 14.1 | 2.8 / 4.7 |
+| `L0` | Base LLM only | 34.9 | 0.0 | 0.0 | 0.0 | 5.1 | 1.8 / 3.6 |
+| `L1` | + Dense retrieval | 49.5 | 49.6 | 37.6 | 7.8 | 22.2 | 2.7 / 4.2 |
+| `L2` | + Hybrid retrieval (BM25 + RRF) | 46.7 | 64.3 | 51.4 | 4.3 | 21.2 | 2.7 / 4.3 |
 | `L3` | + Cross-encoder reranking | 45.3 | 74.8 | 59.6 | 7.0 | 14.1 | 3.1 / 4.7 |
 | `L4` | + Rule engine | 60.8 | 73.9 | 61.9 | 10.4 | 15.2 | 3.4 / 4.5 |
 | `L5` | + Rule guard | 61.6 | 73.9 | 63.5 | 10.4 | 16.2 | 3.2 / 4.8 |
 | `L6` | + Retrieval grader (CRAG) | 61.8 | 80.9 | 67.2 | 12.2 | 8.1 | 4.5 / 6.4 |
 | `L7` | + Self-verification | 60.8 | 80.0 | 66.7 | 12.2 | 9.1 | 5.1 / 8.8 |
-| `L7-ft` | `L7` + QLoRA RAFT (`qwen2.5-7b-tdtu-lora`) | 61.8 | 79.1 | 67.0 | 4.3 | 22.2 | 5.3 / 9.0 |
+| `L7-ft` | `L7` + QLoRA RAFT (`qwen2.5-7b-tdtu-lora`) | 64.7 | 80.0 | 63.6 | 4.3 | 22.2 | 4.3 / 6.4 |
 
 ### Cross-Backbone & Blind LLM-as-a-Judge Evaluation (`L7`, 1–5 Scale)
 
 | System | Correctness | Faithfulness | Completeness | Fabricated Content (%) | Hallucinated Cit. (%) | False Refusal (%) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Qwen2.5-3B (`L7`) | 2.90 | 2.92 | 2.76 | 51.3 | 13.0 | 10.1 |
-| Llama-3.1-8B (`L7`) | 2.98 | 3.28 | 2.76 | 46.1 | 15.7 | 13.1 |
+| Qwen2.5-3B (`L7`) | 2.90 | 2.92 | 2.76 | 52.2 | 10.4 | 12.1 |
+| Llama-3.1-8B (`L7`) | 2.98 | 3.28 | 2.76 | 38.3 | 11.3 | 13.1 |
 | Qwen2.5-7B (`L7`) | 3.25 | 3.30 | 2.99 | 43.5 | 12.2 | 9.1 |
 | Qwen2.5-7B RAFT (`L7-ft`) | 3.51 | 3.88 | 3.20 | 25.2 | 4.3 | 22.2 |
 
