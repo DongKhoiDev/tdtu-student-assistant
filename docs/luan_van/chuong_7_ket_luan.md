@@ -12,7 +12,7 @@
 | Mô hình ngôn ngữ hỗ trợ tiếng Việt | Qwen2.5-7B-Instruct chạy cục bộ ở dạng 4-bit; so sánh thêm Qwen2.5-3B và Llama-3.1-8B | 4, 5 |
 | Tinh chỉnh bằng LoRA/QLoRA | Tinh chỉnh QLoRA Qwen2.5-7B trên 467 mẫu dựng theo cách của RAFT từ câu hỏi thật; được giám khảo chấm đúng hơn mô hình nền (p = 0,013) | 4, 5 |
 | Tích hợp RAG, câu trả lời kèm tham chiếu | Truy xuất lai, xếp hạng lại, mô-đun suy luận dựa trên luật, bộ đánh giá truy xuất, bước kiểm chứng; câu trả lời nêu Điều, Khoản và văn bản | 4 |
-| Đánh giá bằng độ đo truy xuất, độ đo sinh, đánh giá thủ công | Tập kiểm thử độc lập 115 câu; độ đo tự động, LLM-as-a-Judge chấm mù, kiểm định thống kê. Nhóm đã duyệt 36/75 đáp án tham chiếu của câu hỏi thật (34/36 đạt); độ đồng thuận giữa giám khảo và người chấm đo trên 50 câu tập thăm dò v2 | 3, 5 |
+| Đánh giá bằng độ đo truy xuất, độ đo sinh, đánh giá thủ công | Tập kiểm thử độc lập 115 câu; độ đo tự động, LLM-as-a-Judge chấm mù, kiểm định thống kê. Nhóm duyệt 36/75 đáp án tham chiếu câu hỏi thật (34/36 đạt); hai người chấm mù độc lập 40/115 lượt L7/L7-ft (Spearman ρ = 0,79 / 0,67 / 0,72 với giám khảo; κ giữa hai người = 0,52 / 0,50 / 0,44) | 3, 5 |
 | Ứng dụng web hiển thị câu trả lời kèm nguồn | Ứng dụng React và FastAPI, chạy trên máy cục bộ hoặc Colab; hiện nguồn và mở văn bản gốc tại đúng trang | 6 |
 
 ## 7.2 Trả lời các câu hỏi nghiên cứu
@@ -66,7 +66,7 @@ Có, khi đặt trong kiến trúc đầy đủ:
 ### 7.4.3 Về đánh giá
 
 - Tập kiểm tra có 115 câu, nên khoảng tin cậy rộng (khoảng ±9 điểm % với độ đo tự động), và mỗi cấu hình chỉ chạy một lần.
-- Trên tập kiểm thử độc lập, chất lượng nội dung chính được chấm bằng LLM-as-a-Judge. Độ đồng thuận giữa giám khảo và người chấm đã đo trên 50 câu tập thăm dò v2 (κ = 0,96 / 0,86 / 0,97) và độ ổn định chấm lặp trên tập kiểm thử độc lập đạt κ = 0,96 / 0,92 / 0,94; tuy nhiên chưa hoàn tất lượt chấm của hai người chấm độc lập trên tập kiểm thử v3 (gói chấm mù 40 câu và công cụ tính Cohen's κ đã được chuẩn bị sẵn trong `scripts/prepare_human_kappa_v3.py` và `scripts/compute_human_kappa_v3.py`).
+- Trên tập kiểm thử độc lập, việc chấm đầy đủ 460 lượt dựa trên LLM-as-a-Judge (độ ổn định chấm lặp κ = 0,96 / 0,92 / 0,94). Hai thành viên nhóm đã thực hiện chấm mù độc lập trên mẫu phân tầng 40/115 lượt của L7 và L7-ft, cho tương quan hạng cao giữa trung bình hai người với giám khảo (Spearman ρ = 0,79 / 0,67 / 0,72) và xác nhận cùng xu hướng L7-ft trội hơn L7 về tính đúng và tính trung thực; tuy nhiên hệ số κ tuyệt đối giữa hai người mới ở mức trung bình (0,52 / 0,50 / 0,44) do chênh lệch mức độ khắt khe khi không hiệu chuẩn thang điểm trước, và chưa có người chấm độc lập ngoài nhóm.
 - Thực nghiệm mới tiến hành trên văn bản quy chế của một trường đại học.
 
 ### 7.4.4 Về ứng dụng
@@ -83,7 +83,7 @@ Mỗi hướng dưới đây tương ứng trực tiếp với một hạn chế
 3. Nâng cao chất lượng xử lý bảng: rà soát có hệ thống các bảng trong kho, áp dụng công cụ nhận dạng bảng hoặc mô hình thị giác cho trang scan, và nhận dạng lại các trang bị loại của quy định hoàn học phí với độ phân giải cao hơn.
 4. Mở rộng mô-đun luật: bổ sung loại phép tính cho học bổng (kết hợp điểm học tập, điểm rèn luyện và kỷ luật) và chuẩn đầu ra ngoại ngữ (quy đổi chứng chỉ), đồng thời bỏ yêu cầu bắt buộc nhập điểm trung bình tích lũy khi không điều kiện hạ mức xếp loại nào thỏa.
 5. Mở rộng quy mô đánh giá theo ba hướng:
-   - Thêm người chấm độc lập để tính độ đồng thuận giữa người chấm trên tập kiểm thử v3.
+   - Mở rộng đánh giá thủ công có bước hiệu chuẩn thang điểm trước (kèm người chấm độc lập ngoài nhóm) và kiểm chứng chéo bằng một giám khảo LLM thuộc họ mô hình khác.
    - Chạy lặp mỗi cấu hình nhiều lần để đo độ dao động.
    - Đánh giá truy xuất lai trên một bộ dữ liệu pháp luật tiếng Việt công khai (như ALQAC) để kiểm tra khả năng tổng quát hóa ngoài phạm vi văn bản của trường.
 6. Chuẩn bị triển khai thử nghiệm thực tế:

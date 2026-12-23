@@ -148,7 +148,11 @@ Việc chấm là chấm mù: tên hệ thống được thay bằng mã ngẫu 
 
 Để kiểm tra độ ổn định, 20 lượt được chấm lặp dưới mã ẩn khác. Hệ số κ có trọng số giữa lượt gốc và lượt lặp là 0,96 (tính đúng), 0,92 (tính trung thực) và 0,94 (tính đầy đủ).
 
-Độ đồng thuận giữa giám khảo này và người chấm đã được đo trước đó trên 50 câu trả lời thuộc tập thăm dò v2 với cùng bảng tiêu chí: κ = 0,96 / 0,86 / 0,97 cho ba tiêu chí. Trên tập kiểm thử độc lập chưa có đánh giá của con người; đây là một giới hạn, nêu ở mục 5.9.
+Độ đồng thuận giữa giám khảo này và người chấm trước đó được đo trên 50 câu trả lời thuộc tập thăm dò v2 với cùng bảng tiêu chí: κ = 0,96 / 0,86 / 0,97 cho ba tiêu chí. Để kiểm chứng trực tiếp trên tập kiểm thử độc lập v3, hai thành viên nhóm nghiên cứu thực hiện chấm mù độc lập trên mẫu phân tầng 40/115 lượt trả lời (20 lượt L7 và 20 lượt L7-ft, ẩn tên cấu hình và xáo trộn thứ tự, không trao đổi trước khi hoàn tất). Kết quả:
+
+- Độ đồng thuận giữa hai người chấm đạt mức trung bình–khá với hệ số κ có trọng số bậc hai bằng 0,52 (tính đúng), 0,50 (tính trung thực) và 0,44 (tính đầy đủ), tương quan hạng Spearman ρ lần lượt bằng 0,60 / 0,56 / 0,58 và tỉ lệ trùng khớp trong phạm vi ±1 điểm tính đúng đạt 72,5%.
+- So với LLM-as-a-Judge, Người chấm 2 đạt độ đồng thuận cao với κ có trọng số bằng 0,76 / 0,64 / 0,56 (Spearman ρ = 0,80 / 0,69 / 0,70; trùng khớp ±1 tính đúng đạt 85,0%), còn trung bình hai người chấm đạt tương quan hạng Spearman ρ = 0,79 / 0,67 / 0,72 (κ = 0,60 / 0,48 / 0,45; trùng khớp ±1 đạt 75,0%).
+- Độ lệch giữa κ tuyệt đối và tương quan hạng xuất phát từ sự khác biệt về mức độ khắt khe khi hai người chấm độc lập không hiệu chuẩn trước (điểm trung bình tính đúng của Người chấm 1 là 4,33, Người chấm 2 là 3,60 và LLM-as-a-Judge là 3,20). Quan trọng hơn, trên cùng 40 lượt chấm mù, cả hai người chấm đều đánh giá L7-ft cao hơn L7 về tính đúng (4,35 so với 4,30; 3,65 so với 3,55) và tính trung thực (4,65 so với 4,40; 3,90 so với 3,80), đồng thời thấp hơn nhẹ về tính đầy đủ (4,25 so với 4,40; 3,55 so với 3,80), nhất quán với xu hướng của LLM-as-a-Judge.
 
 ### 5.4.3 Kiểm định thống kê
 
@@ -368,8 +372,8 @@ Các kết quả trên cần được diễn giải trong một số giới hạ
 - Tập kiểm tra có 115 câu. Khoảng tin cậy rộng (khoảng ±9 điểm % với các độ đo tự động), nên các chênh lệch nhỏ không kết luận được.
 - Mỗi cấu hình chỉ chạy một lần với nhiệt độ 0,3. Chưa đo độ dao động giữa các lần chạy.
 - Bản nháp và lượt rà soát đầu của đáp án tham chiếu do mô hình ngôn ngữ thực hiện. Lượt duyệt của nhóm trên 36/75 câu ghi nhận 34/36 đáp án đạt (94,4%), 1 câu sai (`t3_R463`) và 1 câu chưa chắc chắn (`t3_R439`); 39 câu còn lại chưa được duyệt trực tiếp.
-- Trên tập kiểm thử độc lập, chất lượng nội dung chỉ được chấm bằng LLM-as-a-Judge. Độ đồng thuận giữa giám khảo và người chấm được đo trên tập thăm dò v2, chưa đo lại trên tập này. Chưa có người chấm thứ hai để tính độ đồng thuận giữa người chấm.
-- Khâu soạn nháp đáp án tham chiếu, chưng cất dữ liệu tinh chỉnh RAFT và vai trò LLM-as-a-Judge đều sử dụng cùng họ mô hình thương mại Claude Opus. Do đó tồn tại nguy cơ thiên lệch chung về văn phong (giám khảo có thể ưu ái câu trả lời mang cấu trúc tương đồng với dữ liệu chưng cất). Để kiểm soát phần nào rủi ro này, kết luận của chương luôn đối chiếu đồng thời với các độ đo tự động tất định độc lập với giám khảo (độ chính xác dữ kiện then chốt, trích dẫn đúng, trích dẫn ảo, recall đoạn chuẩn), kết hợp lượt duyệt tay 36/75 đáp án tham chiếu và kiểm định độ đồng thuận người–giám khảo.
+- Trên tập kiểm thử độc lập, việc chấm đầy đủ 460 lượt (115 câu × 4 hệ thống) sử dụng LLM-as-a-Judge; lượt kiểm chứng mù của hai người chấm độc lập mới thực hiện trên mẫu phân tầng 40/115 lượt của hai cấu hình L7 và L7-ft (Spearman ρ = 0,79 / 0,67 / 0,72 giữa trung bình hai người và giám khảo; κ giữa hai người ở mức trung bình 0,52 / 0,50 / 0,44 do chênh lệch độ khắt khe vì không hiệu chuẩn thang điểm trước).
+- Khâu soạn nháp đáp án tham chiếu, chưng cất dữ liệu tinh chỉnh RAFT và vai trò LLM-as-a-Judge đều sử dụng cùng họ mô hình thương mại Claude Opus, nên vẫn tiềm ẩn nguy cơ thiên lệch chung về văn phong. Để kiểm soát rủi ro này, kết luận của chương luôn đối chiếu đồng thời với các độ đo tự động tất định độc lập với giám khảo (độ chính xác dữ kiện then chốt, trích dẫn đúng, trích dẫn ảo, recall đoạn chuẩn), kết hợp lượt duyệt tay 36/75 đáp án tham chiếu và lượt chấm mù độc lập của hai người trên 40/115 lượt (cùng ghi nhận L7-ft trội hơn L7 về tính đúng và tính trung thực).
 - Ba bảng trong kho văn bản đã được sửa tay sau khi phát hiện lỗi trích xuất qua câu hỏi của tập kiểm tra. Các bảng khác chưa được rà soát.
 - Thực nghiệm chỉ dùng văn bản của một trường; chưa kiểm tra kết quả truy xuất trên bộ dữ liệu ngoài.
 

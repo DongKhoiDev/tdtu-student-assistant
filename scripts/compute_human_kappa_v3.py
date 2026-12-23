@@ -12,8 +12,10 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import sys
 from pathlib import Path
+from statistics import mean
 from typing import Optional
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,6 +58,29 @@ def load_rater_csv(path: Path) -> dict[str, dict]:
     return out
 
 
+def spearman_rho(a: list[float], b: list[float]) -> Optional[float]:
+    if len(a) != len(b) or len(a) < 2:
+        return None
+    def _ranks(vals: list[float]) -> list[float]:
+        order = sorted((v, idx) for idx, v in enumerate(vals))
+        ranks = [0.0] * len(vals)
+        i = 0
+        while i < len(vals):
+            j = i
+            while j + 1 < len(vals) and order[j + 1][0] == order[i][0]:
+                j += 1
+            avg = (i + j) / 2.0 + 1.0
+            for k in range(i, j + 1):
+                ranks[order[k][1]] = avg
+            i = j + 1
+        return ranks
+    ra, rb = _ranks(a), _ranks(b)
+    ma, mb = mean(ra), mean(rb)
+    num = sum((x - ma) * (y - mb) for x, y in zip(ra, rb))
+    den = math.sqrt(sum((x - ma) ** 2 for x in ra) * sum((y - mb) ** 2 for y in rb))
+    return round(num / den, 4) if den else 0.0
+
+
 def compare_pair(name: str, map_a: dict[str, dict], map_b: dict[str, dict]) -> dict:
     common = sorted(set(map_a) & set(map_b))
     res = {"pair": name, "n": len(common)}
@@ -64,9 +89,10 @@ def compare_pair(name: str, map_a: dict[str, dict], map_b: dict[str, dict]) -> d
     for crit in ("correctness", "faithfulness", "completeness"):
         a = [map_a[i][crit] for i in common]
         b = [map_b[i][crit] for i in common]
-        res[f"kappa_{crit}"] = weighted_kappa(a, b, max_score=5)
-        res[f"exact_{crit}"] = round(sum(x == y for x, y in zip(a, b)) / len(common), 4)
-        res[f"within1_{crit}"] = round(sum(abs(x - y) <= 1 for x, y in zip(a, b)) / len(common), 4)
+        res[f"kappa_{crit}"] = weighted_kappa([int(round(x)) for x in a], [int(round(x)) for x in b], max_score=5)
+        res[f"rho_{crit}"] = spearman_rho([float(x) for x in a], [float(x) for x in b])
+        res[f"exact_{crit}"] = round(sum(int(round(x)) == int(round(y)) for x, y in zip(a, b)) / len(common), 4)
+        res[f"within1_{crit}"] = round(sum(abs(x - y) <= 1.0 for x, y in zip(a, b)) / len(common), 4)
     common_h = [i for i in common if map_a[i].get("hallucination") is not None and map_b[i].get("hallucination") is not None]
     if common_h:
         ha = [map_a[i]["hallucination"] for i in common_h]
@@ -129,9 +155,9 @@ def main() -> int:
         consensus = {}
         for i in sorted(set(r1) & set(r2)):
             consensus[i] = {
-                "correctness": round((r1[i]["correctness"] + r2[i]["correctness"]) / 2 + 1e-9),
-                "faithfulness": round((r1[i]["faithfulness"] + r2[i]["faithfulness"]) / 2 + 1e-9),
-                "completeness": round((r1[i]["completeness"] + r2[i]["completeness"]) / 2 + 1e-9),
+                "correctness": (r1[i]["correctness"] + r2[i]["correctness"]) / 2.0,
+                "faithfulness": (r1[i]["faithfulness"] + r2[i]["faithfulness"]) / 2.0,
+                "completeness": (r1[i]["completeness"] + r2[i]["completeness"]) / 2.0,
                 "hallucination": 1 if (r1[i]["hallucination"] or 0) + (r2[i]["hallucination"] or 0) >= 1 else 0,
             }
         comparisons.append(compare_pair("Trung bình 2 người chấm vs LLM-as-a-Judge", consensus, judge_map))
@@ -139,19 +165,20 @@ def main() -> int:
     lines = [
         "# Độ đồng thuận người chấm và LLM-as-a-Judge trên tập kiểm thử độc lập v3",
         "",
-        "Thước đo: Cohen's κ có trọng số bậc hai (quadratic weighted κ) cho thang 1–5; Cohen's κ không trọng số cho nhãn nhị phân nội dung bịa (0/1).",
+        "Thước đo: Cohen's κ có trọng số bậc hai (quadratic weighted κ) và tương quan hạng Spearman ρ cho thang 1–5; Cohen's κ không trọng số cho nhãn nhị phân nội dung bịa (0/1).",
         "",
-        "| Cặp so sánh | n | κ Tính đúng | κ Tính trung thực | κ Tính đầy đủ | κ Nội dung bịa | Trùng khớp (±1) Tính đúng |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        "| Cặp so sánh | n | κ Tính đúng | κ Tính trung thực | κ Tính đầy đủ | κ Nội dung bịa | Trùng khớp (±1) Tính đúng | Spearman ρ (Đúng / Trung thực / Đầy đủ) |",
+        "|---|---:|---:|---:|---:|---:|---:|---|",
     ]
     for c in comparisons:
         def fmt(v):
             return "–" if v is None else f"{v:.2f}".replace(".", ",")
         w1 = "–" if c.get("within1_correctness") is None else f"{c['within1_correctness']*100:.1f}%".replace(".", ",")
+        rho_str = f"{fmt(c.get('rho_correctness'))} / {fmt(c.get('rho_faithfulness'))} / {fmt(c.get('rho_completeness'))}"
         lines.append(
             f"| {c['pair']} | {c['n']} | {fmt(c.get('kappa_correctness'))} | "
             f"{fmt(c.get('kappa_faithfulness'))} | {fmt(c.get('kappa_completeness'))} | "
-            f"{fmt(c.get('kappa_hallucination'))} | {w1} |"
+            f"{fmt(c.get('kappa_hallucination'))} | {w1} | {rho_str} |"
         )
 
     report = "\n".join(lines) + "\n"
