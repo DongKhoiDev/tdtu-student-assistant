@@ -697,7 +697,7 @@ def build_thesis_docx():
         ))
 
         elems.append(_mk_p(
-            "Đồ án tốt nghiệp được bảo vệ tại Hội đồng đánh giá Đồ án tốt nghiệp của Trường Đại học Tôn Đức Thắng vào ngày …… / …… / 2027.",
+            "Đồ án tốt nghiệp được bảo vệ tại Hội đồng đánh giá Đồ án tốt nghiệp của Trường Đại học Tôn Đức Thắng vào ngày …… / …… / 20…….",
             size=13, align=WD_ALIGN_PARAGRAPH.JUSTIFY, sb=12, sa=14, ls=1.5
         ))
         elems.append(_mk_p(
